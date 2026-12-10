@@ -184,7 +184,7 @@
     {#if pruefung.fehler.length}
       <div class="banner banner-fehler" role="alert"><Icon name="alert" /><div><strong>Prüfung fehlgeschlagen – Import nicht möglich</strong><ul>{#each pruefung.fehler as f}<li>{f}</li>{/each}</ul></div></div>
     {:else}
-      <div class="banner banner-warn"><Icon name="alert" /><div>Prüfsummen ok. Der aktuelle Inhalt von «{app.ordnerName}» wird <strong>ersetzt</strong>. Vorher wird automatisch eine Sicherung in <code>.backup/</code> erstellt.</div></div>
+      <div class="banner banner-warn"><Icon name="alert" /><div>Prüfsummen ok. Der aktuelle Inhalt von «{app.ordnerName}» wird <strong>ersetzt</strong>. Vorher wird automatisch eine Sicherung in <code>.backup/</code> erstellt. Tab während des Imports nicht schliessen; bei Abbruch die Sicherung <code>.backup/vor-import-….zip</code> erneut importieren.</div></div>
     {/if}
   {/if}
   {#snippet fuss()}

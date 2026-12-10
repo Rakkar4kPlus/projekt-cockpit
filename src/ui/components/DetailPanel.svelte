@@ -185,7 +185,10 @@
   // ---- Löschen
   async function loeschen() {
     const tb = idx.teilbaum(elementId);
-    const text = tb.length > 1 ? `«${e.nummer}» und ${tb.length - 1} Unterelement(e) löschen?` : `«${e.nummer} ${e.bezeichnung}» löschen?`;
+    const wirdBlatt = e.parentId !== null && (idx.kinder.get(e.parentId)?.length ?? 0) === 1;
+    const text =
+      (tb.length > 1 ? `«${e.nummer}» und ${tb.length - 1} Unterelement(e) löschen?` : `«${e.nummer} ${e.bezeichnung}» löschen?`) +
+      (wirdBlatt ? `\n\nDas übergeordnete Element wird dadurch zum Blatt mit Budget 0.00.` : '');
     if (!confirm(text)) return;
     let geloescht: unknown[] = [];
     const parent = e.parentId;
@@ -199,7 +202,12 @@
       () => [{ objekt: 'element', objektId: elementId, aktion: 'geloescht', alt: geloescht }],
       'Element gelöscht',
     );
-    if (ok) app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum', element: parent ?? undefined });
+    if (ok) {
+      const parentWirdBlatt = parent !== null && (idx.kinder.get(parent)?.length ?? 0) === 1;
+      if (parentWirdBlatt)
+        app.melde('info', `«${idx.byId.get(parent)?.nummer}» ist jetzt ein Blatt mit Budget 0.00 – bitte Budget neu erfassen.`);
+      app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum', element: parent ?? undefined });
+    }
   }
 
   const tbBelege = $derived(idx.teilbaum(elementId).reduce((s, x) => s + belegeAuf(x.id), 0));
