@@ -16,7 +16,8 @@ Spätere Module nur als Navigationsplatzhalter «geplant»: Termine, Aufgaben/Pe
 | 0 | Setup & Klärung: CLAUDE.md, Subagents, max. 5 offene Fragen | STOPP |
 | 1 | Konzept: JSON-Schema, Ordnerstruktur, Screen-Entwürfe (5 Ansichten), Testfälle Buchungslogik | STOPP |
 | 2 | Grundgerüst: Ordnerwahl, Datenhaltung, Projekte, Strukturbaum mit Budgets, Vorlage | qa-reviewer → STOPP |
-| 3 | Belege: Upload, PDF-Ansicht, pdf.js-Vorschläge, Buchen, Splitten, Duplikate, Änderungsprotokoll | qa-reviewer → STOPP |
+| 3a | Belege: Upload, PDF-Ansicht, pdf.js-Vorschläge, Schnellerfassung, Buchen, Splitten, Duplikate, Änderungsprotokoll | qa-reviewer → STOPP |
+| 3b | Personen, Stundensätze, Personalkosten je Monat (Ist) | qa-reviewer → STOPP |
 | 4 | Cockpit, Export, Deployment GitHub Pages, Kurzanleitung, offene Punkte | Abschlussbericht |
 
 ## Harte Regeln (nicht verhandelbar)
@@ -96,3 +97,8 @@ npm run lint
 | 10.12.2026 | Annahmen Phase 1 bestätigt (bezahltAm, Gutschrift negativ, 1 MWST-Satz/Beleg, Lieferanten global, ISO-Datum im PDF-Namen) | Nils |
 | 10.12.2026 | Phase 2 freigegeben (QA: Freigabe mit Auflagen A1–A5) | Nils |
 | 10.12.2026 | GitHub-Pages-Deployment erst in Phase 4 (Variante B) | Nils |
+| 10.12.2026 | D1: PDF bei allen Belegtypen freiwillig + Schnellerfassung | Nils |
+| 10.12.2026 | D2: Personalkosten = % × Sollstunden/Monat × Stundensatz | Nils |
+| 10.12.2026 | D3: Personalkosten jetzt nur Ist; Planung/Prognose mit Modul 2 | Nils |
+| 10.12.2026 | D4: Modul 2 «Termine & Aufgaben» (Gantt, Board, Pendenzen) nach Phase 4 | Nils |
+| 10.12.2026 | D5: gemeinsame Personenliste (Personalkosten + Aufgaben) mit E-Mail/Teams; MS-Schnittstelle gemäss docs/konzept/04-ms-schnittstelle.md (Stufe 1 Links/ICS, Stufe 2 Graph optional) | Nils |
