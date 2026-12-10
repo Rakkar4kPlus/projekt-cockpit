@@ -180,6 +180,35 @@ Lieferant wird beim ersten Beleg automatisch angelegt; Erkennung im PDF über IB
 ```
 Aktionen: `erstellt`, `geaendert` (nur geänderte Felder in alt/neu), `geloescht`, `budget-nachtrag`, `budget-geaendert`, `element-*`.
 [ANNAHME] Auch Budget- und Strukturänderungen werden protokolliert (nicht nur Buchungen).
+Objekte: `beleg`, `element`, `budget`, `projekt`, `personalkosten` (Phase 3b; alt/neu gemäss `buchungDiff`).
+
+### 3.8 `personen.json` und `projekte/<Projektnr>/personalkosten.json` (Phase 3b, D2/D3/D5)
+Schemas: `schema/personen.schema.json`, `schema/personalkosten.schema.json`. Logik: `src/domain/personal.ts`.
+
+**`personen.json`** (global im Datenordner, gemeinsam für Personalkosten und später Aufgaben, D5)
+
+| Feld | Typ | Regel |
+|---|---|---|
+| `id`, `name` | string | Pflicht; gleicher Name → Warnung |
+| `kuerzel` | string | Pflicht, **eindeutig** (getrimmt, case-insensitive) → sonst Fehler |
+| `rolle`, `email`, `teamsUpn` | string, optional | E-Mail/UPN-Format geprüft; `teamsUpn` nur falls ≠ E-Mail |
+| `sollstundenMonat` | int, 1/100 h | 1 … 30'000 (0.01 … 300.00 h) bei 100 % |
+| `stundensaetze[]` | `{ abMonat: "YYYY-MM", satzRp }` | Satz gilt ab Monat (inkl.) bis zum nächsten Eintrag; `abMonat` eindeutig; Reihenfolge egal; `satzRp` > 0 |
+| `aktiv` | bool | Löschen nur ohne Buchungen in allen Projekten, sonst deaktivieren |
+
+**`personalkosten.json`** (je Projekt; nur Ist, D3)
+
+| Feld | Typ | Regel |
+|---|---|---|
+| `personId`, `monat` (`YYYY-MM`), `elementId` | | Nur Blattelemente. Kombination Person + Monat + Element eindeutig → sonst Fehler |
+| `pensumBp` | int | 1 … 10'000 (0.01 … 100 %); Σ je Person und Monat über alle Projekte > 100 % → Warnung |
+| `sollstundenMonat`, `satzRp` | int | **Momentaufnahme** beim Buchen [ANNAHME]: spätere Änderungen an der Person ändern gebuchte Ist-Kosten nicht. Satz ≠ gültiger Satz des Monats → Warnung |
+| `betragRp` | int | `round(pensumBp × sollstundenMonat × satzRp / 1'000'000)`, half away from zero, **einmal** gerundet, Zwischenprodukt BigInt. Abweichung → Fehler |
+| `bemerkung`, `erfasst`, `geaendert`, `testdaten` | | wie Belege |
+
+Beispiel: 50 % × 182.00 h × 120.00 CHF → `5000 × 18200 × 12000 / 1'000'000 = 1'092'000` Rp = 10'920.00 CHF.
+Kennzahlen: Personalkosten zählen als **Ist** (ohne MWST), in netto- und brutto-Basis gleich; kein Obligo, keine Offerte.
+Weitere Warnungen: Person inaktiv, Element abgeschlossen, Monat in der Zukunft. «Vormonat übernehmen» übernimmt Pensum und Element, bestimmt Satz und Sollstunden neu aus der Person; ausgelassen: bereits vorhandene Kombination, inaktive Personen, kein gültiger Satz [ANNAHME].
 
 ## 4. Extractor-Schnittstelle (Stufe 2 vorbereitet)
 ```ts

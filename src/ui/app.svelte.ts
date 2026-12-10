@@ -9,12 +9,13 @@ import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repo
 import { pruefeZip, type ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
-import type { Beleg, Config, Element, Lieferant, Lieferanten, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import type { Beleg, Config, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { erstelleTestdaten } from '../seed/testprojekt';
 import { zeitstempel } from '../domain/money';
 
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.4.0';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 
@@ -22,9 +23,10 @@ export type Route =
   | { seite: 'uebersicht' }
   | { seite: 'einstellungen' }
   | { seite: 'lieferanten' }
+  | { seite: 'personen'; person?: string }
   | { seite: 'vorlagen' }
   | { seite: 'geplant'; modul: string }
-  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege'; element?: string; beleg?: string };
+  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege' | 'personal'; element?: string; beleg?: string; monat?: string };
 
 export interface Meldung {
   id: number;
@@ -44,6 +46,8 @@ function parseHash(h: string): Route {
       return { seite: 'einstellungen' };
     case 'lieferanten':
       return { seite: 'lieferanten' };
+    case 'personen':
+      return t[1] ? { seite: 'personen', person: t[1] } : { seite: 'personen' };
     case 'vorlagen':
       return { seite: 'vorlagen' };
     case 'geplant':
@@ -51,8 +55,9 @@ function parseHash(h: string): Route {
     case 'p':
       if (t[1]) {
         const a = t[2];
-        const ansicht = a === 'cockpit' || a === 'belege' ? a : 'baum';
+        const ansicht = a === 'cockpit' || a === 'belege' || a === 'personal' ? a : 'baum';
         if (ansicht === 'belege') return { seite: 'projekt', ordner: t[1], ansicht, beleg: t[3] };
+        if (ansicht === 'personal') return { seite: 'projekt', ordner: t[1], ansicht, monat: t[3] };
         return { seite: 'projekt', ordner: t[1], ansicht, element: t[3] };
       }
       return { seite: 'uebersicht' };
@@ -65,11 +70,13 @@ export function routeZuHash(r: Route): string {
   switch (r.seite) {
     case 'projekt':
       {
-        const zusatz = r.ansicht === 'belege' ? r.beleg : r.element;
+        const zusatz = r.ansicht === 'belege' ? r.beleg : r.ansicht === 'personal' ? r.monat : r.element;
         return `#/p/${encodeURIComponent(r.ordner)}/${r.ansicht}${zusatz ? '/' + encodeURIComponent(zusatz) : ''}`;
       }
     case 'geplant':
       return `#/geplant/${r.modul}`;
+    case 'personen':
+      return r.person ? `#/personen/${encodeURIComponent(r.person)}` : '#/personen';
     default:
       return `#/${r.seite}`;
   }
@@ -106,7 +113,7 @@ class AppZustand {
   }
 
   kennzahlen(pd: ProjektDaten): Map<string, Kennzahlen> {
-    return berechneKennzahlen(pd.projekt.elemente, pd.belege.belege, this.stand!.config);
+    return berechneKennzahlen(pd.projekt.elemente, pd.belege.belege, this.stand!.config, pd.personal.buchungen);
   }
 
   // ---------------------------------------------------------- Start
@@ -322,10 +329,76 @@ class AppZustand {
     }
   }
 
+  /** Anzahl Buchungen je Element: Belegpositionen + Personalkosten (Regel 6: Löschen nur ohne Buchungen). */
   belegeAuf(pd: ProjektDaten): (elementId: string) => number {
     const z = new Map<string, number>();
     for (const b of pd.belege.belege) for (const p of b.positionen) z.set(p.elementId, (z.get(p.elementId) ?? 0) + 1);
+    for (const b of pd.personal.buchungen) z.set(b.elementId, (z.get(b.elementId) ?? 0) + 1);
     return (id) => z.get(id) ?? 0;
+  }
+
+  // ---------------------------------------------------------- Personen & Personalkosten (Phase 3b)
+
+  alleBuchungen(): { projektNr: string; buchung: Personalbuchung }[] {
+    return (this.stand?.projekte ?? []).flatMap((p) => p.personal.buchungen.map((buchung) => ({ projektNr: p.projekt.projektNr, buchung })));
+  }
+
+  /** Person anlegen/ändern (global, personen.json). Personenstamm wird nicht projektweise protokolliert. [ANNAHME] */
+  async personSpeichern(person: Person): Promise<boolean> {
+    if (!this.repo || !this.stand) return false;
+    const alt = this.stand.personen.personen.some((p) => p.id === person.id);
+    const personen: Personen = {
+      ...this.stand.personen,
+      personen: alt ? this.stand.personen.personen.map((p) => (p.id === person.id ? person : p)) : [...this.stand.personen.personen, person],
+    };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonen(personen, { erzwingen }));
+    if (!ok) return false;
+    this.stand = { ...this.stand, personen };
+    this.melde('ok', `${alt ? 'Person geändert' : 'Person angelegt'}: ${person.name}`);
+    return true;
+  }
+
+  async personLoeschen(id: string): Promise<boolean> {
+    if (!this.repo || !this.stand) return false;
+    const p = this.stand.personen.personen.find((x) => x.id === id);
+    if (!p) return false;
+    const sperre = pruefePersonLoeschen(id, this.alleBuchungen());
+    if (sperre) {
+      this.melde('fehler', sperre);
+      return false;
+    }
+    const personen: Personen = { ...this.stand.personen, personen: this.stand.personen.personen.filter((x) => x.id !== id) };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonen(personen, { erzwingen }));
+    if (!ok) return false;
+    this.stand = { ...this.stand, personen };
+    this.melde('ok', `Person gelöscht: ${p.name}`);
+    return true;
+  }
+
+  /**
+   * Personalkosten eines Projekts schreiben: neu = vollständige Liste nachher.
+   * Reihenfolge wie Belege: Datei → Protokoll → UI-Zustand.
+   */
+  async personalSchreiben(
+    ordner: string,
+    buchungen: Personalbuchung[],
+    eintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[],
+    erfolg: string,
+  ): Promise<boolean> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    if (!pd || !this.repo || !this.stand) return false;
+    const neuPd = { ...pd, personal: { ...pd.personal, buchungen } };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonal(neuPd, { erzwingen }));
+    if (!ok) return false;
+    this.speichertGerade = true;
+    try {
+      await this.protokolliere(ordner, eintraege);
+    } finally {
+      this.speichertGerade = false;
+    }
+    this.stand = { ...this.stand, projekte: this.stand.projekte.map((p) => (p.ordner === ordner ? neuPd : p)) };
+    this.melde('ok', erfolg);
+    return true;
   }
 
   // ---------------------------------------------------------- Belege
@@ -463,14 +536,20 @@ class AppZustand {
     if (!this.repo || !this.stand) return;
     try {
       const t = erstelleTestdaten();
-      const pd = await this.repo.neuesProjekt(t.projekt, t.belege);
+      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal);
+      const vorhandenePers = new Set(this.stand.personen.personen.map((p) => p.id));
+      const personen: Personen = {
+        ...this.stand.personen,
+        personen: [...this.stand.personen.personen, ...t.personen.personen.filter((p) => !vorhandenePers.has(p.id))],
+      };
+      await this.repo.speicherePersonen(personen, { erzwingen: true });
       const vorhandene = new Set(this.stand.lieferanten.lieferanten.map((l) => l.id));
       const lieferanten = {
         ...this.stand.lieferanten,
         lieferanten: [...this.stand.lieferanten.lieferanten, ...t.lieferanten.lieferanten.filter((l) => !vorhandene.has(l.id))],
       };
       await this.repo.speichereLieferanten(lieferanten, { erzwingen: true });
-      this.stand = { ...this.stand, lieferanten, projekte: [...this.stand.projekte, pd] };
+      this.stand = { ...this.stand, lieferanten, personen, projekte: [...this.stand.projekte, pd] };
       this.zuletztGespeichert = new Date();
       await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);
       this.melde('ok', `Testprojekt ${t.projekt.projektNr} (fiktive Testdaten) angelegt`);

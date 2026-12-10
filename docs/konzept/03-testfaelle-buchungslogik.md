@@ -175,6 +175,53 @@ Vorhanden: Rechnung, Lieferant «Muster AG», Beleg-Nr. «R-4711». Normalisieru
 | AMP-08 | G | Rechnung 789.11 netto 5'600.00, MWST 453.60, brutto 6'053.60; Umschaltung netto → brutto | Netto: Ist 5'600.00, Rest 400.00, 93.3 %, orange. Brutto: Ist 6'053.60, Rest `-5360` = -53.60, 100.9 %, **rot**. Budget bleibt 6'000.00. |
 | AMP-09 | AGG-03 | Prozent oberer Ebene | Wurzel = Σ(O+I) / Σ Budget = 59'000.50 / 197'450.00 = 29.9 % (kein Mittelwert der Kinder-Prozente). |
 
+## 10. PK – Personalkosten (Phase 3b, D2/D3)
+
+Formel: `betrag = rund(pensumBp × sollstunden(1/100 h) × satzRp / 1'000'000)`, einmal gerundet. Fiktive Personen: **Anna Muster** (AM, 182.00 h, 120.00 ab 01.2026, 130.00 ab 07.2026, Liste unsortiert), **Beat Test** (BT, 168.00 h, 95.00 ab 01.2025), **Carla Inaktiv** (CI, inaktiv, 110.00), **Dario Kein** (DK, Satz erst ab 01.2027). «Heute» = 12.2026. Umsetzung: `src/domain/personal.test.ts`.
+
+| ID | Ausgangslage | Aktion | Erwartetes Ergebnis |
+|---|---|---|---|
+| PK-01 | – | 50 % × 182.00 h × 120.00 | `1092000` = 10'920.00 |
+| PK-02 | – | 33.33 % × 182.00 h × 125.00; 25 % × 173.25 h × 90.00; 0.01 % × 0.01 h × 5'000.00 / 4'999.99 / 15'000.00 | 758'257.5 → `758258` (7'582.58); 389'812.5 → `389813` (3'898.13); 0.5 → `1`; 0.499999 → `0`; 1.5 → `2` |
+| PK-03 | – | 33.33 % × 182.00 h × 124.99 | 758'196.6… → `758197` (einmal gerundet) |
+| PK-04 | – | 99.99 % × 299.99 h × 999'999.97 | Zwischenprodukt 29'995'999'200'119'997 (> 2^53) exakt → `29995999200` |
+| PK-05 | – | Ergebnis > 2^53 oder Nicht-Ganzzahl als Eingabe | RangeError |
+| PK-06 | – | Pensum 0 | `0` (Buchung aber Fehler, siehe PK-17) |
+| PK-07 | AM | Satz für 12.2025 / 01.2026 / 06.2026 / 07.2026 / 12.2026 / 05.2030; leere Liste | kein Satz / 120.00 / 120.00 / 130.00 / 130.00 / 130.00; kein Satz |
+| PK-08 | AM | 50 % auf 789.11 in 06.2026 und 07.2026 | 10'920.00 bzw. `1183000` = 11'830.00 |
+| PK-09 | – | Monat ± n | 12.2026 + 1 = 01.2027; 01.2027 − 1 = 12.2026; 11.2026 + 14 = 01.2028; 03.2026 − 15 = 12.2024 |
+| PK-10 | – | Eingabe «11.2026», « 1/2027 », «2026-11», «13.2026», «0.2026», «11.26» | 2026-11, 2027-01, 2026-11, ungültig, ungültig, ungültig |
+| PK-11 | AM 50 % 12.2026 + 01.2027, BT 40 % 12.2026 | Summe je Monat | 12.2026: 11'830.00 + 6'384.00 = `1821400`; 01.2027: `1183000` |
+| PK-12 | AM | Buchung 11.2026, 25 % auf 789.10; danach Satz/Sollstunden der Person ändern | Satz 130.00, 182.00 h, `591500` = 5'915.00; Buchung bleibt unverändert (Momentaufnahme) |
+| PK-13 | AM; DK | 100 % mit Sollstunden 160.00 und Satz 125.00 überschrieben; DK in 11.2026 | `2000000` = 20'000.00; DK: Fehler «kein Stundensatz» |
+| PK-14 | G | AM 50 % 11.2026 auf 789.11 | keine Fehler, keine Warnungen |
+| PK-15 | G | Buchung auf 789 (Summenelement) / unbekanntes Element | **Fehler** «… ist kein Blattelement» / «Element wählen» |
+| PK-16 | AM 30 % 11.2026 auf 789.11 vorhanden | zweite Zeile AM 11.2026 789.11 | **Fehler** Duplikat; anderes Element oder anderer Monat → kein Fehler; dieselbe Zeile bearbeiten → kein Fehler |
+| PK-17 | G | Pensum 0 / 100.01 % / 100 % / 0.01 % | Fehler / Fehler / ok / ok |
+| PK-18 | PK-14 | betragRp ± 0.01 oder Pensum ohne Betrag geändert | **Fehler** «Betrag stimmt nicht …» |
+| PK-19 | PK-14 | Person unbekannt / Monat 2026-13 / Sollstunden 0 / Satz 0 | je **Fehler** |
+| PK-20 | AM 60 % 11.2026 in Projekt I.99999 | AM 50 % 11.2026 hier | **Warnung** «insgesamt mit 110 %»; mit 40 % (= 100 %) keine; anderer Monat zählt nicht; eigene Zeile nicht doppelt |
+| PK-21 | CI | Buchung | **Warnung** «inaktiv» |
+| PK-22 | 789.11 abgeschlossen | Buchung | **Warnung** «abgeschlossen» |
+| PK-23 | heute 12.2026 | Buchung 01.2027 / 12.2026 | **Warnung** «in der Zukunft» / keine |
+| PK-24 | AM | 50 % 11.2026 mit Satz 125.00 statt 130.00 | `1137500` = 11'375.00; **Warnung** «Satz 125.00 weicht vom gültigen Satz 130.00 (ab 07.2026) ab» |
+| PK-25 | 06.2026: AM 789.11 50 %, AM 789.10 20 %, BT 789.12 40 %, CI 789.13, DK 789.13 (manueller Satz), unbekannte Person; 07.2026: AM 789.10 vorhanden | Vormonat übernehmen → 07.2026 | neu: AM 789.11 50 % Satz 130.00 → `1183000`; BT 789.12 40 % → `638400` (Bemerkung übernommen). Ausgelassen: «Carla Inaktiv: inaktiv», «Dario Kein: kein Stundensatz für 07.2026»; AM 789.10 und unbekannte Person still übersprungen; 05.2026 nicht berücksichtigt |
+| PK-26 | 12.2026: AM 789.11 zweimal (kaputte Daten) | Vormonat übernehmen → 01.2027 | genau 1 Vorschlag, 01.2027, `1183000` |
+| PK-27 | PK-25 übernommen | nochmals übernehmen | nichts Neues |
+| PK-28 | AM, BT, CI, DK | AM prüfen | keine Fehler/Warnungen |
+| PK-29 | AM vorhanden | neue Person mit Kürzel « am » | **Fehler** «Kürzel «am» ist bereits vergeben»; «AMX» ok |
+| PK-30 | – | Name/Kürzel leer; Sollstunden 0 / 300.01 / 300.00; Satz-Monat doppelt, Satz 0, Monat 2026-13; keine Sätze; E-Mail ohne TLD | Fehler / Fehler / Fehler / ok; je Fehler; **Warnung** «Kein Stundensatz»; Fehler |
+| PK-31 | AM vorhanden | neue Person « anna muster » | nur **Warnung** «existiert bereits» |
+| PK-32 | AM: 2 Buchungen I.12578, 1 in I.99999 | AM löschen / CI löschen | gesperrt «3 Personalkosten-Buchung(en) (Projekt I.12578, I.99999) …» / erlaubt |
+| PK-33 | PK-14 | Pensum 50 % → 40 % | Protokoll-Diff nur `pensumBp` 5000→4000, `betragRp` 1183000→`946400` |
+| PK-34 | G | AM 06.2026 25 % 789.11; BT 11.2026 40 % 789.12; AM 11.2026 10 % 789.10 | `546000` / `638400` / `236600` |
+| PK-35 | PK-34 + Rechnung 789.11 netto 100.00 | Kennzahlen **netto** | 789.11: Ist 5'560.00, Rest 440.00, 92.7 %, orange · 789.12: Ist 6'384.00, Rest -384.00, 106.4 %, **rot** · 789.10: Ist 2'366.00, Rest 634.00, 78.9 %, grün · 789: Ist 14'310.00, Rest 2'190.00, 86.7 %, orange · Wurzel: Ist 14'310.00, Rest 183'140.00, 7.2 % (725 Bp), grün; Obligo/Offeriert 0 |
+| PK-36 | PK-35 | Kennzahlen **brutto** | 789.11: Ist 5'568.10 (nur Rechnung mit MWST), Rest 431.90, 92.8 %; Personal unverändert; Wurzel Ist 14'318.10, Rest 183'131.90 |
+| PK-37 | nur PK-34 | netto vs. brutto | identisch; Wurzel Ist 14'210.00 |
+| PK-38 | PK-35 | Buchungen umgekehrt sortiert | Kennzahlen identisch |
+| PK-39 | PK-35 ohne Parameter `personal` | Kennzahlen | Wurzel Ist 100.00 (rückwärtskompatibel) |
+| PK-40 | Personalbuchung auf 789 (kaputte Daten) | Kennzahlen | nicht gezählt (Repository meldet Warnung beim Laden) |
+
 ---
 
 ## Offene Fachfragen

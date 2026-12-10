@@ -46,3 +46,12 @@ describe('Seed-Testprojekt', () => {
     expect(summeBlaetter).toBe(w.rest);
   });
 });
+
+describe('SEED-05 Personalkosten (Testdaten)', () => {
+  it('4 Buchungen, Beträge exakt, als Testdaten markiert', () => {
+    const t = erstelleTestdaten(new Date('2026-12-10T09:00:00+01:00'));
+    expect(t.personen.personen.every((p) => p.testdaten)).toBe(true);
+    expect(t.personal.buchungen.every((b) => b.testdaten)).toBe(true);
+    expect(t.personal.buchungen.map((b) => b.betragRp)).toEqual([113_750, 113_750, 88_200, 92_400]);
+  });
+});

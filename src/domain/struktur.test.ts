@@ -136,7 +136,7 @@ describe('STR – Strukturänderungen, Löschschutz', () => {
 
   it('STR-02 789.12 mit Rechnung 500.00 löschen → gesperrt', () => {
     const belege = [rechnung('R1', '789.12', 50000)];
-    expect(() => elementLoeschen(strukturG(), id('789.12'), zaehler(belege))).toThrow(/Belege auf .*789\.12/);
+    expect(() => elementLoeschen(strukturG(), id('789.12'), zaehler(belege))).toThrow(/Buchungen auf .*789\.12/);
   });
 
   it('STR-03 Teilbaum 789 löschen, Offerte auf 789.12 → gesperrt (Offerte zählt als Beleg)', () => {

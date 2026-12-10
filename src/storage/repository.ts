@@ -11,6 +11,8 @@ import {
   type Belege,
   type Config,
   type Lieferanten,
+  type Personalkosten,
+  type Personen,
   type Projekt,
   type Protokoll,
   type ProtokollEintrag,
@@ -20,11 +22,13 @@ import {
 export const PFAD = {
   config: 'config.json',
   lieferanten: 'lieferanten.json',
+  personen: 'personen.json',
   vorlagen: 'vorlagen',
   projekte: 'projekte',
   projekt: (o: string) => `projekte/${o}/projekt.json`,
   belege: (o: string) => `projekte/${o}/belege.json`,
   protokoll: (o: string) => `projekte/${o}/protokoll.json`,
+  personal: (o: string) => `projekte/${o}/personalkosten.json`,
   dokumente: (o: string) => `projekte/${o}/dokumente`,
 } as const;
 
@@ -33,11 +37,14 @@ export interface ProjektDaten {
   ordner: string;
   projekt: Projekt;
   belege: Belege;
+  /** Personalkosten (Phase 3b); leer, wenn Datei fehlt */
+  personal: Personalkosten;
 }
 
 export interface Gesamtstand {
   config: Config;
   lieferanten: Lieferanten;
+  personen: Personen;
   vorlagen: Vorlage[];
   projekte: ProjektDaten[];
   warnungen: string[];
@@ -108,7 +115,17 @@ export class Repository {
       if (falsch.length)
         warnungen.push(`Projekt «${p.projekt.projektNr}»: ${falsch.length} Beleg(e) auf Summen- oder unbekannten Elementen (${falsch.map((b) => b.belegNr).join(', ')}) – werden nicht gezählt`);
     }
-    return { config, lieferanten, vorlagen, projekte, warnungen };
+    let personen: Personen = { schemaVersion: 1, personen: [] };
+    if (await this.ordner.existiert(PFAD.personen)) {
+      personen = await this.ordner.liesJson<Personen>(PFAD.personen);
+      pruefeVersion(personen, PFAD.personen);
+    }
+    for (const p of projekte) {
+      const blaetter = new Set(p.projekt.elemente.filter((e) => !p.projekt.elemente.some((x) => x.parentId === e.id)).map((e) => e.id));
+      const falsch = p.personal.buchungen.filter((b) => !blaetter.has(b.elementId));
+      if (falsch.length) warnungen.push(`Projekt «${p.projekt.projektNr}»: ${falsch.length} Personalkosten-Buchung(en) auf Summen- oder unbekannten Elementen – werden nicht gezählt`);
+    }
+    return { config, lieferanten, personen, vorlagen, projekte, warnungen };
   }
 
   async ladeProjekt(o: string): Promise<ProjektDaten> {
@@ -119,10 +136,15 @@ export class Repository {
       belege = await this.ordner.liesJson<Belege>(PFAD.belege(o));
       pruefeVersion(belege, PFAD.belege(o));
     }
-    return { ordner: o, projekt, belege };
+    let personal: Personalkosten = { schemaVersion: 1, buchungen: [] };
+    if (await this.ordner.existiert(PFAD.personal(o))) {
+      personal = await this.ordner.liesJson<Personalkosten>(PFAD.personal(o));
+      pruefeVersion(personal, PFAD.personal(o));
+    }
+    return { ordner: o, projekt, belege, personal };
   }
 
-  async neuesProjekt(projekt: Projekt, belege?: Belege): Promise<ProjektDaten> {
+  async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten): Promise<ProjektDaten> {
     const o = ordnerName(projekt.projektNr);
     if (await this.ordner.ordnerExistiert(`${PFAD.projekte}/${o}`))
       throw new Error(`Ein Projekt mit der Nummer «${projekt.projektNr}» existiert bereits`);
@@ -130,8 +152,10 @@ export class Repository {
     const b = belege ?? { schemaVersion: 1, belege: [] };
     await this.ordner.schreibeJson(PFAD.projekt(o), projekt);
     await this.ordner.schreibeJson(PFAD.belege(o), b);
+    const pk = personal ?? { schemaVersion: 1, buchungen: [] };
+    await this.ordner.schreibeJson(PFAD.personal(o), pk);
     await this.ordner.schreibeJson(PFAD.protokoll(o), { schemaVersion: 1, eintraege: [] } satisfies Protokoll);
-    return { ordner: o, projekt, belege: b };
+    return { ordner: o, projekt, belege: b, personal: pk };
   }
 
   async speichereProjekt(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
@@ -140,6 +164,14 @@ export class Repository {
 
   async speichereBelege(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
     await this.ordner.schreibeJson(PFAD.belege(pd.ordner), pd.belege, opts);
+  }
+
+  async speicherePersonal(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.personal(pd.ordner), pd.personal, opts);
+  }
+
+  async speicherePersonen(personen: Personen, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.personen, personen, opts);
   }
 
   /** Legt ein PDF in dokumente/ ab. Liefert den relativen Pfad (dokumente/<name>). Bestehende Dateien werden nie überschrieben. */

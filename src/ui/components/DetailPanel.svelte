@@ -31,6 +31,8 @@
   const anzBelege = $derived(belegeAuf(elementId));
   const lief = $derived(new Map((app.stand?.lieferanten.lieferanten ?? []).map((l) => [l.id, l.name])));
   const belege = $derived(pd.belege.belege.filter((b) => b.positionen.some((p) => p.elementId === elementId)));
+  const personal = $derived(pd.personal.buchungen.filter((b) => b.elementId === elementId));
+  const personalSumme = $derived(personal.reduce((s, b) => s + b.betragRp, 0));
 
   // ---- Stammdaten
   let nummer = $state('');
@@ -308,17 +310,17 @@
   <section>
     <h3>Struktur</h3>
     <div class="knoepfe">
-      <button class="btn btn-sm" onclick={neuOeffnen} disabled={blatt && anzBelege > 0} title={blatt && anzBelege > 0 ? 'Element hat Belege und muss Blatt bleiben' : ''}>
+      <button class="btn btn-sm" onclick={neuOeffnen} disabled={blatt && anzBelege > 0} title={blatt && anzBelege > 0 ? 'Element hat Buchungen und muss Blatt bleiben' : ''}>
         <Icon name="plus" size={14} /> Unterelement
       </button>
       {#if e.parentId !== null}
         <button class="btn btn-sm" onclick={() => { verschZiel = ''; verschOffen = true; }}><Icon name="move" size={14} /> Verschieben</button>
-        <button class="btn btn-sm btn-danger" onclick={loeschen} disabled={tbBelege > 0} title={tbBelege > 0 ? `Löschen nicht möglich: ${tbBelege} Beleg(e)` : ''}>
+        <button class="btn btn-sm btn-danger" onclick={loeschen} disabled={tbBelege > 0} title={tbBelege > 0 ? `Löschen nicht möglich: ${tbBelege} Buchung(en)` : ''}>
           <Icon name="trash" size={14} /> Löschen
         </button>
       {/if}
     </div>
-    {#if tbBelege > 0 && e.parentId !== null}<p class="hinweis">Löschen gesperrt: {tbBelege} Beleg(e) im Teilbaum.</p>{/if}
+    {#if tbBelege > 0 && e.parentId !== null}<p class="hinweis">Löschen gesperrt: {tbBelege} Buchung(en) (Belege, Personalkosten) im Teilbaum.</p>{/if}
   </section>
 
   <section>
@@ -344,6 +346,16 @@
       </ul>
     {/if}
   </section>
+
+  {#if personal.length}
+    <section>
+      <div class="belege-kopf">
+        <h3>Personalkosten ({personal.length})</h3>
+        <a class="btn btn-sm" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'personal' })}><Icon name="clock" size={14} /> Öffnen</a>
+      </div>
+      <p class="hinweis">Ist {formatBetrag(personalSumme)} CHF · {[...new Set(personal.map((b) => b.monat))].length} Monat(e) · im Ist oben enthalten</p>
+    </section>
+  {/if}
 </aside>
 
 <Dialog offen={neuOffen} titel="Unterelement zu {e.nummer}" onschliessen={() => (neuOffen = false)}>

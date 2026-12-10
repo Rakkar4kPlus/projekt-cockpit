@@ -120,7 +120,66 @@ export interface Lieferanten {
   lieferanten: Lieferant[];
 }
 
-export type ProtokollObjekt = 'beleg' | 'element' | 'budget' | 'projekt';
+// ------------------------------------------------------------------ Personen & Personalkosten (Phase 3b, D2/D3/D5)
+
+/** Stundensatz gültig ab Monat (inkl.) bis zum nächsten Eintrag. */
+export interface Stundensatz {
+  /** YYYY-MM */
+  abMonat: string;
+  satzRp: Rp;
+}
+
+/** Globale Person (personen.json) – gemeinsam für Personalkosten und später Aufgaben (D5). */
+export interface Person {
+  id: string;
+  name: string;
+  kuerzel: string;
+  rolle?: string;
+  email?: string;
+  /** nur falls ≠ E-Mail */
+  teamsUpn?: string;
+  /** Sollstunden pro Monat bei 100 % in 1/100 h (18200 = 182.00 h) */
+  sollstundenMonat: number;
+  stundensaetze: Stundensatz[];
+  aktiv: boolean;
+  testdaten?: boolean;
+}
+
+export interface Personen {
+  schemaVersion: 1;
+  personen: Person[];
+}
+
+/**
+ * Personalkosten-Buchung (Ist) je Person, Monat, Blattelement.
+ * Satz und Sollstunden werden beim Buchen als Momentaufnahme gespeichert: spätere Änderungen
+ * an der Person verändern gebuchte Ist-Kosten nicht. [ANNAHME]
+ */
+export interface Personalbuchung {
+  id: string;
+  personId: string;
+  /** YYYY-MM */
+  monat: string;
+  elementId: string;
+  /** Pensum in Bp (5000 = 50 %) */
+  pensumBp: number;
+  /** Sollstunden des Monats bei 100 % in 1/100 h (Vorgabe aus Person, überschreibbar) */
+  sollstundenMonat: number;
+  satzRp: Rp;
+  /** = round(pensumBp × sollstundenMonat × satzRp / 1'000'000), einmal gerundet */
+  betragRp: Rp;
+  bemerkung?: string;
+  erfasst: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
+export interface Personalkosten {
+  schemaVersion: 1;
+  buchungen: Personalbuchung[];
+}
+
+export type ProtokollObjekt = 'beleg' | 'element' | 'budget' | 'projekt' | 'personalkosten';
 export type ProtokollAktion =
   | 'erstellt'
   | 'geaendert'

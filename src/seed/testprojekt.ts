@@ -5,7 +5,8 @@
 import { inChf, mwstAusNetto, verteileNachAnteilen, verteileProportional, zeitstempel } from '../domain/money';
 import { elementAendern } from '../domain/struktur';
 import { STANDARD_VORLAGE, projektAusVorlage } from '../domain/vorlage';
-import type { Beleg, BelegTyp, Belege, Lieferant, Lieferanten, Projekt, Waehrung } from '../domain/types';
+import { buchungFuer } from '../domain/personal';
+import type { Beleg, BelegTyp, Belege, Lieferant, Lieferanten, Person, Personalkosten, Personen, Projekt, Waehrung } from '../domain/types';
 
 export const TEST_PROJEKT_NR = 'I.12578';
 
@@ -27,7 +28,14 @@ const LIEFERANTEN: Lieferant[] = [
   { id: 'l-eu', name: 'Demo Anlagenbau GmbH (DE)', ibans: ['DE00 0000 0000 0000 0000 00'], stichworte: ['Demo Anlagenbau'] },
 ].map((l) => ({ ...l, testdaten: true }));
 
-export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten } {
+/** Fiktive Personen (example.com ist für Beispiele reserviert). */
+const PERSONEN: Person[] = [
+  { id: 'p-muster', name: 'Muster Hans', kuerzel: 'HM', rolle: 'Engineering', email: 'h.muster@example.com', sollstundenMonat: 18_200, stundensaetze: [{ abMonat: '2026-01', satzRp: 12_500 }], aktiv: true },
+  { id: 'p-beispiel', name: 'Beispiel Sara', kuerzel: 'SB', rolle: 'QE', email: 's.beispiel@example.com', sollstundenMonat: 16_800, stundensaetze: [{ abMonat: '2026-01', satzRp: 10_500 }, { abMonat: '2026-11', satzRp: 11_000 }], aktiv: true },
+  { id: 'p-test', name: 'Test Lukas', kuerzel: 'LT', rolle: 'Projektleitung', email: 'l.test@example.com', sollstundenMonat: 18_200, stundensaetze: [{ abMonat: '2026-01', satzRp: 14_000 }], aktiv: false },
+].map((p) => ({ ...p, testdaten: true }));
+
+export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten; personen: Personen; personal: Personalkosten } {
   let n = 0;
   const idGen = () => `test-${(++n).toString().padStart(4, '0')}`;
   let projekt = projektAusVorlage(
@@ -88,9 +96,24 @@ export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; beleg
     beleg('b-re-5', 'rechnung', 'l-eu', 'DE-2026-0042', '2026-11-20', 'EUR', 1_000_000, 0, [['.01.789.11', 10000]], { faelligAm: '2026-12-20', bemerkung: 'Testdaten · Reverse Charge, Kurs manuell' }, 952_300),
   ];
 
+  // Personalkosten (Ist): 5 % Pensum; Sara mit Satzwechsel ab 11.2026
+  const person = (pid: string) => PERSONEN.find((p) => p.id === pid)!;
+  const pk = (pid: string, monat: string, suffix: string, pensumBp: number, nr: number) => ({
+    ...buchungFuer(person(pid), monat, id(suffix), pensumBp, { id: `pk-${nr}`, jetzt: ts }),
+    testdaten: true,
+  });
+  const buchungen = [
+    pk('p-muster', '2026-10', '.01.789.10', 500, 1), // 0.05 × 182 h × 125.00 = 1'137.50
+    pk('p-muster', '2026-11', '.01.789.10', 500, 2),
+    pk('p-beispiel', '2026-10', '.01.789.11', 500, 3), // 0.05 × 168 h × 105.00 = 882.00
+    pk('p-beispiel', '2026-11', '.01.789.11', 500, 4), // 0.05 × 168 h × 110.00 = 924.00
+  ];
+
   return {
     projekt,
     belege: { schemaVersion: 1, belege },
     lieferanten: { schemaVersion: 1, lieferanten: LIEFERANTEN },
+    personen: { schemaVersion: 1, personen: PERSONEN },
+    personal: { schemaVersion: 1, buchungen },
   };
 }

@@ -12,6 +12,8 @@
   import Lieferanten from './views/Lieferanten.svelte';
   import Platzhalter from './views/Platzhalter.svelte';
   import Belege from './views/Belege.svelte';
+  import Personen from './views/Personen.svelte';
+  import Personalkosten from './views/Personalkosten.svelte';
   import BelegErfassen from './views/BelegErfassen.svelte';
   import { app } from './app.svelte';
 
@@ -39,6 +41,8 @@
         <Vorlagen />
       {:else if r.seite === 'lieferanten'}
         <Lieferanten />
+      {:else if r.seite === 'personen'}
+        <Personen />
       {:else if r.seite === 'geplant'}
         <Platzhalter titel={r.modul} pfad={['Cockpit', 'Geplant', r.modul]} text="Dieses Modul ist geplant und wird in einer späteren Ausbaustufe umgesetzt." />
       {:else if r.seite === 'projekt'}
@@ -48,6 +52,8 @@
           <Strukturbaum {pd} elementId={r.element} />
         {:else if r.ansicht === 'cockpit'}
           <Platzhalter titel="Projekt-Cockpit" pfad={['Cockpit', pd.projekt.projektNr, 'Cockpit']} text="KPI-Kacheln, Kosten pro Monat und Top-Lieferanten folgen in Phase 4." />
+        {:else if r.ansicht === 'personal'}
+          {#key pd.ordner}<Personalkosten {pd} monat={r.monat} />{/key}
         {:else}
           {#if r.beleg}
             {#key r.beleg}<BelegErfassen {pd} belegId={r.beleg} />{/key}

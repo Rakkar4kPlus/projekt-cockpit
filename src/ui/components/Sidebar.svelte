@@ -24,10 +24,12 @@
       { text: 'Cockpit', icon: 'gauge', route: o ? { seite: 'projekt', ordner: o, ansicht: 'cockpit' } : null, aktiv: ansicht === 'cockpit', hinweis: 'Projekt wählen' },
       { text: 'Strukturbaum', icon: 'tree', route: o ? { seite: 'projekt', ordner: o, ansicht: 'baum' } : null, aktiv: ansicht === 'baum', hinweis: 'Projekt wählen' },
       { text: 'Belege', icon: 'doc', route: o ? { seite: 'projekt', ordner: o, ansicht: 'belege' } : null, aktiv: ansicht === 'belege', badge: pd?.belege.belege.length, hinweis: 'Projekt wählen' },
+      { text: 'Personalkosten', icon: 'clock', route: o ? { seite: 'projekt', ordner: o, ansicht: 'personal' } : null, aktiv: ansicht === 'personal', badge: pd?.personal.buchungen.length, hinweis: 'Projekt wählen' },
     ];
   });
 
   const verwaltung = $derived<Punkt[]>([
+    { text: 'Personen', icon: 'users', route: { seite: 'personen' }, aktiv: r.seite === 'personen', badge: app.stand?.personen.personen.length },
     { text: 'Lieferanten', icon: 'truck', route: { seite: 'lieferanten' }, aktiv: r.seite === 'lieferanten', badge: app.stand?.lieferanten.lieferanten.length },
     { text: 'Vorlagen', icon: 'copy', route: { seite: 'vorlagen' }, aktiv: r.seite === 'vorlagen', badge: app.stand?.vorlagen.length },
     { text: 'Einstellungen', icon: 'gear', route: { seite: 'einstellungen' }, aktiv: r.seite === 'einstellungen' },

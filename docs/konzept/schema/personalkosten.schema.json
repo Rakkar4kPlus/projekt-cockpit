@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projekt-cockpit.local/schema/personalkosten.schema.json",
+  "title": "personalkosten.json",
+  "description": "Personalkosten (Ist) je Projekt (D2/D3). betragRp = round(pensumBp × sollstundenMonat × satzRp / 1'000'000), half away from zero, einmal gerundet. Eindeutig je personId + monat + elementId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "buchungen"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "buchungen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "personId",
+          "monat",
+          "elementId",
+          "pensumBp",
+          "sollstundenMonat",
+          "satzRp",
+          "betragRp",
+          "erfasst",
+          "geaendert"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "personId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "monat": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "elementId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "nur Blattelement"
+          },
+          "pensumBp": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Pensum in Bp (5000 = 50 %)"
+          },
+          "sollstundenMonat": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30000,
+            "description": "Momentaufnahme beim Buchen, 1/100 h"
+          },
+          "satzRp": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Momentaufnahme beim Buchen, CHF/h in Rappen"
+          },
+          "betragRp": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bemerkung": {
+            "type": "string"
+          },
+          "erfasst": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "geaendert": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "testdaten": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

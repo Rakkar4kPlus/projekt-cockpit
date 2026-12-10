@@ -37,7 +37,8 @@
               "beleg",
               "element",
               "budget",
-              "projekt"
+              "projekt",
+              "personalkosten"
             ]
           },
           "objektId": {

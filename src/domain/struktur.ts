@@ -192,7 +192,7 @@ export function elementHinzufuegen(
   const parentWarBlatt = idx.istBlatt(parentId);
   if (parentWarBlatt && belegeAuf(parentId) > 0)
     throw new StrukturFehler(
-      `«${parent.nummer}» hat Belege und muss ein Blatt bleiben. Belege zuerst umbuchen.`,
+      `«${parent.nummer}» hat Buchungen (Belege oder Personalkosten) und muss ein Blatt bleiben. Buchungen zuerst umbuchen.`,
     );
 
   const uebertragen =
@@ -314,7 +314,7 @@ export function elementVerschieben(
     throw new StrukturFehler('Ein Element kann nicht unter sich selbst verschoben werden');
   if (idx.istBlatt(neuerParentId)) {
     if (belegeAuf(neuerParentId) > 0)
-      throw new StrukturFehler(`«${ziel.nummer}» hat Belege und muss ein Blatt bleiben`);
+      throw new StrukturFehler(`«${ziel.nummer}» hat Buchungen und muss ein Blatt bleiben`);
     if (budgetAktuell(ziel) !== 0 || (ziel.nachtraege?.length ?? 0) > 0)
       throw new StrukturFehler(`«${ziel.nummer}» hat ein eigenes Budget. Zuerst auf 0 setzen.`);
   }
@@ -349,7 +349,7 @@ export function elementLoeschen(
   const mitBelegen = tb.filter((x) => belegeAuf(x.id) > 0);
   if (mitBelegen.length > 0)
     throw new StrukturFehler(
-      `Löschen nicht möglich: Belege auf ${mitBelegen.map((x) => x.nummer).join(', ')}`,
+      `Löschen nicht möglich: Buchungen auf ${mitBelegen.map((x) => x.nummer).join(', ')}`,
     );
   const weg = new Set(tb.map((x) => x.id));
   const parentWirdBlatt = (idx.kinder.get(e.parentId)?.length ?? 0) === 1;

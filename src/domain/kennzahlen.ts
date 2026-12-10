@@ -109,6 +109,8 @@ export function berechneKennzahlen(
   elemente: readonly Element[],
   belege: readonly Beleg[],
   config: Pick<Config, 'vergleichsbasis' | 'ampel'>,
+  /** Personalkosten (Ist, ohne MWST – zählen in netto- und brutto-Basis gleich), Phase 3b */
+  personal: readonly { elementId: string; betragRp: Rp }[] = [],
 ): Map<string, Kennzahlen> {
   const basis = config.vergleichsbasis;
   const idx = baueIndex(elemente);
@@ -122,6 +124,7 @@ export function berechneKennzahlen(
     const ziel = b.typ === 'offerte' ? offeriert : ist;
     for (const p of b.positionen) add(ziel, p.elementId, wert(p, basis));
   }
+  for (const p of personal) add(ist, p.elementId, p.betragRp);
   const obligo = obligoJeElement(belege, basis);
 
   const out = new Map<string, Kennzahlen>();

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projekt-cockpit.local/schema/personen.schema.json",
+  "title": "personen.json",
+  "description": "Globale Personenliste (D5), gemeinsam für Personalkosten und später Aufgaben. Pfad: <Datenordner>/personen.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "personen"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "personen": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kuerzel",
+          "sollstundenMonat",
+          "stundensaetze",
+          "aktiv"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kuerzel": {
+            "type": "string",
+            "minLength": 1,
+            "description": "eindeutig, Vergleich getrimmt und case-insensitive"
+          },
+          "rolle": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "teamsUpn": {
+            "type": "string",
+            "description": "nur falls abweichend von email"
+          },
+          "sollstundenMonat": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30000,
+            "description": "Sollstunden pro Monat bei 100 % in 1/100 h (18200 = 182.00 h)"
+          },
+          "stundensaetze": {
+            "type": "array",
+            "description": "Satz gilt ab abMonat (inkl.) bis zum nächsten Eintrag; abMonat eindeutig",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "abMonat",
+                "satzRp"
+              ],
+              "properties": {
+                "abMonat": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                "satzRp": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "CHF/h in Rappen"
+                }
+              }
+            }
+          },
+          "aktiv": {
+            "type": "boolean"
+          },
+          "testdaten": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}
