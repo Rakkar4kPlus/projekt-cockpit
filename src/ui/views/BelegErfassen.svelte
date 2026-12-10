@@ -313,6 +313,7 @@
       : [],
   );
   const andereWarnungen = $derived(pruefung.warnungen.filter((w) => !w.startsWith('Möglicher Duplikat')));
+  let warnHinweis = $state(false);
   const speicherbar = $derived(!!entwurf && pruefung.fehler.length === 0 && pruefen.size === 0);
 
   // ------------------------------------------------------------------ PDF + Erkennung
@@ -428,13 +429,25 @@
   }
 
   // ------------------------------------------------------------------ Speichern / Löschen
+  // Entscheid G1: Warnungen müssen einmal bestätigt werden (zweiter Klick); Protokoll hält sie fest
+  const alleWarnungen = $derived([...duplikat, ...andereWarnungen]);
+  let warnBestaetigt = $state('');
+  const warnOffen = $derived(alleWarnungen.length > 0 && JSON.stringify(alleWarnungen) !== warnBestaetigt);
+
   async function speichern(weiter: boolean) {
     fehlerAnzeigen = true;
     if (!speicherbar || !entwurf) return;
+    if (warnOffen) {
+      warnBestaetigt = JSON.stringify(alleWarnungen);
+      warnHinweis = true;
+      return;
+    }
+    warnHinweis = false;
     laeuft = true;
     const r = await app.belegSpeichern(pd.ordner, entwurf, {
       ...(pdfNeu && pdfDaten ? { pdf: pdfDaten } : {}),
       ...(neuerLieferant ? { neuerLieferant } : {}),
+      ...(alleWarnungen.length ? { bestaetigteWarnungen: alleWarnungen } : {}),
     });
     laeuft = false;
     if (!r) return;
@@ -726,6 +739,11 @@
       </div>
     {/if}
     {#if fehlerAnzeigen && pruefen.size}<p class="fehlertext" role="alert">✕ {pruefen.size} Vorschlag/Vorschläge noch nicht bestätigt</p>{/if}
+    {#if warnHinweis && !warnOffen && alleWarnungen.length}
+      <p class="warntext bestaetigen" role="alert">
+        ⚠ {alleWarnungen.length} Warnung(en) oben prüfen. Nochmals «Speichern» bestätigt sie; die Bestätigung wird im Änderungsprotokoll festgehalten.
+      </p>
+    {/if}
 
     <div class="fuss">
       <span class="hinweis">Ctrl+Enter = speichern</span>

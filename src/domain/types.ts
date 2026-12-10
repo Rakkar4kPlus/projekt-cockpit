@@ -137,6 +137,8 @@ export interface ProtokollEintrag {
   aktion: ProtokollAktion;
   alt?: unknown;
   neu?: unknown;
+  /** Vom Nutzer vor dem Speichern bestätigte Warnungen (Entscheid G1) */
+  bestaetigteWarnungen?: string[];
 }
 
 export interface Protokoll {

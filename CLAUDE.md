@@ -102,3 +102,6 @@ npm run lint
 | 10.12.2026 | D3: Personalkosten jetzt nur Ist; Planung/Prognose mit Modul 2 | Nils |
 | 10.12.2026 | D4: Modul 2 «Termine & Aufgaben» (Gantt, Board, Pendenzen) nach Phase 4 | Nils |
 | 10.12.2026 | D5: gemeinsame Personenliste (Personalkosten + Aufgaben) mit E-Mail/Teams; MS-Schnittstelle gemäss docs/konzept/04-ms-schnittstelle.md (Stufe 1 Links/ICS, Stufe 2 Graph optional) | Nils |
+| 10.12.2026 | G1: Warnungen bei Belegerfassung einmal bestätigen (zweiter Klick); Protokoll hält bestätigte Warnungen fest | Nils |
+| 10.12.2026 | G2: PDF bleibt beim Löschen eines Belegs im Ordner dokumente/ | Nils |
+| 10.12.2026 | G3: Phase 3a freigegeben (QA B1–B4, B6–B8 behoben), Start Phase 3b | Nils |

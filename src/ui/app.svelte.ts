@@ -343,7 +343,7 @@ class AppZustand {
   async belegSpeichern(
     ordner: string,
     beleg: Beleg,
-    opts: { pdf?: Uint8Array; neuerLieferant?: Lieferant } = {},
+    opts: { pdf?: Uint8Array; neuerLieferant?: Lieferant; bestaetigteWarnungen?: string[] } = {},
   ): Promise<Beleg | null> {
     const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
     if (!pd || !this.repo || !this.stand) return null;
@@ -382,10 +382,11 @@ class AppZustand {
       }
       neuesPdf = null;
       this.speichertGerade = true;
+      const bestaetigt = opts.bestaetigteWarnungen?.length ? { bestaetigteWarnungen: opts.bestaetigteWarnungen } : {};
       await this.protokolliere(ordner, [
         alt
-          ? { objekt: 'beleg', objektId: b.id, aktion: 'geaendert', ...belegDiff(alt, b) }
-          : { objekt: 'beleg', objektId: b.id, aktion: 'erstellt', neu: b },
+          ? { objekt: 'beleg', objektId: b.id, aktion: 'geaendert', ...belegDiff(alt, b), ...bestaetigt }
+          : { objekt: 'beleg', objektId: b.id, aktion: 'erstellt', neu: b, ...bestaetigt },
       ]);
       this.stand = { ...this.stand, lieferanten, projekte: this.stand.projekte.map((p) => (p.ordner === ordner ? neuPd : p)) };
       this.melde('ok', `${alt ? 'Beleg geändert' : 'Beleg erfasst'}: ${b.belegNr}`);

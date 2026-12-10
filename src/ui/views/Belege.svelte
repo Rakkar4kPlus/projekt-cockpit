@@ -192,7 +192,10 @@
     sWarnungen = [];
     sBestaetigt = '';
     sLaeuft = true;
-    const ok = await app.belegSpeichern(pd.ordner, b, neuerLieferant ? { neuerLieferant } : {});
+    const ok = await app.belegSpeichern(pd.ordner, b, {
+      ...(neuerLieferant ? { neuerLieferant } : {}),
+      ...(p.warnungen.length ? { bestaetigteWarnungen: p.warnungen } : {}),
+    });
     sLaeuft = false;
     if (ok) {
       sText = '';

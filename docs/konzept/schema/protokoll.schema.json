@@ -54,7 +54,12 @@
             ]
           },
           "alt": {},
-          "neu": {}
+          "neu": {},
+          "bestaetigteWarnungen": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Vom Nutzer vor dem Speichern bestätigte Warnungen (Entscheid G1)"
+          }
         }
       }
     }
