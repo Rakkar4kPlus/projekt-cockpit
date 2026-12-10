@@ -173,6 +173,27 @@ export function pruefeBeleg(b: Beleg, k: BelegKontext): Pruefergebnis {
   }
   if (b.typ !== 'bestellung' && b.bestellungErledigt) fehler.push('«erledigt» nur bei Bestellungen');
 
+  // Rückverweise: andere Belege, die auf diesen Beleg zeigen, dürfen nicht ungültig werden (E1, Obligo)
+  const rechnungenZu = andere.filter((x) => x.bestellungId === b.id);
+  if (rechnungenZu.length) {
+    const nrn = rechnungenZu.map((r) => r.belegNr).join(', ');
+    if (b.typ !== 'bestellung') fehler.push(`Typ nicht änderbar: Rechnung(en) ${nrn} sind mit dieser Bestellung verknüpft`);
+    if (rechnungenZu.some((r) => r.lieferantId !== b.lieferantId))
+      fehler.push(`Lieferant nicht änderbar: Rechnung(en) ${nrn} sind mit dieser Bestellung verknüpft`);
+    const behalten = new Set(b.positionen.map((p) => p.elementId));
+    const fehlend = new Set<string>();
+    for (const r of rechnungenZu) for (const p of r.positionen) if (!behalten.has(p.elementId)) fehlend.add(p.elementId);
+    for (const id of fehlend) {
+      const betroffen = rechnungenZu.filter((r) => r.positionen.some((p) => p.elementId === id)).map((r) => r.belegNr);
+      fehler.push(`«${idx.byId.get(id)?.nummer ?? '?'}» muss in der Bestellung bleiben: Rechnung(en) ${betroffen.join(', ')} sind darauf gebucht (E1)`);
+    }
+    if (rechnungenZu.some((r) => r.waehrung !== b.waehrung))
+      warnungen.push(`Währung weicht von verknüpften Rechnungen ab (${nrn}) – Obligo-Abbau kann abweichen`);
+  }
+  const verweiseAufOfferte = andere.filter((x) => x.offerteId === b.id);
+  if (verweiseAufOfferte.length && b.typ !== 'offerte')
+    fehler.push(`Typ nicht änderbar: Beleg(e) ${verweiseAufOfferte.map((x) => x.belegNr).join(', ')} verweisen auf diese Offerte`);
+
   // Duplikate (Warnung): gleicher Lieferant (normalisiert) + gleiche Nr. + gleicher Typ, projektübergreifend
   const dup = findeDuplikate(b, k.alleBelege, k.lieferanten);
   for (const d of dup) warnungen.push(duplikatText(d));

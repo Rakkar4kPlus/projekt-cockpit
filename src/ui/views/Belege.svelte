@@ -6,7 +6,7 @@
   import type { ProjektDaten } from '../../storage/repository';
   import type { Beleg, BelegTyp, Lieferant } from '../../domain/types';
   import { baueIndex, neueId } from '../../domain/struktur';
-  import { betraegeAusBrutto, betraegeAusNetto, positionenNachNetto, pruefeBeleg, TYP_TEXT } from '../../domain/beleg';
+  import { betraegeAusBrutto, betraegeAusNetto, normalisiere, positionenNachNetto, pruefeBeleg, TYP_TEXT } from '../../domain/beleg';
   import { formatBetrag, formatDatum, formatProzentBp, heuteIso, parseBetrag, parseDatum, summe, zeitstempel } from '../../domain/money';
 
   let { pd }: { pd: ProjektDaten } = $props();
@@ -125,6 +125,9 @@
   let sSatz = $state((app.config?.mwstSaetze.find((s) => s.standard) ?? app.config?.mwstSaetze[0])?.code ?? '');
   let sLief = $state('');
   let sFehler = $state('');
+  /** QA B8: Warnungen anzeigen; zweites Enter/«Trotzdem buchen» bestätigt genau diese Warnungen */
+  let sWarnungen = $state<string[]>([]);
+  let sBestaetigt = '';
   let sLaeuft = $state(false);
   let datumFeld: HTMLInputElement | undefined = $state();
 
@@ -150,7 +153,7 @@
     if (satz === undefined) return void (sFehler = 'MWST-Satz wählen');
 
     const name = sLief.trim() || 'Diverse (Schnellbuchung)';
-    let lief: Lieferant | undefined = lieferanten.find((l) => l.name.trim().toLowerCase() === name.toLowerCase());
+    let lief: Lieferant | undefined = lieferanten.find((l) => normalisiere(l.name) === normalisiere(name));
     const neuerLieferant = lief ? undefined : { id: neueId(), name, stichworte: [name] };
     lief ??= neuerLieferant!;
     const t = sInkl ? betraegeAusBrutto(betrag, satz) : betraegeAusNetto(betrag, satz);
@@ -180,6 +183,14 @@
       lieferanten: neuerLieferant ? [...lieferanten, neuerLieferant] : lieferanten,
     });
     if (p.fehler.length) return void (sFehler = p.fehler.join(' · '));
+    const schluessel = JSON.stringify(p.warnungen);
+    if (p.warnungen.length && schluessel !== sBestaetigt) {
+      sWarnungen = p.warnungen;
+      sBestaetigt = schluessel;
+      return;
+    }
+    sWarnungen = [];
+    sBestaetigt = '';
     sLaeuft = true;
     const ok = await app.belegSpeichern(pd.ordner, b, neuerLieferant ? { neuerLieferant } : {});
     sLaeuft = false;
@@ -222,9 +233,15 @@
         {#each app.config?.mwstSaetze ?? [] as s (s.code)}<option value={s.code}>{formatProzentBp(s.satzBp, 1)}</option>{/each}
       </select>
     </div>
-    <button class="btn btn-primary buchen" type="submit" disabled={sLaeuft}>Buchen</button>
+    <button class="btn btn-primary buchen" type="submit" disabled={sLaeuft}>{sWarnungen.length ? 'Trotzdem buchen' : 'Buchen'}</button>
   </div>
   {#if sFehler}<p class="fehlertext" role="alert">{sFehler}</p>{/if}
+  {#if sWarnungen.length}
+    <div role="alert">
+      {#each sWarnungen as w}<p class="warntext">⚠ {w}</p>{/each}
+      <p class="hinweis">Nochmals Enter oder «Trotzdem buchen» bestätigt die Warnung(en).</p>
+    </div>
+  {/if}
 </form>
 
 <div class="filter" role="search" aria-label="Belege filtern">

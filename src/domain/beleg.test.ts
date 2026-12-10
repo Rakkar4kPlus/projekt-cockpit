@@ -302,6 +302,39 @@ describe('OBL – Bestellbezug (E1), Warnungen, Löschsperre', () => {
   });
 });
 
+describe('OBL-16 Rückverweise: Bestellung/Offerte mit verknüpften Belegen bearbeiten (QA B1, E1)', () => {
+  const r1 = () => rechnung('R1', '789.12', 150000, { bestellungId: 'B1' });
+
+  it('Bestellung unverändert bzw. um Element ergänzt → gültig', () => {
+    expect(pruefe(B1(), [B1(), r1()]).fehler).toEqual([]);
+    const erw = bestellung('B1', [{ el: '789.12', nettoBwRp: 400000 }, { el: '789.13', nettoBwRp: 100000 }]);
+    expect(pruefe(erw, [B1(), r1()]).fehler).toEqual([]);
+  });
+
+  it('Element umkontiert, auf dem Rechnung R1 gebucht ist → Fehler (Obligo/E1 bleiben konsistent)', () => {
+    const um = bestellung('B1', [{ el: '789.13', nettoBwRp: 400000 }]);
+    expect(pruefe(um, [B1(), r1()]).fehler).toEqual([
+      '«I.12578.01.789.12» muss in der Bestellung bleiben: Rechnung(en) R1 sind darauf gebucht (E1)',
+    ]);
+  });
+
+  it('Typwechsel Bestellung → Rechnung bzw. Lieferantenwechsel → Fehler', () => {
+    expect(pruefe(beleg({ id: 'B1', typ: 'rechnung', pos: [{ el: '789.12', nettoBwRp: 400000 }] }), [B1(), r1()]).fehler).toContain(
+      'Typ nicht änderbar: Rechnung(en) R1 sind mit dieser Bestellung verknüpft',
+    );
+    expect(pruefe(B1({ lieferantId: 'l-beispiel' }), [B1(), r1()]).fehler).toEqual([
+      'Lieferant nicht änderbar: Rechnung(en) R1 sind mit dieser Bestellung verknüpft',
+    ]);
+  });
+
+  it('Offerte mit Verweis: Typwechsel → Fehler; ohne Verweis erlaubt', () => {
+    const b = bestellung('B2', [{ el: '789.10', nettoBwRp: 320000 }], { offerteId: 'O1' });
+    const alsRechnung = beleg({ id: 'O1', typ: 'rechnung', pos: [{ el: '789.10', nettoBwRp: 350000 }] });
+    expect(pruefe(alsRechnung, [O1(), b]).fehler).toEqual(['Typ nicht änderbar: Beleg(e) B2 verweisen auf diese Offerte']);
+    expect(pruefe(alsRechnung, [O1()]).fehler).toEqual([]);
+  });
+});
+
 describe('OFF – Verknüpfungen', () => {
   it('OFF-02b Bestellung 3200.00 mit offerteId O1 → gültig; Rechnung mit offerteId O1 → gültig', () => {
     expect(pruefe(bestellung('B1', [{ el: '789.10', nettoBwRp: 320000 }], { offerteId: 'O1' }), [O1()])).toEqual(ok);

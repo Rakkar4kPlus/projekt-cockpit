@@ -349,6 +349,7 @@ class AppZustand {
     if (!pd || !this.repo || !this.stand) return null;
     const alt = pd.belege.belege.find((b) => b.id === beleg.id);
     let b: Beleg = { ...beleg };
+    let neuesPdf: string | null = null;
     this.speichertGerade = true;
     try {
       // Lieferanten
@@ -365,7 +366,7 @@ class AppZustand {
       // PDF
       if (opts.pdf) {
         const name = dokumentName(b.datum, b.typ, lief.name, b.belegNr, await this.repo.dokumentNamen(ordner));
-        b.dokument = await this.repo.speicherePdf(ordner, name, opts.pdf);
+        b.dokument = neuesPdf = await this.repo.speicherePdf(ordner, name, opts.pdf);
       }
       const lieferanten: Lieferanten = { ...this.stand.lieferanten, lieferanten: liste };
       const lieferantenGeaendert = JSON.stringify(lieferanten) !== JSON.stringify($state.snapshot(this.stand.lieferanten));
@@ -375,7 +376,11 @@ class AppZustand {
         if (lieferantenGeaendert) await this.repo!.speichereLieferanten(lieferanten, { erzwingen });
         await this.repo!.speichereBelege(neuPd, { erzwingen });
       });
-      if (!ok) return null;
+      if (!ok) {
+        await this.pdfVerwerfen(ordner, neuesPdf);
+        return null;
+      }
+      neuesPdf = null;
       this.speichertGerade = true;
       await this.protokolliere(ordner, [
         alt
@@ -386,10 +391,21 @@ class AppZustand {
       this.melde('ok', `${alt ? 'Beleg geändert' : 'Beleg erfasst'}: ${b.belegNr}`);
       return b;
     } catch (e) {
+      await this.pdfVerwerfen(ordner, neuesPdf);
       this.melde('fehler', `Beleg nicht gespeichert: ${(e as Error).message}`);
       return null;
     } finally {
       this.speichertGerade = false;
+    }
+  }
+
+  /** QA B4: kein verwaistes PDF, wenn belege.json nicht geschrieben wurde (Abbruch/Konflikt/Fehler). */
+  private async pdfVerwerfen(ordner: string, dokument: string | null): Promise<void> {
+    if (!dokument || !this.repo) return;
+    try {
+      await this.repo.verwerfePdf(ordner, dokument);
+    } catch {
+      /* Aufräumen ist best effort */
     }
   }
 

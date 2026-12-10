@@ -14,6 +14,7 @@
     betraegeAusBrutto,
     betraegeAusNetto,
     duplikatText,
+    normalisiere,
     findeDuplikate,
     positionenNachAnteilen,
     positionenNachNetto,
@@ -162,7 +163,7 @@
   const mwstRp = $derived(parseBetrag(mwst));
   const bruttoRp = $derived(parseBetrag(brutto));
   const kursMikro = $derived(waehrung === 'EUR' ? parseKurs(kurs) : undefined);
-  const lieferantTreffer = $derived(lieferanten.find((l) => l.name.trim().toLowerCase() === lieferantText.trim().toLowerCase()));
+  const lieferantTreffer = $derived(lieferanten.find((l) => normalisiere(l.name) === normalisiere(lieferantText)));
   const lieferantNeu = $derived(!lieferantTreffer && lieferantText.trim() !== '');
 
   const bestellungen = $derived(pd.belege.belege.filter((b) => b.typ === 'bestellung' && b.id !== belegId && (!lieferantTreffer || b.lieferantId === lieferantTreffer.id)));
@@ -303,8 +304,12 @@
   });
   // Frühwarnung: sobald Lieferant + Nr. bekannt sind, nicht erst mit vollständigem Entwurf
   const duplikat = $derived(
-    lieferantTreffer && belegNr.trim()
-      ? findeDuplikate({ id: bestehend?.id ?? entwurfId, typ, lieferantId: lieferantTreffer.id, belegNr }, app.alleBelege(), lieferanten).map(duplikatText)
+    lieferantText.trim() && belegNr.trim()
+      ? findeDuplikate(
+          { id: bestehend?.id ?? entwurfId, typ, lieferantId: lieferantTreffer?.id ?? neuerLieferantId, belegNr },
+          app.alleBelege(),
+          neuerLieferant ? [...lieferanten, neuerLieferant] : lieferanten,
+        ).map(duplikatText)
       : [],
   );
   const andereWarnungen = $derived(pruefung.warnungen.filter((w) => !w.startsWith('Möglicher Duplikat')));
@@ -444,7 +449,10 @@
   }
 
   async function loeschen() {
-    if (!bestehend || !confirm(`${TYP_TEXT[bestehend.typ]} ${bestehend.belegNr} löschen? Der Vorgang wird im Änderungsprotokoll festgehalten.`)) return;
+    if (!bestehend || !confirm(
+          `${TYP_TEXT[bestehend.typ]} ${bestehend.belegNr} löschen? Der Vorgang wird im Änderungsprotokoll festgehalten.` +
+            (bestehend.dokument ? `\n\nDas PDF (${bestehend.dokument}) bleibt im Datenordner erhalten und kann dort bei Bedarf manuell gelöscht werden.` : ''),
+        )) return;
     if (await app.belegLoeschen(pd.ordner, bestehend.id)) app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' });
   }
 
@@ -456,6 +464,20 @@
   }
 
   const chf = $derived(entwurf ? belegChf(entwurf) : null);
+  /** QA B7: sprechende Namen für die Bestätigungsknöpfe (Screenreader) */
+  const FELD_NAME: Record<string, string> = {
+    typ: 'Belegtyp', lieferantId: 'Lieferant', lieferantName: 'Lieferant', belegNr: 'Beleg-Nr.', datum: 'Belegdatum', faelligAm: 'Fällig am',
+    waehrung: 'Währung', mwstSatzBp: 'MWST-Satz', nettoRp: 'Netto', mwstRp: 'MWST', bruttoRp: 'Brutto', element: 'Element', iban: 'IBAN', uid: 'UID',
+  };
+  const TYPEN = ['offerte', 'bestellung', 'rechnung'] as const;
+  function typTaste(e: KeyboardEvent) {
+    const i = TYPEN.indexOf(typ);
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    typ = TYPEN[(i + d + TYPEN.length) % TYPEN.length]!;
+    (e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-typ="${typ}"]`)?.focus();
+  }
   const vergleich = $derived(app.config?.vergleichsbasis ?? 'netto');
 </script>
 
@@ -463,7 +485,7 @@
 
 {#snippet marke(feld: string)}
   {#if pruefen.has(feld)}
-    <button type="button" class="ok-knopf" onclick={() => bestaetige(feld)} aria-label="Vorschlag bestätigen" title="Vorschlag bestätigen">
+    <button type="button" class="ok-knopf" onclick={() => bestaetige(feld)} aria-label="Vorschlag {FELD_NAME[feld] ?? feld} bestätigen" title="Vorschlag bestätigen">
       <Icon name="check" size={14} />
     </button>
   {/if}
@@ -502,9 +524,9 @@
 
   <form class="karte formular" onsubmit={(e) => (e.preventDefault(), speichern(!bestehend))}>
     <div class="kopfzeile">
-      <div class="typwahl" role="radiogroup" aria-label="Belegtyp">
-        {#each ['offerte', 'bestellung', 'rechnung'] as const as t (t)}
-          <button type="button" role="radio" aria-checked={typ === t} class:aktiv={typ === t} onclick={() => (typ = t)}>{TYP_TEXT[t]}</button>
+      <div class="typwahl" role="radiogroup" aria-label="Belegtyp" tabindex="-1" onkeydown={typTaste}>
+        {#each TYPEN as t (t)}
+          <button type="button" role="radio" data-typ={t} aria-checked={typ === t} tabindex={typ === t ? 0 : -1} class:aktiv={typ === t} onclick={() => (typ = t)}>{TYP_TEXT[t]}</button>
         {/each}
       </div>
       {@render marke('typ')}

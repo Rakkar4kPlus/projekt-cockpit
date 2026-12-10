@@ -150,6 +150,13 @@ export class Repository {
     return `dokumente/${name}`;
   }
 
+  /** Entfernt ein soeben gespeichertes PDF wieder (Aufräumen, wenn das Speichern des Belegs scheitert). */
+  async verwerfePdf(ordner: string, dokument: string): Promise<void> {
+    const name = dokument.replace(/^dokumente\//, '');
+    if (!name || name.includes('/')) return;
+    await this.ordner.loesche(`${PFAD.dokumente(ordner)}/${name}`);
+  }
+
   async dokumentNamen(ordner: string): Promise<string[]> {
     return this.ordner.dateien(PFAD.dokumente(ordner));
   }
