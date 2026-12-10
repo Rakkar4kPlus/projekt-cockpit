@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projekt-cockpit.local/schema/config.schema.json",
+  "title": "config.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "vergleichsbasis",
+    "ampel",
+    "mwstSaetze"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "benutzerKuerzel": {
+      "type": "string",
+      "maxLength": 4
+    },
+    "vergleichsbasis": {
+      "enum": [
+        "netto",
+        "brutto"
+      ],
+      "default": "netto"
+    },
+    "ampel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orangeAbBp",
+        "rotUeberBp"
+      ],
+      "properties": {
+        "orangeAbBp": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 8000
+        },
+        "rotUeberBp": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 10000
+        }
+      }
+    },
+    "mwstSaetze": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "bezeichnung",
+          "satzBp"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "bezeichnung": {
+            "type": "string"
+          },
+          "satzBp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "standard": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "standardVorlage": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,90 @@
+# CLAUDE.md – Projekt-Cockpit
+
+Persönliches, modulares Projektmanagement-Tool (Arbeitstitel «Projekt-Cockpit» [ANNAHME]).
+Modul 1: Budget, Kostenstruktur (PSP-artig), Belegerfassung.
+Spätere Module nur als Navigationsplatzhalter «geplant»: Termine, Aufgaben/Pendenzen, Dokumente, Risiken.
+
+## Kommunikation
+- Deutsch (Schweiz, «ss» statt «ß»), kurz, strukturiert.
+- Annahmen immer als **[ANNAHME]** kennzeichnen. Nichts erfinden.
+- Vor jeder Phase: kurzer Plan. Nach jeder Phase: Bericht «erledigt / offen / Entscheide nötig».
+- Am Ende jeder Phase **STOPP** und auf Freigabe warten.
+
+## Phasen
+| Phase | Inhalt | Abschluss |
+|---|---|---|
+| 0 | Setup & Klärung: CLAUDE.md, Subagents, max. 5 offene Fragen | STOPP |
+| 1 | Konzept: JSON-Schema, Ordnerstruktur, Screen-Entwürfe (5 Ansichten), Testfälle Buchungslogik | STOPP |
+| 2 | Grundgerüst: Ordnerwahl, Datenhaltung, Projekte, Strukturbaum mit Budgets, Vorlage | qa-reviewer → STOPP |
+| 3 | Belege: Upload, PDF-Ansicht, pdf.js-Vorschläge, Buchen, Splitten, Duplikate, Änderungsprotokoll | qa-reviewer → STOPP |
+| 4 | Cockpit, Export, Deployment GitHub Pages, Kurzanleitung, offene Punkte | Abschlussbericht |
+
+## Harte Regeln (nicht verhandelbar)
+1. **Reine Frontend-App**, statisch auf GitHub Pages. Kein Server, keine DB, keine kostenpflichtigen Dienste.
+2. **Keine Telemetrie, keine externen Aufrufe mit Belegdaten.** Keine CDNs zur Laufzeit – alle Abhängigkeiten (inkl. pdf.js-Worker) werden gebündelt.
+3. **Daten nur im lokalen Datenordner** (File System Access API). Nichts im Repo, nichts online. Keine echten Firmendaten im Repo – Seed-Daten sind fiktiv und als `"testdaten": true` gekennzeichnet.
+4. **Geldbeträge intern als Rappen (Integer)**. Nie Float für Geld. Umrechnung/Rundung nur in `src/domain/money.ts`.
+5. **Buchungen nur auf Blattelemente.** Budgets auf Blattebene; obere Ebenen = Summe (eigener Wert oben nur zur Abweichungsprüfung).
+6. **Löschen von Elementen nur ohne Buchungen.**
+7. **Schreiben atomar**: temporäre Datei → ersetzen; externe Änderung (mtime/Hash) erkennen und warnen.
+8. **Nutzer bestätigt immer** automatisch erkannte Belegwerte (pdf.js-Vorschläge sind nur Vorschläge).
+9. Browser: Chrome/Edge Desktop. Andere Browser: klare Meldung, kein Absturz. ZIP-Export/-Import als Backup.
+
+## Fachliche Konventionen
+- Zahlenformat CH: `197'450.00` (Apostroph als Tausendertrenner, Punkt als Dezimalzeichen), Währung nachgestellt «CHF».
+- Datum: `TT.MM.JJJJ` in der UI; ISO `YYYY-MM-DD` in JSON.
+- Budgetvergleich standardmässig **netto** (exkl. MWST) [ANNAHME], umschaltbar in `config.json`.
+- MWST-Sätze CH (Stand 2024 ff.): 8.1 % / 3.8 % / 2.6 % / 0 % – als Konfiguration, nicht hart codiert.
+- Ampel: grün < 80 %, orange 80–100 %, rot > 100 % (konfigurierbar).
+- Offerte = Info («offeriert»), keine Kosten. Bestellung = Obligo, wird durch verknüpfte Rechnungen abgebaut. Rechnung = Ist-Kosten (Split möglich, Summe muss aufgehen).
+- Rest = Budget − Obligo − Ist. Budget aktuell = Originalbudget + Σ Nachträge (je Blattelement).
+- Duplikat: gleicher Lieferant + gleiche Beleg-Nr. → Warnung (nicht Blockade).
+- Jede Änderung an Buchungen → Änderungsprotokoll mit Zeitstempel je Projekt.
+
+## Datenordner (Zielstruktur)
+```
+<Datenordner>/
+  config.json
+  vorlagen/kostenstruktur-standard.json
+  projekte/<Projektnr>/projekt.json      Struktur, Budgets
+  projekte/<Projektnr>/belege.json       Buchungen, Offerten
+  projekte/<Projektnr>/protokoll.json    Änderungsprotokoll [ANNAHME: eigene Datei]
+  projekte/<Projektnr>/dokumente/        <Datum>_<Typ>_<Lieferant>_<Nr>.pdf
+```
+
+## Technik
+- Vite + TypeScript (strict) + **Svelte 5** (Entscheid Phase 0).
+- Tests: Vitest. Pflicht: Unit-Tests für Aggregation, Rundung, Währung, MWST, Splits, Duplikate.
+- Deployment: GitHub Actions → GitHub Pages.
+- Belegerkennung hinter einem `Extractor`-Interface (Stufe 1: pdf.js + Regex; Stufe 2 KI später, **nicht bauen**).
+- Schichten: `src/domain` (reine Logik, ohne Browser-APIs, voll getestet) · `src/storage` (FS Access, IndexedDB, ZIP) · `src/ui`.
+
+## Befehle (ab Phase 2)
+```bash
+npm run dev        # Entwicklungsserver
+npm run test       # Vitest
+npm run build      # Produktionsbuild
+npm run lint
+```
+
+## Subagents (`.claude/agents/`)
+- **design-expert** – Designsystem, Layout, WCAG 2.1 AA.
+- **controlling-expert** – Datenmodell, Buchungslogik, Testfälle mit erwarteten Ergebnissen.
+- **qa-reviewer** – Prüfung nach jeder Umsetzungsphase gegen Akzeptanzkriterien.
+
+## Akzeptanzkriterien (gesamt)
+- Läuft auf GitHub Pages; Daten ausschliesslich im gewählten lokalen Ordner.
+- Summen im Strukturbaum stimmen auf den Rappen (Unit-Tests grün).
+- Beleg in < 1 Minute erfasst und verbucht.
+- Nach Browser-Neustart: Ordner bestätigen → alle Daten wieder da.
+- ZIP-Export und -Import stellen den Stand vollständig wieder her.
+
+## Entscheide (Log)
+| Datum | Entscheid | Quelle |
+|---|---|---|
+| 10.12.2026 | Projekt aufgesetzt, Phase 0 | Nils |
+| 10.12.2026 | F1: Svelte 5 + TypeScript | Nils |
+| 10.12.2026 | F2: öffentliches GitHub-Repo, Pages kostenlos | Nils |
+| 10.12.2026 | F3: Belegtyp Bestellung = Obligo; Rest = Budget − Obligo − Ist | Nils |
+| 10.12.2026 | F4: Originalbudget + Nachträge (Datum, Begründung) | Nils |
+| 10.12.2026 | F5: ein Gerät; externe Änderung via lastModified erkennen und warnen | Nils |

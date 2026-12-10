@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projekt-Cockpit – Screen-Entwürfe Phase 1 (Testdaten)</title>
+<style>
+/* ===== Design-Tokens (siehe docs/konzept/02-designsystem.md) ===== */
+:root{
+  --c-header:#34507A; --c-header-text:#FFFFFF; --c-header-muted:#B5C3D6;
+  --c-sidebar:#1F3550; --c-sidebar-text:#C9D3E0; --c-sidebar-muted:#8FA0B6;
+  --c-sidebar-hover:#28415F; --c-sidebar-active:#2E4A6E;
+  --c-bg:#F5F7FA; --c-surface:#FFFFFF; --c-surface-alt:#F9FAFC; --c-surface-sunken:#E9EDF2;
+  --c-border:#D9DFE7; --c-border-strong:#8592A3;
+  --c-text:#1A2433; --c-text-muted:#5A6878;
+  --c-primary:#1F5FAF; --c-primary-hover:#184C8C; --c-primary-soft:#E8F0FB;
+  --c-ok:#2E8540; --c-ok-text:#1E7B3A; --c-ok-soft:#E7F4EA;
+  --c-warn:#D97706; --c-warn-text:#A15C00; --c-warn-soft:#FDF0DC;
+  --c-danger:#C62828; --c-danger-text:#B3261E; --c-danger-soft:#FCE8E6;
+  --c-check-bg:#FFF4C2; --c-check-border:#8A6700; --c-check-text:#7A5A00;
+  --c-focus:#1F5FAF; --c-focus-on-dark:#FFFFFF;
+  --c-s1:#2F5D9E; --c-s2:#17A08A; --c-s3:#A65FC4;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:ui-monospace,"Cascadia Mono","Segoe UI Mono",Consolas,"Liberation Mono",monospace;
+  --fs-xs:11px; --fs-sm:12px; --fs-base:14px; --fs-md:16px; --fs-lg:20px; --fs-xl:24px; --fs-kpi:26px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
+  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-pill:999px;
+  --shadow-panel:0 4px 16px rgba(31,53,80,.12);
+  --h-header:52px; --w-sidebar:256px; --h-row:32px; --w-panel:320px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:var(--fs-base)/1.45 var(--font);color:var(--c-text);background:var(--c-bg);min-width:1280px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--c-text-muted)}
+.neg{color:var(--c-danger-text)}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--c-focus);outline-offset:2px;border-radius:var(--r-sm)}
+.skip{position:absolute;left:8px;top:-40px;background:#fff;color:var(--c-primary);padding:8px 12px;z-index:100;border-radius:var(--r-sm)}
+.skip:focus{top:8px}
+a{color:var(--c-primary)}
+button{font:inherit}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* ===== Kopfzeile (Kneat-Stil) ===== */
+.topbar{height:var(--h-header);background:var(--c-header);color:var(--c-header-text);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 var(--sp-4);position:relative;z-index:20}
+.topbar :focus-visible{outline-color:var(--c-focus-on-dark)}
+.tb-left{display:flex;align-items:center;gap:var(--sp-2)}
+.tb-btn{background:transparent;border:0;color:inherit;display:inline-flex;align-items:center;gap:var(--sp-2);padding:6px 10px;border-radius:var(--r-md);cursor:pointer;font-size:var(--fs-base)}
+.tb-btn:hover{background:rgba(255,255,255,.12)}
+.tb-btn svg.i{width:18px;height:18px}
+.ws-label{font-size:var(--fs-xs);color:var(--c-header-muted);display:block;line-height:1.1;text-align:left}
+.ws-value{font-weight:600;display:block;line-height:1.2}
+.tb-title{font-size:var(--fs-md);font-weight:600;letter-spacing:.2px;display:flex;align-items:center;gap:var(--sp-3)}
+.tb-right{display:flex;justify-content:flex-end;align-items:center;gap:var(--sp-3)}
+.search{display:flex;align-items:center;background:#fff;border-radius:var(--r-md);height:32px;padding:0 10px;gap:6px;width:260px;color:var(--c-text-muted)}
+.search input{border:0;font:inherit;width:100%;color:var(--c-text);background:transparent}
+.search input::placeholder{color:var(--c-text-muted)}
+.search:focus-within{outline:2px solid var(--c-focus-on-dark);outline-offset:2px}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--c-ok);color:#fff;display:grid;place-items:center;font-weight:700;font-size:var(--fs-sm);border:2px solid rgba(255,255,255,.85)}
+.draft-pill{font-size:var(--fs-xs);font-weight:600;background:var(--c-check-bg);color:var(--c-check-text);border-radius:var(--r-pill);padding:2px 8px;letter-spacing:.2px}
+.ws-menu{position:absolute;top:48px;left:56px;background:#fff;color:var(--c-text);border:1px solid var(--c-border);border-radius:var(--r-md);box-shadow:var(--shadow-panel);min-width:320px;padding:var(--sp-1) 0;display:none}
+.ws-menu.open{display:block}
+.ws-menu a{display:flex;justify-content:space-between;gap:var(--sp-4);padding:8px 12px;text-decoration:none;color:var(--c-text)}
+.ws-menu a:hover,.ws-menu a:focus-visible{background:var(--c-primary-soft)}
+
+/* ===== Shell ===== */
+.shell{display:grid;grid-template-columns:var(--w-sidebar) 1fr;height:calc(100vh - var(--h-header))}
+/* ===== Seitenleiste (3D-Druck-Cockpit-Stil) ===== */
+.sidebar{background:var(--c-sidebar);color:var(--c-sidebar-text);display:flex;flex-direction:column;overflow-y:auto}
+.sidebar :focus-visible{outline-color:var(--c-focus-on-dark);outline-offset:-2px}
+.sb-head{padding:var(--sp-5) var(--sp-5) var(--sp-4)}
+.sb-title{color:#fff;font-weight:700;font-size:var(--fs-md)}
+.sb-sub{color:var(--c-sidebar-muted);font-size:var(--fs-sm)}
+.sb-group{padding:var(--sp-3) var(--sp-2) 0}
+.sb-group h2{font-size:var(--fs-xs);font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--c-sidebar-muted);margin:var(--sp-2) var(--sp-2) var(--sp-1)}
+.sb-group ul{list-style:none;margin:0;padding:0}
+.nav{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:var(--r-md);color:var(--c-sidebar-text);text-decoration:none;font-size:var(--fs-base);min-height:34px}
+.nav:hover{background:var(--c-sidebar-hover);color:#fff}
+.nav[aria-current="page"]{background:var(--c-sidebar-active);color:#fff;font-weight:600}
+.nav .badge{margin-left:auto;font-size:var(--fs-xs);background:var(--c-sidebar-active);color:var(--c-sidebar-text);border-radius:var(--r-pill);padding:1px 7px;font-variant-numeric:tabular-nums}
+.nav[aria-current="page"] .badge{background:#3F5E85;color:#fff}
+.nav.planned{color:var(--c-sidebar-muted);cursor:default}
+.nav.planned:hover{background:transparent;color:var(--c-sidebar-muted)}
+.pill-planned{margin-left:auto;font-size:var(--fs-xs);font-style:italic;border:1px solid #5C7495;color:var(--c-sidebar-muted);border-radius:var(--r-pill);padding:0 7px}
+.sb-foot{margin-top:auto;padding:var(--sp-4) var(--sp-5);border-top:1px solid #2E4A6E;font-size:var(--fs-sm)}
+.sb-foot .st{display:flex;align-items:center;gap:6px;color:var(--c-sidebar-text)}
+.dot{width:8px;height:8px;border-radius:50%;background:#4CC07A;display:inline-block}
+.sb-foot .data{color:var(--c-sidebar-muted);margin-top:2px}
+
+/* ===== Inhalt ===== */
+main{overflow:auto;padding:var(--sp-5) var(--sp-6) var(--sp-8)}
+.testbar{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-sm);color:var(--c-check-text);background:var(--c-check-bg);border:1px solid #E8D27A;border-radius:var(--r-md);padding:4px 10px;margin-bottom:var(--sp-4);width:max-content}
+.view{display:none}
+.view.active{display:block}
+.crumb{font-size:var(--fs-sm);color:var(--c-text-muted);margin:0 0 2px}
+.crumb a{color:var(--c-text-muted);text-decoration:none}
+.crumb a:hover{text-decoration:underline}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--sp-4);margin-bottom:var(--sp-4)}
+h1{font-size:var(--fs-xl);margin:0;line-height:1.25;display:flex;align-items:center;gap:var(--sp-3)}
+h1:focus{outline:none}
+.actions{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r-md);border:1px solid var(--c-border-strong);background:#fff;color:var(--c-text);cursor:pointer;font-size:var(--fs-base);text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--c-surface-alt);border-color:var(--c-text-muted)}
+.btn.primary{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
+.btn.primary:hover{background:var(--c-primary-hover)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--c-primary)}
+.btn.ghost:hover{background:var(--c-primary-soft)}
+.btn.sm{height:26px;padding:0 8px;font-size:var(--fs-sm)}
+.btn[aria-disabled="true"]{background:var(--c-surface-sunken);border-color:var(--c-border);color:var(--c-text-muted);cursor:not-allowed}
+.btn-sep{width:1px;height:20px;background:var(--c-border);margin:0 var(--sp-1)}
+
+/* Karten */
+.card{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-lg);padding:var(--sp-4)}
+.card-h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.card-h h2{font-size:var(--fs-md);margin:0;font-weight:700}
+.card-h a{font-size:var(--fs-sm)}
+.card-h .sub{font-size:var(--fs-sm);color:var(--c-text-muted);font-weight:400;margin-left:var(--sp-2)}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--sp-3);margin-bottom:var(--sp-4)}
+.kpi{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4)}
+.kpi .l{font-size:var(--fs-sm);color:var(--c-text-muted)}
+.kpi .v{font-size:var(--fs-kpi);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;margin:2px 0;white-space:nowrap}
+.kpi .v small{font-size:var(--fs-sm);font-weight:600;color:var(--c-text-muted);margin-left:4px}
+.kpi .h{font-size:var(--fs-sm);color:var(--c-text-muted)}
+.kpi .h.info{color:var(--c-primary)}
+.kpis-4{grid-template-columns:repeat(4,1fr)}
+
+/* Pillen / Status */
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:600;border-radius:var(--r-pill);padding:1px 8px;white-space:nowrap;border:1px solid transparent}
+.st-geplant{background:var(--c-surface-sunken);color:var(--c-text-muted);border-color:#C5CDD8}
+.st-freigegeben{background:var(--c-primary-soft);color:var(--c-primary);border-color:#BCD0EE}
+.st-abgeschlossen{background:var(--c-ok-soft);color:var(--c-ok-text);border-color:#B9DCC2}
+.tag-test{background:var(--c-check-bg);color:var(--c-check-text);border-color:#E8D27A}
+.typ{font-size:var(--fs-xs);font-weight:600;border-radius:var(--r-sm);padding:1px 6px;border:1px solid}
+.typ-offerte{color:var(--c-text-muted);border-color:#C5CDD8;background:#fff}
+.typ-bestellung{color:var(--c-primary);border-color:#BCD0EE;background:var(--c-primary-soft)}
+.typ-rechnung{color:var(--c-text);border-color:var(--c-border-strong);background:var(--c-surface-sunken)}
+
+/* Ampel: Form + Farbe + Text */
+.amp{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-sm);font-weight:600;white-space:nowrap}
+.amp svg{width:14px;height:14px;flex:none}
+.amp-g{color:var(--c-ok-text)} .amp-o{color:var(--c-warn-text)} .amp-r{color:var(--c-danger-text)}
+
+/* Fortschritt */
+.bar{position:relative;height:8px;background:var(--c-surface-sunken);border-radius:var(--r-pill);overflow:visible}
+.bar > span{position:absolute;left:0;top:0;bottom:0;border-radius:var(--r-pill)}
+.bar .tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--c-text-muted);border-radius:1px}
+.f-g{background:var(--c-ok)} .f-o{background:var(--c-warn)} .f-r{background:var(--c-danger)}
+
+/* ===== 1 Übersicht ===== */
+.proj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4)}
+.proj{display:flex;flex-direction:column;gap:var(--sp-3)}
+.proj .top{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-2)}
+.proj .nr{font-family:var(--font-mono);color:var(--c-text-muted);font-size:var(--fs-sm)}
+.proj h2{font-size:17px;margin:0}
+.proj h2 a{color:var(--c-text);text-decoration:none}
+.proj h2 a:hover{text-decoration:underline}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2) var(--sp-4);margin:0}
+.mgrid dt{font-size:var(--fs-sm);color:var(--c-text-muted)}
+.mgrid dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;font-size:var(--fs-md)}
+.mgrid div{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dashed var(--c-border);padding-bottom:4px}
+.proj .usage{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sm)}
+.proj .foot{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sm);color:var(--c-text-muted);border-top:1px solid var(--c-border);padding-top:var(--sp-3);margin-top:auto}
+.proj-new{border:1px dashed var(--c-border-strong);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-2);color:var(--c-text-muted);min-height:260px;text-align:center}
+.legend-inline{display:flex;gap:var(--sp-4);font-size:var(--fs-sm);color:var(--c-text-muted);margin-top:var(--sp-4);align-items:center;flex-wrap:wrap}
+
+/* ===== 2 Cockpit ===== */
+.cgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--sp-4);margin-bottom:var(--sp-4)}
+.legend{display:flex;gap:var(--sp-4);font-size:var(--fs-sm);color:var(--c-text);flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.chart svg{width:100%;height:auto;display:block}
+.chart .grid line{stroke:#E3E8EE}
+.chart text{font:11px var(--font);fill:var(--c-text-muted)}
+.chart text.tot{fill:var(--c-text);font-weight:600}
+.chart rect.cseg:hover{opacity:.85}
+.hbars{display:flex;flex-direction:column;gap:10px}
+.hb{display:grid;grid-template-columns:196px 1fr 80px;gap:var(--sp-2);align-items:center;font-size:var(--fs-sm)}
+.hb .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb .t{height:14px;display:flex;gap:2px}
+.hb .t span{display:block;height:100%}
+.hb .t .ist{background:var(--c-s1);border-radius:3px 0 0 3px}
+.hb .t .obl{background:repeating-linear-gradient(135deg,var(--c-s1) 0 2px,#fff 2px 5px);border:1px solid var(--c-s1);border-radius:0 3px 3px 0}
+.hb .t span:only-child{border-radius:3px}
+.sw.obl{background:repeating-linear-gradient(135deg,var(--c-s1) 0 2px,#fff 2px 5px);border:1px solid var(--c-s1)}
+
+/* Tabellen */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.tbl th{position:sticky;top:0;background:var(--c-surface-alt);color:var(--c-text-muted);font-weight:600;font-size:var(--fs-sm);text-align:left;padding:0 8px;height:34px;border-bottom:1px solid var(--c-border);white-space:nowrap;z-index:1}
+.tbl th.num{text-align:right}
+.tbl td{padding:0 8px;height:var(--h-row);border-bottom:1px solid #EDF0F4;white-space:nowrap}
+.tbl tbody tr:hover td{background:#F2F6FB}
+.tbl tfoot td{font-weight:700;border-top:1px solid var(--c-border-strong);border-bottom:0;background:var(--c-surface-alt)}
+.tbl .ell{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.sortbtn{background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:3px}
+.sortbtn:hover{color:var(--c-text)}
+.sortbtn .ar{font-size:10px;opacity:.5}
+th[aria-sort="ascending"] .ar,th[aria-sort="descending"] .ar{opacity:1;color:var(--c-primary)}
+.tbl-wrap{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-lg);overflow:auto}
+.card .tbl th{background:#fff}
+.card .tbl td:first-child,.card .tbl th:first-child{padding-left:0}
+.card .tbl td:last-child,.card .tbl th:last-child{padding-right:0}
+
+/* ===== 3 Strukturbaum ===== */
+.toolbar{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3);flex-wrap:wrap}
+.toolbar .spacer{flex:1}
+.toolbar .chk{display:inline-flex;gap:6px;align-items:center;font-size:var(--fs-sm)}
+.tree-layout{display:grid;grid-template-columns:minmax(0,1fr) var(--w-panel);gap:var(--sp-4);align-items:start}
+.tree-layout.closed{grid-template-columns:minmax(0,1fr)}
+.tree-layout.closed .detail{display:none}
+.tree td,.tree th{padding:0 6px}
+.tree td.nr{font-variant-numeric:tabular-nums;font-size:12.5px}
+.tree .nrw{display:flex;align-items:center;gap:2px}
+.chev{width:20px;height:20px;border:0;background:transparent;border-radius:var(--r-sm);display:inline-grid;place-items:center;cursor:pointer;color:var(--c-text-muted);flex:none;padding:0}
+.chev:hover{background:var(--c-surface-sunken);color:var(--c-text)}
+.chev svg{width:14px;height:14px;transition:transform .12s}
+tr[aria-expanded="true"] .chev svg{transform:rotate(90deg)}
+.chev-sp{width:20px;flex:none}
+.tree tr.lvl0 td{background:#EEF2F7;font-weight:700}
+.tree tr.parent td{font-weight:600}
+.tree tr{cursor:pointer}
+.tree tr[aria-selected="true"] td{background:var(--c-primary-soft)!important;box-shadow:inset 0 1px 0 #BCD0EE,inset 0 -1px 0 #BCD0EE}
+.tree tr[aria-selected="true"] td:first-child{box-shadow:inset 3px 0 0 var(--c-primary),inset 0 1px 0 #BCD0EE,inset 0 -1px 0 #BCD0EE}
+.tree tr:focus-visible{outline:2px solid var(--c-focus);outline-offset:-2px}
+.tree td.bez{max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.dev{display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-xs);font-weight:600;color:var(--c-warn-text);background:var(--c-warn-soft);border:1px solid #F0C98A;border-radius:var(--r-pill);padding:0 6px;margin-left:6px;vertical-align:1px}
+.dev svg{width:11px;height:11px}
+.detail{position:sticky;top:0;background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-lg);box-shadow:var(--shadow-panel);display:flex;flex-direction:column;max-height:calc(100vh - 160px);overflow:auto}
+.detail .dh{padding:var(--sp-4);border-bottom:1px solid var(--c-border);display:flex;justify-content:space-between;gap:var(--sp-2)}
+.detail .dh .nr{font-family:var(--font-mono);font-size:var(--fs-sm);color:var(--c-text-muted)}
+.detail .dh h2{margin:2px 0 6px;font-size:var(--fs-md)}
+.detail section{padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--c-border)}
+.detail section:last-child{border-bottom:0}
+.detail h3{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.8px;color:var(--c-text-muted);margin:0 0 var(--sp-2);display:flex;justify-content:space-between;align-items:center}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px var(--sp-3);font-size:13px;margin:0}
+.kv dt{color:var(--c-text-muted)} .kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.kv .sum{border-top:1px solid var(--c-border);padding-top:3px}
+.blist{list-style:none;margin:0;padding:0;font-size:13px}
+.blist li{display:grid;grid-template-columns:auto 1fr auto;gap:2px var(--sp-2);padding:6px 0;border-bottom:1px solid #EDF0F4;align-items:center}
+.blist li:last-child{border-bottom:0}
+.blist .s{grid-column:2/4;font-size:var(--fs-sm);color:var(--c-text-muted)}
+@media (max-width:1599px){.tree-layout{grid-template-columns:minmax(0,1fr)}.detail{position:fixed;right:16px;top:calc(var(--h-header) + 16px);width:var(--w-panel);max-height:calc(100vh - var(--h-header) - 32px);z-index:15;box-shadow:0 8px 32px rgba(31,53,80,.25)}}
+.note{font-size:var(--fs-sm);color:var(--c-text-muted);background:var(--c-surface-alt);border:1px solid var(--c-border);border-radius:var(--r-md);padding:6px 8px}
+.note.warn{background:var(--c-warn-soft);border-color:#F0C98A;color:#6E3F00}
+
+/* ===== 4 Belege ===== */
+.filters{display:flex;gap:var(--sp-3);align-items:flex-end;background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4);margin-bottom:var(--sp-3);flex-wrap:wrap}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-sm)}
+.fld > label,.fld > .lbl{color:var(--c-text-muted);font-weight:600}
+.inp,select.inp{height:32px;border:1px solid var(--c-border-strong);border-radius:var(--r-md);padding:0 8px;font:inherit;font-size:var(--fs-base);background:#fff;color:var(--c-text)}
+.inp:focus-visible{outline:2px solid var(--c-focus);outline-offset:1px}
+.inp.num{text-align:right}
+.range{display:flex;align-items:center;gap:4px}
+.range .inp{width:112px}
+.result-line{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sm);color:var(--c-text-muted);margin:0 2px var(--sp-2)}
+.sumline{display:flex;gap:var(--sp-6);font-size:var(--fs-sm);color:var(--c-text-muted);padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--c-border);background:var(--c-surface-alt)}
+.sumline b{color:var(--c-text);font-variant-numeric:tabular-nums}
+.pdf-ic{color:var(--c-text-muted)}
+
+/* ===== 5 Erfassung ===== */
+.banner{display:flex;gap:var(--sp-3);align-items:flex-start;border:1px solid #F0C98A;background:var(--c-warn-soft);border-left:4px solid var(--c-warn);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4);margin-bottom:var(--sp-3);color:#4A2C00}
+.banner svg{color:var(--c-warn-text);width:20px;height:20px;margin-top:1px}
+.banner .t{flex:1}
+.banner b{display:block}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:var(--sp-4);align-items:start}
+.pdfpane{background:#5B6676;border-radius:var(--r-lg);padding:0;overflow:hidden;position:sticky;top:0}
+.pdfbar{display:flex;align-items:center;gap:var(--sp-2);background:#3E4856;color:#E6EBF1;padding:6px 10px;font-size:var(--fs-sm)}
+.pdfbar .btn{background:transparent;border-color:#7D8898;color:#fff;height:26px;padding:0 8px}
+.pdfbar :focus-visible{outline-color:#fff}
+.page{background:#fff;margin:var(--sp-4) auto;width:86%;aspect-ratio:1/1.414;position:relative;padding:7% 8%;font-size:11px;color:#333;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.page .wm{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;font-weight:700;color:rgba(26,36,51,.08);transform:rotate(-28deg);pointer-events:none;text-align:center}
+.page .ln{height:6px;background:#E3E7ED;border-radius:3px;margin:6px 0}
+.hl{position:relative;outline:2px solid var(--c-check-border);background:rgba(255,244,194,.6);border-radius:2px;padding:0 2px}
+.hl i{position:absolute;top:-9px;right:-9px;width:16px;height:16px;border-radius:50%;background:var(--c-check-border);color:#fff;font-style:normal;font-size:10px;font-weight:700;display:grid;place-items:center}
+.form{display:flex;flex-direction:column;gap:var(--sp-3)}
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2) var(--sp-3)}
+.fgrid .c2{grid-column:span 2}.fgrid .c4{grid-column:span 3}
+.fgrid .fld{padding:4px 6px 5px;border:1px solid transparent}
+.nb{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--c-check-border);color:#fff;font-size:10px;font-weight:700;margin-left:4px;vertical-align:1px}
+.fgrid .fld .inp{width:100%}
+.chkfld{background:var(--c-check-bg);border:1px solid #E8D27A;border-left:3px solid var(--c-check-border);border-radius:var(--r-md);padding:4px 6px 5px}
+.chkfld .inp{border-color:var(--c-check-border)}
+.chkfld .hint{display:flex;align-items:center;gap:4px;color:var(--c-check-text);font-size:var(--fs-xs);font-weight:600}
+.chkfld .hint svg{width:12px;height:12px}
+.chkfld .row{display:flex;gap:4px}
+.okbtn{width:32px;height:32px;flex:none;border:1px solid var(--c-check-border);background:#fff;border-radius:var(--r-md);display:grid;place-items:center;cursor:pointer;color:var(--c-check-text)}
+.okbtn[hidden]{display:none}
+.okbtn:hover{background:var(--c-ok-soft);color:var(--c-ok-text);border-color:var(--c-ok)}
+.confirmed .hint{color:var(--c-ok-text)}
+.seg{display:inline-flex;border:1px solid var(--c-border-strong);border-radius:var(--r-md);overflow:hidden;height:32px}
+.seg button{border:0;background:#fff;padding:0 12px;cursor:pointer;color:var(--c-text);border-right:1px solid var(--c-border)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--c-primary);color:#fff;font-weight:600}
+.ctrl{display:flex;gap:var(--sp-4);font-size:var(--fs-sm);margin-top:var(--sp-2);flex-wrap:wrap}
+.ok-t{color:var(--c-ok-text);font-weight:600;display:inline-flex;gap:4px;align-items:center}
+.formfoot{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);border-top:1px solid var(--c-border);padding-top:var(--sp-3)}
+
+/* ===== 6 Einstellungen ===== */
+.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-4)}
+.sgrid .wide{grid-column:span 2}
+.card p{margin:0 0 var(--sp-3)}
+.folder{display:flex;gap:var(--sp-3);align-items:center;background:var(--c-surface-alt);border:1px solid var(--c-border);border-radius:var(--r-md);padding:var(--sp-3);margin-bottom:var(--sp-3)}
+.folder .ic{width:36px;height:36px;border-radius:var(--r-md);background:var(--c-primary-soft);color:var(--c-primary);display:grid;place-items:center}
+.radio{display:flex;flex-direction:column;gap:var(--sp-2)}
+.radio label{display:flex;gap:var(--sp-2);align-items:flex-start;border:1px solid var(--c-border);border-radius:var(--r-md);padding:var(--sp-2) var(--sp-3);cursor:pointer}
+.radio label:has(input:checked){border-color:var(--c-primary);background:var(--c-primary-soft)}
+.radio input{margin-top:3px;accent-color:var(--c-primary)}
+.thr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3);margin-bottom:var(--sp-3)}
+.unit{display:flex;align-items:center;gap:6px}
+.scale{display:flex;height:22px;border-radius:var(--r-sm);overflow:hidden;font-size:var(--fs-xs);font-weight:600}
+.scale div{display:flex;align-items:center;justify-content:center;gap:4px}
+.hint-s{font-size:var(--fs-sm);color:var(--c-text-muted);margin-top:var(--sp-2)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+
+<!-- SVG-Symbole (Linien-Icons, eigene Zeichnung) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="13" y="10" width="8" height="4" rx="1"/><rect x="13" y="17" width="8" height="4" rx="1"/><path d="M6 8v11h7M6 12h7"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><rect x="2" y="6" width="12" height="10" rx="1"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="1"/><path d="M16 8V4H4v12h4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-ul" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 20h16"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-risk" viewBox="0 0 24 24"><path d="M12 3l9 4v5c0 5-4 8-9 9-5-1-9-4-9-9V7z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M8 3h8l4 4v11H8z"/><path d="M16 3v4h4M4 7v14h12"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17v.5"/></symbol>
+  <!-- Ampel-Formen: Kreis+Haken / Dreieck+! / Achteck+X -->
+  <symbol id="a-g" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.8 8.2l2.1 2.1 4.3-4.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="a-o" viewBox="0 0 16 16"><path d="M8 1.2l7.2 13.1H.8z" fill="currentColor"/><path d="M8 5.8v4M8 12v.3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="a-r" viewBox="0 0 16 16"><path d="M5.1 1h5.8L15 5.1v5.8L10.9 15H5.1L1 10.9V5.1z" fill="currentColor"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="tb-left">
+    <a class="tb-btn" href="#uebersicht" aria-label="Startseite: alle Projekte"><svg class="i"><use href="#i-home"/></svg></a>
+    <button class="tb-btn" id="wsBtn" aria-haspopup="true" aria-expanded="false" aria-controls="wsMenu">
+      <span><span class="ws-label">Projekt</span><span class="ws-value">I.12578 · Kapazitätserweiterung</span></span>
+      <svg class="i"><use href="#i-down"/></svg>
+    </button>
+    <div class="ws-menu" id="wsMenu" role="menu">
+      <a role="menuitem" href="#cockpit"><span><span class="mono">I.12578</span> Kapazitätserweiterung</span><span class="pill st-freigegeben">freigegeben</span></a>
+      <a role="menuitem" href="#uebersicht"><span><span class="mono">P-2026-02</span> Werkstatt</span><span class="pill st-freigegeben">freigegeben</span></a>
+      <a role="menuitem" href="#uebersicht" style="border-top:1px solid var(--c-border)">Alle Projekte anzeigen</a>
+    </div>
+  </div>
+  <div class="tb-title">Projekt-Cockpit <span class="draft-pill">Entwurf · Testdaten</span></div>
+  <div class="tb-right">
+    <label class="search"><svg class="i"><use href="#i-search"/></svg><span class="sr-only">Suchen</span><input type="search" placeholder="Suchen …"></label>
+    <span class="avatar" role="img" aria-label="Benutzer NF">NF</span>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="sidebar" aria-label="Hauptnavigation">
+    <div class="sb-head">
+      <div class="sb-title">Projekt-Cockpit</div>
+      <div class="sb-sub">Budget · Kosten · Belege</div>
+    </div>
+    <div class="sb-group">
+      <h2 id="g1">Projekt</h2>
+      <ul aria-labelledby="g1">
+        <li><a class="nav" href="#uebersicht" data-v="uebersicht"><svg class="i"><use href="#i-grid"/></svg>Übersicht</a></li>
+        <li><a class="nav" href="#cockpit" data-v="cockpit"><svg class="i"><use href="#i-gauge"/></svg>Cockpit</a></li>
+        <li><a class="nav" href="#baum" data-v="baum"><svg class="i"><use href="#i-tree"/></svg>Strukturbaum</a></li>
+        <li><a class="nav" href="#belege" data-v="belege"><svg class="i"><use href="#i-doc"/></svg>Belege<span class="badge" id="belegBadge" aria-label="14 Belege">14</span></a></li>
+      </ul>
+    </div>
+    <div class="sb-group">
+      <h2 id="g2">Verwaltung</h2>
+      <ul aria-labelledby="g2">
+        <li><a class="nav" href="#lieferanten" data-v="lieferanten"><svg class="i"><use href="#i-truck"/></svg>Lieferanten<span class="badge">6</span></a></li>
+        <li><a class="nav" href="#vorlagen" data-v="vorlagen"><svg class="i"><use href="#i-copy"/></svg>Vorlagen</a></li>
+        <li><a class="nav" href="#einstellungen" data-v="einstellungen"><svg class="i"><use href="#i-gear"/></svg>Einstellungen</a></li>
+      </ul>
+    </div>
+    <div class="sb-group">
+      <h2 id="g3">Geplant</h2>
+      <ul aria-labelledby="g3">
+        <li><span class="nav planned" aria-disabled="true"><svg class="i"><use href="#i-cal"/></svg>Termine<span class="pill-planned">geplant</span></span></li>
+        <li><span class="nav planned" aria-disabled="true"><svg class="i"><use href="#i-list"/></svg>Aufgaben/Pendenzen<span class="pill-planned">geplant</span></span></li>
+        <li><span class="nav planned" aria-disabled="true"><svg class="i"><use href="#i-files"/></svg>Dokumente<span class="pill-planned">geplant</span></span></li>
+        <li><span class="nav planned" aria-disabled="true"><svg class="i"><use href="#i-risk"/></svg>Risiken<span class="pill-planned">geplant</span></span></li>
+      </ul>
+    </div>
+    <div class="sb-foot" role="status">
+      <div class="st"><span class="dot" aria-hidden="true"></span>gespeichert vor 2 Min.</div>
+      <div class="data">Daten: Projekte_Privat</div>
+    </div>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <div class="testbar"><svg class="i"><use href="#i-alert"/></svg>Entwurf Phase 1 – alle Projekte, Lieferanten und Beträge sind fiktive Testdaten.</div>
+
+    <!-- ===== 1 Übersicht ===== -->
+    <section class="view" id="v-uebersicht" aria-labelledby="h-uebersicht">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › Übersicht</p>
+      <div class="page-head">
+        <h1 id="h-uebersicht" tabindex="-1">Alle Projekte</h1>
+        <div class="actions">
+          <label class="fld" style="flex-direction:row;align-items:center;gap:6px"><span class="muted">Status</span>
+            <select class="inp"><option>Alle (2)</option><option>geplant</option><option>freigegeben</option><option>abgeschlossen</option></select></label>
+          <a class="btn primary" href="#uebersicht"><svg class="i"><use href="#i-plus"/></svg>Neues Projekt</a>
+        </div>
+      </div>
+      <div class="kpis kpis-4" id="ovKpis"></div>
+      <div class="proj-grid" id="projGrid"></div>
+      <div class="legend-inline" aria-label="Legende Ampel">
+        <span>Ampel (Obligo + Ist im Verhältnis zum Budget):</span>
+        <span class="amp amp-g"><svg><use href="#a-g"/></svg>im Rahmen &lt; 80 %</span>
+        <span class="amp amp-o"><svg><use href="#a-o"/></svg>Achtung 80–100 %</span>
+        <span class="amp amp-r"><svg><use href="#a-r"/></svg>überschritten &gt; 100 %</span>
+        <span>· Striche auf dem Balken = Schwellen 80 % / 100 %</span>
+      </div>
+    </section>
+
+    <!-- ===== 2 Cockpit ===== -->
+    <section class="view" id="v-cockpit" aria-labelledby="h-cockpit">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › I.12578 › Cockpit</p>
+      <div class="page-head">
+        <h1 id="h-cockpit" tabindex="-1">Kapazitätserweiterung <span class="pill st-freigegeben">freigegeben</span> <span class="pill tag-test">Testdaten</span></h1>
+        <div class="actions">
+          <span class="muted" style="font-size:12px">Vergleichsbasis: netto (exkl. MWST) · Stand 10.12.2026</span>
+          <a class="btn" href="#baum"><svg class="i"><use href="#i-tree"/></svg>Strukturbaum</a>
+          <a class="btn primary" href="#erfassung"><svg class="i"><use href="#i-plus"/></svg>Beleg erfassen</a>
+        </div>
+      </div>
+      <div class="kpis" id="cpKpis"></div>
+      <div class="cgrid">
+        <div class="card chart">
+          <div class="card-h"><h2>Ist-Kosten pro Monat <span class="sub">nach Hauptkostenart, netto CHF, 2026</span></h2><a href="#" id="chartTblToggle" aria-expanded="false" aria-controls="chartTbl">Als Tabelle</a></div>
+          <div class="legend" id="chartLegend"></div>
+          <div id="chartSvg"></div>
+          <div id="chartTbl" hidden></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Top-Lieferanten <span class="sub">Ist + Obligo</span></h2><a href="#lieferanten">Alle anzeigen</a></div>
+          <div class="legend" style="margin-bottom:12px"><span><i class="sw" style="background:var(--c-s1)"></i>Ist</span><span><i class="sw obl"></i>Obligo (offene Bestellung)</span></div>
+          <div class="hbars" id="topLief"></div>
+        </div>
+      </div>
+      <div class="cgrid">
+        <div class="card">
+          <div class="card-h"><h2>Letzte Belege</h2><a href="#belege">Alle anzeigen</a></div>
+          <table class="tbl" id="lastBelege"></table>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Fällige Rechnungen</h2><a href="#belege">Details</a></div>
+          <table class="tbl" id="dueTbl"></table>
+          <p class="hint-s">[ANNAHME] «bezahlt am» ist im Datenmodell noch nicht vorgesehen – siehe offene Fragen.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 3 Strukturbaum ===== -->
+    <section class="view" id="v-baum" aria-labelledby="h-baum">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › I.12578 › Strukturbaum</p>
+      <div class="page-head">
+        <h1 id="h-baum" tabindex="-1">Strukturbaum <span class="pill tag-test">Testdaten</span></h1>
+        <span class="muted" style="font-size:12px">Beträge netto CHF · Rest = Budget − Obligo − Ist · % = (Obligo + Ist) / Budget</span>
+      </div>
+      <div class="toolbar" role="toolbar" aria-label="Strukturbaum-Werkzeuge">
+        <button class="btn" id="btnExpand"><svg class="i"><use href="#i-expand"/></svg>Alle auf</button>
+        <button class="btn" id="btnCollapse">Alle zu</button>
+        <span class="btn-sep"></span>
+        <button class="btn"><svg class="i"><use href="#i-plus"/></svg>Element hinzufügen</button>
+        <button class="btn"><svg class="i"><use href="#i-dl"/></svg>Export CSV</button>
+        <span class="spacer"></span>
+        <button class="btn" aria-haspopup="true"><svg class="i"><use href="#i-filter"/></svg>Filter: alle Elemente</button>
+        <label class="chk"><input type="checkbox"> nur Abweichungen / Ampel ≠ grün</label>
+      </div>
+      <div class="tree-layout" id="treeLayout">
+        <div class="tbl-wrap">
+          <table class="tbl tree" role="treegrid" aria-label="Kostenstruktur I.12578" id="tree">
+            <thead><tr>
+              <th scope="col">Nummer</th><th scope="col">Bezeichnung</th>
+              <th scope="col" class="num">Budget</th><th scope="col" class="num">offeriert</th>
+              <th scope="col" class="num">Obligo</th><th scope="col" class="num">Ist</th>
+              <th scope="col" class="num">Rest</th><th scope="col" class="num">%</th>
+              <th scope="col">Ampel</th><th scope="col">Status</th>
+            </tr></thead>
+            <tbody id="treeBody"></tbody>
+          </table>
+        </div>
+        <aside class="detail" id="detail" aria-label="Details zum gewählten Element"></aside>
+      </div>
+      <p class="hint-s">Tastatur: ↑/↓ Zeile wechseln · → aufklappen bzw. erstes Kind · ← zuklappen bzw. übergeordnetes Element · Pos1/Ende · Enter öffnet Details · Esc schliesst Details.</p>
+    </section>
+
+    <!-- ===== 4 Belege (Liste) ===== -->
+    <section class="view" id="v-belege" aria-labelledby="h-belege">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › I.12578 › Belege</p>
+      <div class="page-head">
+        <h1 id="h-belege" tabindex="-1">Belege <span class="pill tag-test">Testdaten</span></h1>
+        <div class="actions">
+          <button class="btn"><svg class="i"><use href="#i-dl"/></svg>Export CSV</button>
+          <a class="btn primary" href="#erfassung"><svg class="i"><use href="#i-ul"/></svg>PDF hochladen &amp; erfassen</a>
+        </div>
+      </div>
+      <form class="filters" role="search" aria-label="Belege filtern" onsubmit="return false">
+        <div class="fld"><label for="fTyp">Typ</label><select class="inp" id="fTyp"><option value="">Alle</option><option value="offerte">Offerte</option><option value="bestellung">Bestellung</option><option value="rechnung">Rechnung</option></select></div>
+        <div class="fld"><label for="fLief">Lieferant</label><select class="inp" id="fLief" style="width:230px"><option value="">Alle</option></select></div>
+        <div class="fld"><label for="fEl">Element</label><select class="inp" id="fEl" style="width:230px"><option value="">Alle</option></select></div>
+        <div class="fld"><span class="lbl" id="lblZr">Zeitraum</span><div class="range" role="group" aria-labelledby="lblZr"><input class="inp" aria-label="von" value="01.01.2026"><span>–</span><input class="inp" aria-label="bis" value="31.12.2026"></div></div>
+        <div class="fld" style="flex:1;min-width:180px"><label for="fTxt">Text</label><input class="inp" id="fTxt" type="search" placeholder="Beleg-Nr., Bemerkung …"></div>
+        <button class="btn ghost" type="reset" id="fReset">Zurücksetzen</button>
+      </form>
+      <div class="result-line"><span id="resCount" role="status"></span><span>Klick auf Spaltenkopf sortiert</span></div>
+      <div class="tbl-wrap">
+        <table class="tbl" id="belegTbl"></table>
+        <div class="sumline" id="belegSum"></div>
+      </div>
+    </section>
+
+    <!-- ===== 4b Beleg erfassen ===== -->
+    <section class="view" id="v-erfassung" aria-labelledby="h-erfassung">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › I.12578 › <a href="#belege">Belege</a> › Erfassen</p>
+      <div class="page-head">
+        <h1 id="h-erfassung" tabindex="-1">Beleg erfassen <span class="pill tag-test">Testdaten</span></h1>
+        <span class="muted" style="font-size:12px">Datei: 2026-11-28_Rechnung_Haustechnik-Beispiel-AG_2026-118.pdf</span>
+      </div>
+      <div class="banner" role="alert">
+        <svg class="i"><use href="#i-alert"/></svg>
+        <div class="t"><b>Möglicher Duplikat</b>Für «Haustechnik Beispiel AG» existiert bereits die Beleg-Nr. «2026-118» (Rechnung vom 28.11.2026, netto 3'390.50 CHF). Sie können trotzdem erfassen.</div>
+        <a class="btn sm" href="#belege">Bestehenden Beleg öffnen</a>
+        <button class="btn sm">Erfassung verwerfen</button>
+      </div>
+      <div class="split">
+        <div class="pdfpane" aria-label="PDF-Vorschau">
+          <div class="pdfbar"><button class="btn" aria-label="Verkleinern">−</button><span>100 %</span><button class="btn" aria-label="Vergrössern">+</button><span style="margin-left:auto">Seite 1 / 1</span></div>
+          <div class="page" aria-hidden="true">
+            <div class="wm">PDF-VORSCHAU<br>(Platzhalter · fiktiv)</div>
+            <div style="display:flex;justify-content:space-between"><div><b style="font-size:14px"><span class="hl">Haustechnik Beispiel AG<i>1</i></span></b><br>Beispielweg 1 · 0000 Musterdorf<br>IBAN CH00 0000 0000 0000 0000 5</div><div style="text-align:right">Projekt-Cockpit Testkunde<br>Musterstrasse 2<br>0000 Musterstadt</div></div>
+            <div style="margin-top:28px;font-size:15px;font-weight:700">Rechnung Nr. <span class="hl">2026-118<i>2</i></span></div>
+            <div>Datum: <span class="hl">28.11.2026<i>3</i></span> · Zahlbar bis: <span class="hl">28.12.2026<i>4</i></span></div>
+            <div style="margin-top:20px" class="ln" ></div><div class="ln" style="width:80%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:60%"></div>
+            <table style="width:100%;margin-top:18px;font-size:11px;border-collapse:collapse">
+              <tr><td>Elektroinstallation Pumpenraum</td><td style="text-align:right">1'240.00</td></tr>
+              <tr><td>Rohrleitungen DN50, Montage</td><td style="text-align:right">2'150.50</td></tr>
+              <tr><td style="border-top:1px solid #999">Total netto</td><td style="text-align:right;border-top:1px solid #999"><span class="hl">3'390.50<i>5</i></span></td></tr>
+              <tr><td>MWST 8.1 %</td><td style="text-align:right"><span class="hl">274.63<i>6</i></span></td></tr>
+              <tr><td><b>Total CHF</b></td><td style="text-align:right"><b><span class="hl">3'665.13<i>7</i></span></b></td></tr>
+            </table>
+            <div style="margin-top:22px" class="ln"></div><div class="ln" style="width:70%"></div>
+          </div>
+        </div>
+        <form class="card form" aria-labelledby="h-erfassung" onsubmit="return false">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div class="seg" role="group" aria-label="Belegtyp"><button type="button" aria-pressed="false">Offerte</button><button type="button" aria-pressed="false">Bestellung</button><button type="button" aria-pressed="true">Rechnung</button></div>
+            <span class="pill tag-test" style="font-size:12px"><svg class="i" style="width:12px;height:12px"><use href="#i-q"/></svg><span id="pendCount">6</span>&nbsp;Vorschläge zu prüfen</span>
+            <button type="button" class="btn sm" id="confirmAll">Alle geprüft ✓</button>
+          </div>
+          <div class="fgrid" id="formGrid"></div>
+          <div>
+            <div class="card-h" style="margin-bottom:6px"><h2 style="font-size:14px">Kontierung / Split</h2><span><button type="button" class="btn sm"><svg class="i"><use href="#i-plus"/></svg>Position</button> <button type="button" class="btn sm">Rest zuweisen</button></span></div>
+            <table class="tbl" id="splitTbl"></table>
+            <div class="ctrl" id="splitCtrl" role="status"></div>
+          </div>
+          <div class="formfoot">
+            <span class="muted" style="font-size:12px" id="bookHint">Verbuchen erst nach Prüfung aller markierten Felder.</span>
+            <span class="actions"><a class="btn ghost" href="#belege">Abbrechen</a><button type="button" class="btn">Entwurf speichern</button><button type="button" class="btn primary" id="bookBtn" aria-disabled="true" aria-describedby="bookHint">Verbuchen</button></span>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== 5 Einstellungen ===== -->
+    <section class="view" id="v-einstellungen" aria-labelledby="h-einst">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › Einstellungen</p>
+      <div class="page-head"><h1 id="h-einst" tabindex="-1">Einstellungen</h1><span class="muted" style="font-size:12px">gespeichert in config.json im Datenordner</span></div>
+      <div class="sgrid">
+        <div class="card">
+          <div class="card-h"><h2>Datenordner</h2></div>
+          <div class="folder"><span class="ic"><svg class="i" style="width:20px;height:20px"><use href="#i-folder"/></svg></span>
+            <div style="flex:1"><b>Projekte_Privat</b><div class="muted" style="font-size:12px">2 Projekte · 14 Belege · 6 Lieferanten · zuletzt gespeichert 10.12.2026 14:32</div></div>
+            <span class="amp amp-g"><svg><use href="#a-g"/></svg>verbunden</span></div>
+          <div class="actions" style="margin-bottom:12px">
+            <button class="btn"><svg class="i"><use href="#i-refresh"/></svg>Ordner wieder verbinden</button>
+            <button class="btn"><svg class="i"><use href="#i-folder"/></svg>Anderen Ordner wählen …</button>
+          </div>
+          <div class="actions">
+            <button class="btn"><svg class="i"><use href="#i-dl"/></svg>ZIP-Export (Backup)</button>
+            <button class="btn"><svg class="i"><use href="#i-ul"/></svg>ZIP-Import …</button>
+          </div>
+          <p class="hint-s">Import nur in leeren Ordner oder nach Bestätigung «bestehende Daten ersetzen»; vorher wird automatisch ein Sicherungs-ZIP erstellt.</p>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Ampel-Schwellen</h2></div>
+          <div class="thr">
+            <div class="fld"><label for="thrO">Orange ab</label><span class="unit"><input class="inp num" id="thrO" value="80.0" style="width:90px"> %</span></div>
+            <div class="fld"><label for="thrR">Rot über</label><span class="unit"><input class="inp num" id="thrR" value="100.0" style="width:90px"> %</span></div>
+          </div>
+          <div class="scale" aria-label="Vorschau: unter 80 % grün, 80 bis 100 % orange, über 100 % rot">
+            <div style="flex:80;background:var(--c-ok-soft);color:var(--c-ok-text)"><svg width="12" height="12"><use href="#a-g"/></svg>&lt; 80 %</div>
+            <div style="flex:20;background:var(--c-warn-soft);color:var(--c-warn-text)"><svg width="12" height="12"><use href="#a-o"/></svg>80–100</div>
+            <div style="flex:15;background:var(--c-danger-soft);color:var(--c-danger-text)"><svg width="12" height="12"><use href="#a-r"/></svg>&gt; 100</div>
+          </div>
+          <p class="hint-s">Gilt für Ausschöpfung = (Obligo + Ist) / Budget. Budget 0 mit Kosten → «n/a», Ampel rot.</p>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Vergleichsbasis Budget</h2></div>
+          <fieldset class="radio" style="border:0;padding:0;margin:0">
+            <legend class="sr-only">Vergleichsbasis</legend>
+            <label><input type="radio" name="vb" checked><span><b>netto</b> (exkl. MWST) – Standard<br><span class="muted" style="font-size:12px">für vorsteuerabzugsberechtigte Projekte [ANNAHME]</span></span></label>
+            <label><input type="radio" name="vb"><span><b>brutto</b> (inkl. MWST)<br><span class="muted" style="font-size:12px">alle Kennzahlen, Ampeln und Exporte werden brutto gerechnet</span></span></label>
+          </fieldset>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>MWST-Sätze</h2><button class="btn sm"><svg class="i"><use href="#i-plus"/></svg>Satz</button></div>
+          <table class="tbl">
+            <thead><tr><th>Code</th><th>Bezeichnung</th><th class="num">Satz</th><th>Standard</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">N</td><td>Normalsatz</td><td class="num">8.1 %</td><td><input type="radio" name="mw" checked aria-label="Normalsatz als Standard"></td></tr>
+              <tr><td class="mono">B</td><td>Beherbergung</td><td class="num">3.8 %</td><td><input type="radio" name="mw" aria-label="Beherbergung als Standard"></td></tr>
+              <tr><td class="mono">R</td><td>Reduzierter Satz</td><td class="num">2.6 %</td><td><input type="radio" name="mw" aria-label="Reduzierter Satz als Standard"></td></tr>
+              <tr><td class="mono">0</td><td>Steuerfrei / ohne MWST</td><td class="num">0.0 %</td><td><input type="radio" name="mw" aria-label="Steuerfrei als Standard"></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card wide" id="vorlagen-card">
+          <div class="card-h"><h2>Vorlagen Kostenstruktur</h2><a href="#vorlagen">Alle anzeigen</a></div>
+          <table class="tbl">
+            <thead><tr><th>Name</th><th>Datei</th><th class="num">Elemente</th><th class="num">Blätter</th><th>Standard</th><th>Zuletzt geändert</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><b>Standard</b></td><td class="mono">vorlagen/kostenstruktur-standard.json</td><td class="num">13</td><td class="num">7</td><td><span class="amp amp-g"><svg><use href="#a-g"/></svg>Standard</span></td><td>01.12.2026</td><td class="num"><button class="btn sm">Bearbeiten</button> <button class="btn sm">Duplizieren</button></td></tr>
+              <tr><td>Werkstatt klein</td><td class="mono">vorlagen/werkstatt-klein.json</td><td class="num">4</td><td class="num">3</td><td class="muted">–</td><td>15.11.2026</td><td class="num"><button class="btn sm">Bearbeiten</button> <button class="btn sm">Duplizieren</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Platzhalter Verwaltung -->
+    <section class="view" id="v-lieferanten" aria-labelledby="h-lief">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › Lieferanten</p>
+      <div class="page-head"><h1 id="h-lief" tabindex="-1">Lieferanten <span class="pill tag-test">Testdaten</span></h1></div>
+      <div class="tbl-wrap"><table class="tbl" id="liefTbl"></table></div>
+      <p class="hint-s">Skizze – Detailentwurf folgt in Phase 3.</p>
+    </section>
+    <section class="view" id="v-vorlagen" aria-labelledby="h-vorl">
+      <p class="crumb"><a href="#uebersicht">Cockpit</a> › Vorlagen</p>
+      <div class="page-head"><h1 id="h-vorl" tabindex="-1">Vorlagen</h1></div>
+      <div class="card"><p>Vorlagen-Editor = Strukturbaum ohne Beträge (gleiche Komponente, relative Nummern wie <span class="mono">.699.01</span>). Übersicht siehe <a href="#einstellungen">Einstellungen › Vorlagen</a>.</p></div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ===== Testdaten (fiktiv, testdaten:true) – Beträge in Rappen ===== */
+const TODAY='2026-12-10';
+const P='I.12578';
+const EL=[
+ {id:'r',p:null,nr:'I.12578',bez:'Kapazitätserweiterung',st:'freigegeben',vorgabe:19745000},
+ {id:'e01',p:'r',nr:'I.12578.01',bez:'Investition',st:'freigegeben'},
+ {id:'e699',p:'e01',nr:'I.12578.01.699',bez:'Anlagen',st:'freigegeben',hk:1},
+ {id:'e699-01',p:'e699',nr:'I.12578.01.699.01',bez:'Apparate & Maschinen',st:'freigegeben',orig:14000000,nt:[{d:'2026-09-01',b:500000,t:'Zusatzpumpe gem. Offerte AN-5521'}]},
+ {id:'e788',p:'e01',nr:'I.12578.01.788',bez:'Bau',st:'freigegeben',hk:2},
+ {id:'e788-10',p:'e788',nr:'I.12578.01.788.10',bez:'Baumeisterarbeiten',st:'freigegeben',orig:1800000,nt:[]},
+ {id:'e789',p:'e01',nr:'I.12578.01.789',bez:'Installationen',st:'freigegeben',vorgabe:1500000,hk:3},
+ {id:'e789-10',p:'e789',nr:'I.12578.01.789.10',bez:'Elektroinstallation',st:'freigegeben',orig:300000,nt:[]},
+ {id:'e789-11',p:'e789',nr:'I.12578.01.789.11',bez:'MSR / Automation',st:'freigegeben',orig:600000,nt:[]},
+ {id:'e789-12',p:'e789',nr:'I.12578.01.789.12',bez:'Rohrleitungsbau',st:'freigegeben',orig:600000,nt:[]},
+ {id:'e789-13',p:'e789',nr:'I.12578.01.789.13',bez:'Isolation',st:'geplant',orig:150000,nt:[]},
+ {id:'e999',p:'e01',nr:'I.12578.01.999',bez:'Reserve',st:'freigegeben'},
+ {id:'e999-99',p:'e999',nr:'I.12578.01.999.99',bez:'Unvorhergesehenes',st:'freigegeben',orig:1795000,nt:[]},
+];
+const HK={1:'Anlagen (699)',2:'Bau (788)',3:'Installationen (789)'};
+const LF={l1:'Muster Apparatebau AG',l2:'Beispiel Pumpen GmbH',l3:'Hoch- und Tiefbau Beispiel AG',l4:'Automation Muster GmbH',l5:'Haustechnik Beispiel AG',l6:'Isolierungen Muster AG'};
+const MW=810;
+const br=n=>Math.round(n*(10000+MW)/10000); // brutto je Position (kaufm. Rundung, positive Beträge)
+const BL=[
+ {id:'O1',typ:'offerte',l:'l1',nr:'OF-2026-311',d:'2026-05-12',pos:[['e699-01',12185000]],bem:'Rührwerksbehälter 2 m³'},
+ {id:'O2',typ:'offerte',l:'l2',nr:'AN-5521',d:'2026-05-20',pos:[['e699-01',935000]],bem:'Zusatzpumpe'},
+ {id:'O3',typ:'offerte',l:'l3',nr:'OFF-26-077',d:'2026-06-03',pos:[['e788-10',1650000]],bem:'Fundamente'},
+ {id:'O4',typ:'offerte',l:'l4',nr:'Q-2026-044',d:'2026-06-10',pos:[['e789-11',480000]],bem:'SPS-Erweiterung'},
+ {id:'O5',typ:'offerte',l:'l5',nr:'OF-1189',d:'2026-06-15',pos:[['e789-12',240000]],bem:'Rohrleitungen DN50'},
+ {id:'O6',typ:'offerte',l:'l6',nr:'A-208',d:'2026-10-15',pos:[['e789-13',165000]],bem:'Isolation Leitungen'},
+ {id:'B1',typ:'bestellung',l:'l1',nr:'BE-12578-01',d:'2026-07-01',pos:[['e699-01',12000000]],off:'O1',bem:'nach Verhandlung'},
+ {id:'B2',typ:'bestellung',l:'l3',nr:'BE-12578-02',d:'2026-07-08',pos:[['e788-10',1650000]],off:'O3',bem:''},
+ {id:'B3',typ:'bestellung',l:'l4',nr:'BE-12578-03',d:'2026-10-15',pos:[['e789-11',480000]],off:'O4',bem:''},
+ {id:'R1',typ:'rechnung',l:'l1',nr:'RE-26-0815',d:'2026-08-14',f:'2026-09-13',bez:'2026-09-10',pos:[['e699-01',4800000]],best:'B1',bem:'Anzahlung 40 %'},
+ {id:'R2',typ:'rechnung',l:'l3',nr:'AZ-1/2026',d:'2026-09-30',f:'2026-10-30',bez:'2026-10-28',pos:[['e788-10',1200000]],best:'B2',bem:'1. Akonto'},
+ {id:'R3',typ:'rechnung',l:'l2',nr:'R-4711',d:'2026-11-14',f:'2026-12-14',pos:[['e699-01',935000]],bem:'Zusatzpumpe'},
+ {id:'R4',typ:'rechnung',l:'l3',nr:'R-26-1402',d:'2026-11-18',f:'2026-12-18',pos:[['e788-10',280000]],bem:'Regiearbeiten'},
+ {id:'R5',typ:'rechnung',l:'l5',nr:'2026-118',d:'2026-11-28',f:'2026-12-28',pos:[['e789-10',124000],['e789-12',215050]],bem:'Split Elektro / Rohrleitungen'},
+];
+BL.forEach(b=>{b.net=b.pos.reduce((s,p)=>s+p[1],0);b.brut=br(b.net);b.mwst=b.brut-b.net;});
+const WERKSTATT={nr:'P-2026-02',bez:'Werkstatt',st:'freigegeben',budget:2400000,off:2630000,obl:620000,ist:1985000,belege:9,geaendert:'02.12.2026'};
+
+/* ===== Formatierung ===== */
+const fmt=rp=>{const n=rp<0;let a=Math.abs(rp);const s=String(Math.floor(a/100)).replace(/\B(?=(\d{3})+(?!\d))/g,"'")+'.'+String(a%100).padStart(2,'0');return (n?'−':'')+s};
+const money=rp=>`<span class="${rp<0?'neg':''}">${fmt(rp)}</span>`;
+const dt=iso=>iso?iso.split('-').reverse().join('.'):'–';
+const usageBp=(o,i,b)=>b===0?(o+i>0?null:0):Math.round((o+i)*10000/b);
+const pct=bp=>bp===null?'n/a':(bp/100).toFixed(1)+' %';
+const ampKey=bp=>bp===null||bp>10000?'r':bp>=8000?'o':'g';
+const AMPT={g:'im Rahmen',o:'Achtung',r:'überschritten'};
+const amp=(bp,short)=>{const k=ampKey(bp);return short?`<span class="amp amp-${k}" title="${AMPT[k]}"><svg aria-hidden="true"><use href="#a-${k}"/></svg><span class="sr-only">${AMPT[k]}</span></span>`:`<span class="amp amp-${k}"><svg aria-hidden="true"><use href="#a-${k}"/></svg>${AMPT[k]}</span>`};
+const stPill=s=>`<span class="pill st-${s}">${s}</span>`;
+const typPill=t=>`<span class="typ typ-${t}">${{offerte:'Offerte',bestellung:'Bestellung',rechnung:'Rechnung'}[t]}</span>`;
+const short=nr=>nr.replace(P+'.01.','');
+const elById=Object.fromEntries(EL.map(e=>[e.id,e]));
+const kids=id=>EL.filter(e=>e.p===id);
+const isLeaf=e=>kids(e.id).length===0;
+const leavesUnder=id=>{const e=elById[id];return isLeaf(e)?[e]:kids(id).flatMap(k=>leavesUnder(k.id))};
+const level=e=>e.p?level(elById[e.p])+1:0;
+
+/* ===== Kennzahlen berechnen (wie src/domain) ===== */
+const K={};
+EL.filter(isLeaf).forEach(e=>{K[e.id]={budget:e.orig+e.nt.reduce((s,n)=>s+n.b,0),off:0,obl:0,ist:0}});
+BL.forEach(b=>b.pos.forEach(([el,n])=>{if(b.typ==='offerte')K[el].off+=n;if(b.typ==='rechnung')K[el].ist+=n;}));
+BL.filter(b=>b.typ==='bestellung').forEach(b=>b.pos.forEach(([el,n])=>{
+  const inv=BL.filter(r=>r.typ==='rechnung'&&r.best===b.id).flatMap(r=>r.pos).filter(p=>p[0]===el).reduce((s,p)=>s+p[1],0);
+  b.offen=(b.offen||0)+Math.max(0,n-inv); if(!b.erledigt)K[el].obl+=Math.max(0,n-inv);
+}));
+function agg(id){const e=elById[id];if(isLeaf(e))return K[id];const r={budget:0,off:0,obl:0,ist:0};kids(id).forEach(k=>{const a=agg(k.id);for(const f in r)r[f]+=a[f]});K[id]=r;return r}
+agg('r');
+for(const id in K){const k=K[id];k.rest=k.budget-k.obl-k.ist;k.bp=usageBp(k.obl,k.ist,k.budget)}
+const T=K['r'];
+// Selbsttest: Summen
+console.assert(T.budget===19745000&&T.rest===T.budget-T.obl-T.ist,'Summen');
+console.assert(EL.filter(isLeaf).reduce((s,e)=>s+K[e.id].rest,0)===T.rest,'Rest');
+
+/* ===== 1 Übersicht ===== */
+function projCard(p){
+  const rest=p.budget-p.obl-p.ist,bp=usageBp(p.obl,p.ist,p.budget),k=ampKey(bp);
+  const w=Math.min(100,bp/120);// Balkenskala 0–120 %
+  return `<article class="card proj" aria-labelledby="pc-${p.nr}">
+    <div class="top"><span class="nr">${p.nr}</span><span>${stPill(p.st)} <span class="pill tag-test">Testdaten</span></span></div>
+    <h2 id="pc-${p.nr}"><a href="#cockpit">${p.bez}</a></h2>
+    <dl class="mgrid">
+      <div><dt>Budget</dt><dd>${money(p.budget)}</dd></div>
+      <div><dt>Ist</dt><dd>${money(p.ist)}</dd></div>
+      <div><dt>Obligo</dt><dd>${money(p.obl)}</dd></div>
+      <div><dt>Rest</dt><dd>${money(rest)}</dd></div>
+      <div style="grid-column:span 2;border:0"><dt>offeriert (Info)</dt><dd style="font-weight:400;font-size:13px">${fmt(p.off)}</dd></div>
+    </dl>
+    <div>
+      <div class="usage"><span class="muted">Ausschöpfung <b style="color:var(--c-text)">${pct(bp)}</b></span>${amp(bp)}</div>
+      <div class="bar" style="margin-top:6px" role="img" aria-label="Ausschöpfung ${pct(bp)}, ${AMPT[k]}"><span class="f-${k}" style="width:${w}%"></span><i class="tick" style="left:${8000/120}%"></i><i class="tick" style="left:${10000/120}%"></i></div>
+    </div>
+    <div class="foot"><span>${p.belege} Belege · geändert ${p.geaendert}</span><a href="#cockpit">Cockpit öffnen ›</a></div>
+  </article>`;
+}
+const PROJ=[{nr:P,bez:'Kapazitätserweiterung',st:'freigegeben',budget:T.budget,off:T.off,obl:T.obl,ist:T.ist,belege:BL.length,geaendert:'10.12.2026'},WERKSTATT];
+document.getElementById('projGrid').innerHTML=PROJ.map(projCard).join('')+
+ `<div class="card proj-new"><svg class="i" style="width:28px;height:28px"><use href="#i-plus"/></svg><b style="color:var(--c-text)">Neues Projekt</b><span style="font-size:12px">aus Vorlage «Standard» anlegen</span><button class="btn">Projekt anlegen</button></div>`;
+const S=PROJ.reduce((a,p)=>({b:a.b+p.budget,o:a.o+p.obl,i:a.i+p.ist}),{b:0,o:0,i:0});
+document.getElementById('ovKpis').innerHTML=[
+ ['Budget total',fmt(S.b),'2 Projekte, beide freigegeben'],
+ ['Ist-Kosten total',fmt(S.i),pct(usageBp(0,S.i,S.b))+' des Budgets'],
+ ['Obligo total',fmt(S.o),'offene Bestellungen'],
+ ['Rest total',fmt(S.b-S.o-S.i),'1 Projekt überschritten',true],
+].map(([l,v,h,i])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>CHF</small></div><div class="h${i?' info':''}">${h}</div></div>`).join('');
+
+/* ===== 2 Cockpit ===== */
+const nOff=BL.filter(b=>b.typ==='offerte').length,nBestOffen=BL.filter(b=>b.typ==='bestellung'&&b.offen>0).length;
+const redCount=EL.filter(e=>isLeaf(e)&&ampKey(K[e.id].bp)==='r').length;
+document.getElementById('cpKpis').innerHTML=[
+ ['Budget',fmt(T.budget),'Vorgabe = Summe ✓'],
+ ['Ist-Kosten',fmt(T.ist),pct(usageBp(0,T.ist,T.budget))+' des Budgets'],
+ ['Obligo',fmt(T.obl),nBestOffen+' offene Bestellungen'],
+ ['Rest',fmt(T.rest),pct(usageBp(0,T.rest,T.budget))+' verfügbar'],
+ ['offeriert',fmt(T.off),nOff+' Offerten · Info, keine Kosten'],
+].map(([l,v,h])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>CHF</small></div><div class="h">${h}</div></div>`).join('')+
+ `<div class="kpi"><div class="l">Ausschöpfung</div><div class="v">${pct(T.bp)}</div><div class="h">${amp(T.bp)} · <a href="#baum">${redCount} Element rot</a></div></div>`;
+
+// Diagramm
+const MONTHS=['2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'],MN=['Jul','Aug','Sep','Okt','Nov','Dez'];
+const hkOf=el=>{let e=elById[el];while(e&&!e.hk)e=elById[e.p];return e?e.hk:0};
+const M=MONTHS.map(m=>{const r={1:0,2:0,3:0};BL.filter(b=>b.typ==='rechnung'&&b.d.startsWith(m)).forEach(b=>b.pos.forEach(([el,n])=>r[hkOf(el)]+=n));return r});
+const COL={1:'var(--c-s1)',2:'var(--c-s2)',3:'var(--c-s3)'};
+document.getElementById('chartLegend').innerHTML=[1,2,3].map(h=>`<span><i class="sw" style="background:${COL[h]}"></i>${HK[h]}</span>`).join('');
+(function(){
+  const W=820,H=250,x0=64,x1=W-10,y0=18,y1=H-30,max=5000000,slot=(x1-x0)/6,bw=44;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="chT"><title id="chT">Ist-Kosten pro Monat Juli bis Dezember 2026, gestapelt nach Hauptkostenart; Tabelle über «Als Tabelle»</title><g class="grid">`;
+  for(let v=0;v<=max;v+=1000000){const y=y1-(v/max)*(y1-y0);s+=`<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}"/><text x="${x0-8}" y="${y+4}" text-anchor="end">${fmt(v).replace('.00','')}</text>`}
+  s+='</g>';
+  M.forEach((m,i)=>{const cx=x0+slot*i+slot/2;let y=y1,tot=0;
+    [1,2,3].forEach(h=>{if(!m[h])return;const hh=(m[h]/max)*(y1-y0);y-=hh;tot+=m[h];
+      s+=`<rect class="cseg" x="${cx-bw/2}" y="${y+1}" width="${bw}" height="${Math.max(hh-2,1)}" rx="2" fill="${COL[h]}"><title>${MN[i]} 2026 · ${HK[h]}: ${fmt(m[h])} CHF</title></rect>`});
+    if(tot)s+=`<text class="tot" x="${cx}" y="${y-6}" text-anchor="middle">${fmt(tot)}</text>`;
+    s+=`<text x="${cx}" y="${y1+18}" text-anchor="middle">${MN[i]}</text>`});
+  s+=`<line x1="${x0}" x2="${x1}" y1="${y1}" y2="${y1}" stroke="#8592A3"/></svg>`;
+  document.getElementById('chartSvg').innerHTML=s;
+  document.getElementById('chartTbl').innerHTML=`<table class="tbl"><thead><tr><th>Monat</th>${[1,2,3].map(h=>`<th class="num">${HK[h]}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>${M.map((m,i)=>`<tr><td>${MN[i]} 2026</td>${[1,2,3].map(h=>`<td class="num">${fmt(m[h])}</td>`).join('')}<td class="num">${fmt(m[1]+m[2]+m[3])}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${[1,2,3].map(h=>`<td class="num">${fmt(M.reduce((s,m)=>s+m[h],0))}</td>`).join('')}<td class="num">${fmt(T.ist)}</td></tr></tfoot></table>`;
+})();
+document.getElementById('chartTblToggle').onclick=e=>{e.preventDefault();const t=document.getElementById('chartTbl'),sv=document.getElementById('chartSvg');const show=t.hidden;t.hidden=!show;sv.hidden=show;e.target.textContent=show?'Als Diagramm':'Als Tabelle';e.target.setAttribute('aria-expanded',show)};
+
+// Top-Lieferanten
+const LS=Object.keys(LF).map(l=>{let ist=0,obl=0;BL.filter(b=>b.l===l).forEach(b=>{if(b.typ==='rechnung')ist+=b.net;if(b.typ==='bestellung')obl+=b.offen});return {l,ist,obl,tot:ist+obl}}).filter(x=>x.tot>0).sort((a,b)=>b.tot-a.tot);
+const lmax=LS[0].tot;
+document.getElementById('topLief').innerHTML=LS.map(x=>`<div class="hb"><span class="n" title="${LF[x.l]}">${LF[x.l]}</span><span class="t" role="img" aria-label="Ist ${fmt(x.ist)}, Obligo ${fmt(x.obl)}">${x.ist?`<span class="ist" style="width:${x.ist/lmax*100}%"></span>`:''}${x.obl?`<span class="obl" style="width:${x.obl/lmax*100}%"></span>`:''}</span><span class="num">${fmt(x.tot)}</span></div>`).join('')+
+ `<div class="hb" style="border-top:1px solid var(--c-border);padding-top:8px;font-weight:700"><span>Total</span><span></span><span class="num">${fmt(LS.reduce((s,x)=>s+x.tot,0))}</span></div>`;
+
+// Letzte Belege / fällige Rechnungen
+const elText=b=>b.pos.length>1?b.pos.map(p=>short(elById[p[0]].nr)).join(' / '):short(elById[b.pos[0][0]].nr);
+const byDateDesc=[...BL].sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id));
+document.getElementById('lastBelege').innerHTML=`<thead><tr><th>Datum</th><th>Typ</th><th>Beleg-Nr.</th><th>Lieferant</th><th>Element</th><th class="num">Netto CHF</th></tr></thead><tbody>${byDateDesc.slice(0,5).map(b=>`<tr><td>${dt(b.d)}</td><td>${typPill(b.typ)}</td><td class="mono">${b.nr}</td><td class="ell">${LF[b.l]}</td><td class="mono">${elText(b)}${b.pos.length>1?' <span class="muted">(Split)</span>':''}</td><td class="num">${fmt(b.net)}</td></tr>`).join('')}</tbody>`;
+const due=BL.filter(b=>b.typ==='rechnung'&&!b.bez).sort((a,b)=>a.f.localeCompare(b.f));
+const days=iso=>Math.round((new Date(iso)-new Date(TODAY))/864e5);
+document.getElementById('dueTbl').innerHTML=`<thead><tr><th>Fällig</th><th>Lieferant</th><th class="num">Brutto CHF</th></tr></thead><tbody>${due.map(b=>{const d=days(b.f);return `<tr><td>${dt(b.f)} <span class="${d<=7?'amp amp-o':'muted'}" style="font-weight:${d<=7?600:400}">${d<=7?'<svg class="i" aria-hidden="true"><use href="#i-clock"/></svg>':''}in ${d} Tagen</span></td><td class="ell" style="max-width:150px" title="${LF[b.l]} · ${b.nr}">${LF[b.l]}</td><td class="num">${fmt(b.brut)}</td></tr>`}).join('')}</tbody><tfoot><tr><td colspan="2">${due.length} offene Rechnungen</td><td class="num">${fmt(due.reduce((s,b)=>s+b.brut,0))}</td></tr></tfoot>`;
+
+/* ===== 3 Strukturbaum (treegrid) ===== */
+const expanded=new Set(EL.filter(e=>!isLeaf(e)).map(e=>e.id));
+let selected='e699-01';
+const chevSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>';
+function visibleRows(){const out=[];(function walk(id){const e=elById[id];out.push(e);if(!isLeaf(e)&&expanded.has(id))kids(id).forEach(k=>walk(k.id))})('r');return out}
+function renderTree(focusId){
+  const rows=visibleRows();
+  document.getElementById('treeBody').innerHTML=rows.map((e,i)=>{const k=K[e.id],lv=level(e),leaf=isLeaf(e);
+    const dev=e.vorgabe!==undefined&&e.vorgabe!==k.budget;
+    const sib=e.p?kids(e.p):[e];
+    return `<tr role="row" data-id="${e.id}" class="lvl${lv} ${leaf?'leaf':'parent'}" aria-level="${lv+1}" aria-posinset="${sib.indexOf(e)+1}" aria-setsize="${sib.length}" ${leaf?'':`aria-expanded="${expanded.has(e.id)}"`} aria-selected="${e.id===selected}" tabindex="${e.id===(focusId||selected)?0:-1}">
+      <td role="gridcell" class="nr"><span class="nrw" style="padding-left:${lv*14}px">${leaf?'<span class="chev-sp"></span>':`<button class="chev" tabindex="-1" aria-hidden="true">${chevSvg}</button>`}${e.nr}</span></td>
+      <td role="gridcell" class="bez" title="${e.bez}">${e.bez}${dev?`<span class="dev" title="Budget-Vorgabe ${fmt(e.vorgabe)} ≠ Summe ${fmt(k.budget)}"><svg viewBox="0 0 16 16"><use href="#a-o"/></svg>Abw.<span class="sr-only">eichung: Vorgabe ${fmt(e.vorgabe)}, Summe ${fmt(k.budget)}</span></span>`:''}</td>
+      <td role="gridcell" class="num">${fmt(k.budget)}</td>
+      <td role="gridcell" class="num muted">${k.off?fmt(k.off):'–'}</td>
+      <td role="gridcell" class="num">${fmt(k.obl)}</td>
+      <td role="gridcell" class="num">${fmt(k.ist)}</td>
+      <td role="gridcell" class="num">${money(k.rest)}</td>
+      <td role="gridcell" class="num">${pct(k.bp)}</td>
+      <td role="gridcell">${amp(k.bp,true)}</td>
+      <td role="gridcell">${stPill(e.st)}</td></tr>`}).join('');
+  if(focusId){const r=document.querySelector(`#treeBody tr[data-id="${focusId}"]`);r&&r.focus()}
+}
+function renderDetail(){
+  const e=elById[selected],k=K[selected],leaf=isLeaf(e);
+  const ids=new Set(leavesUnder(selected).map(x=>x.id));
+  const bl=BL.filter(b=>b.pos.some(p=>ids.has(p[0]))).sort((a,b)=>b.d.localeCompare(a.d));
+  const posAmt=b=>b.pos.filter(p=>ids.has(p[0])).reduce((s,p)=>s+p[1],0);
+  const dev=e.vorgabe!==undefined?e.vorgabe-k.budget:0;
+  let budgetSec;
+  if(leaf){budgetSec=`<dl class="kv"><dt>Originalbudget</dt><dd>${fmt(e.orig)}</dd>${e.nt.map(n=>`<dt>Nachtrag ${dt(n.d)}<br><span style="font-size:12px">${n.t}</span></dt><dd>${n.b>0?'+':''}${fmt(n.b)}</dd>`).join('')}<dt class="sum"><b>Budget aktuell</b></dt><dd class="sum">${fmt(k.budget)}</dd></dl>`}
+  else{budgetSec=`<dl class="kv"><dt>Summe der Blätter</dt><dd>${fmt(k.budget)}</dd>${e.vorgabe!==undefined?`<dt>Budget-Vorgabe</dt><dd>${fmt(e.vorgabe)}</dd>`:''}</dl>${dev?`<p class="note warn" style="margin:8px 0 0"><b>Abweichung ${fmt(-dev).replace(/^(?!−)/,'+')}:</b> Summe der Blätter ist höher als die Vorgabe. Vorgabe anpassen oder Blattbudgets prüfen.</p>`:e.vorgabe!==undefined?'<p class="hint-s">Vorgabe = Summe ✓</p>':''}<p class="note" style="margin:8px 0 0">Oberes Element: Budget und Buchungen nur auf Blattelementen.</p>`}
+  document.getElementById('detail').innerHTML=`
+   <div class="dh"><div><div class="nr">${e.nr}</div><h2>${e.bez}</h2>${stPill(e.st)} ${amp(k.bp)}</div><button class="btn sm ghost" id="closeDetail" aria-label="Details schliessen"><svg class="i"><use href="#i-x"/></svg></button></div>
+   <section><h3>Kennzahlen (netto CHF)</h3><dl class="kv"><dt>Budget</dt><dd>${fmt(k.budget)}</dd><dt>Obligo</dt><dd>${fmt(k.obl)}</dd><dt>Ist</dt><dd>${fmt(k.ist)}</dd><dt class="sum">Rest</dt><dd class="sum">${money(k.rest)}</dd><dt>Ausschöpfung</dt><dd>${pct(k.bp)}</dd><dt>offeriert (Info)</dt><dd style="font-weight:400">${fmt(k.off)}</dd></dl></section>
+   <section><h3>Budget &amp; Nachträge ${leaf?'<button class="btn sm">+ Nachtrag</button>':''}</h3>${budgetSec}</section>
+   <section><h3>Belege (${bl.length}) ${leaf?'<a class="btn sm" href="#erfassung">+ Beleg</a>':''}</h3>${bl.length?`<ul class="blist">${bl.map(b=>`<li>${typPill(b.typ)}<span class="mono">${b.nr}</span><span class="num">${fmt(posAmt(b))}</span><span class="s">${dt(b.d)} · ${LF[b.l]}${leaf?'':' · '+elText(b)}${b.typ==='bestellung'?` · Obligo offen ${fmt(b.offen)}`:''}${b.best?' · zu '+BL.find(x=>x.id===b.best).nr:''}${b.pos.length>1?' · Split':''}</span></li>`).join('')}</ul>`:'<p class="muted" style="margin:0">Keine Belege.</p>'}</section>`;
+  document.getElementById('closeDetail').onclick=()=>{document.getElementById('treeLayout').classList.add('closed');const r=document.querySelector(`#treeBody tr[data-id="${selected}"]`);r&&r.focus()};
+}
+function select(id,focus){selected=id;document.getElementById('treeLayout').classList.remove('closed');renderTree(focus?id:null);renderDetail()}
+function toggle(id,open){if(open===undefined)open=!expanded.has(id);open?expanded.add(id):expanded.delete(id);renderTree(id)}
+const tb=document.getElementById('treeBody');
+tb.addEventListener('click',ev=>{const tr=ev.target.closest('tr');if(!tr)return;const id=tr.dataset.id;if(ev.target.closest('.chev')){toggle(id);return}select(id,true)});
+tb.addEventListener('keydown',ev=>{const tr=ev.target.closest('tr');if(!tr)return;const id=tr.dataset.id,e=elById[id],rows=visibleRows(),i=rows.findIndex(r=>r.id===id);let to=null;
+  switch(ev.key){
+    case 'ArrowDown':to=rows[Math.min(i+1,rows.length-1)].id;break;
+    case 'ArrowUp':to=rows[Math.max(i-1,0)].id;break;
+    case 'Home':to=rows[0].id;break;
+    case 'End':to=rows[rows.length-1].id;break;
+    case 'ArrowRight':if(!isLeaf(e)){if(!expanded.has(id)){toggle(id,true);ev.preventDefault();return}to=kids(id)[0].id}break;
+    case 'ArrowLeft':if(!isLeaf(e)&&expanded.has(id)){toggle(id,false);ev.preventDefault();return}if(e.p)to=e.p;break;
+    case 'Enter':case ' ':select(id,true);ev.preventDefault();return;
+    case 'Escape':document.getElementById('treeLayout').classList.add('closed');return;
+    default:return}
+  ev.preventDefault();if(to){tb.querySelectorAll('tr').forEach(r=>r.tabIndex=-1);const r=tb.querySelector(`tr[data-id="${to}"]`);r.tabIndex=0;r.focus()}});
+document.getElementById('btnExpand').onclick=()=>{EL.forEach(e=>!isLeaf(e)&&expanded.add(e.id));renderTree()};
+document.getElementById('btnCollapse').onclick=()=>{expanded.clear();expanded.add('r');renderTree()};
+renderTree();renderDetail();
+
+/* ===== 4 Belege ===== */
+const fL=document.getElementById('fLief'),fE=document.getElementById('fEl');
+Object.entries(LF).forEach(([k,v])=>fL.insertAdjacentHTML('beforeend',`<option value="${k}">${v}</option>`));
+EL.filter(isLeaf).forEach(e=>fE.insertAdjacentHTML('beforeend',`<option value="${e.id}">${short(e.nr)} ${e.bez}</option>`));
+const COLS=[['d','Datum'],['typ','Typ'],['nr','Beleg-Nr.'],['l','Lieferant'],['el','Element'],['net','Netto CHF',1],['mwst','MWST',1],['brut','Brutto CHF',1],['f','Fällig / bezahlt'],['link','Verknüpfung'],['pdf','PDF']];
+let sortKey='d',sortDir=-1;
+function sortVal(b,k){return k==='l'?LF[b.l]:k==='el'?elText(b):k==='f'?(b.f||''):b[k]}
+function renderBelege(){
+  const t=document.getElementById('fTyp').value,l=fL.value,el=fE.value,q=document.getElementById('fTxt').value.toLowerCase();
+  let rows=BL.filter(b=>(!t||b.typ===t)&&(!l||b.l===l)&&(!el||b.pos.some(p=>p[0]===el))&&(!q||(b.nr+' '+b.bem+' '+LF[b.l]).toLowerCase().includes(q)));
+  rows.sort((a,b)=>{const x=sortVal(a,sortKey),y=sortVal(b,sortKey);return (typeof x==='number'?x-y:String(x).localeCompare(String(y)))*sortDir||a.id.localeCompare(b.id)});
+  const head=COLS.map(([k,lab,n])=>k==='pdf'||k==='link'?`<th>${lab}</th>`:`<th class="${n?'num':''}" aria-sort="${sortKey===k?(sortDir>0?'ascending':'descending'):'none'}"><button class="sortbtn" data-k="${k}">${lab}<span class="ar" aria-hidden="true">${sortKey===k?(sortDir>0?'▲':'▼'):'↕'}</span></button></th>`).join('');
+  const link=b=>b.typ==='rechnung'?(b.best?`<span class="muted">zu</span> <span class="mono">${BL.find(x=>x.id===b.best).nr}</span>`:'<span class="muted">ohne Bestellung</span>'):b.typ==='bestellung'?`Obligo offen <b class="num">${fmt(b.offen)}</b>`:'<span class="muted">Info</span>';
+  const fae=b=>b.typ!=='rechnung'?'<span class="muted">–</span>':b.bez?`<span class="amp amp-g" style="font-weight:400"><svg aria-hidden="true"><use href="#a-g"/></svg>bezahlt ${dt(b.bez)}</span>`:`${dt(b.f)} <span class="muted">offen</span>`;
+  document.getElementById('belegTbl').innerHTML=`<caption class="sr-only">Belege Projekt I.12578, sortiert nach ${COLS.find(c=>c[0]===sortKey)[1]}</caption><thead><tr>${head}</tr></thead><tbody>${rows.map(b=>`<tr><td>${dt(b.d)}</td><td>${typPill(b.typ)}</td><td class="mono">${b.nr}</td><td class="ell">${LF[b.l]}</td><td class="mono" title="${b.pos.map(p=>elById[p[0]].nr+' '+elById[p[0]].bez+': '+fmt(p[1])).join('\n')}">${elText(b)}${b.pos.length>1?' <span class="pill st-geplant">Split</span>':''}</td><td class="num">${fmt(b.net)}</td><td class="num muted">${fmt(b.mwst)}</td><td class="num">${fmt(b.brut)}</td><td>${fae(b)}</td><td>${link(b)}</td><td><a href="#erfassung" class="pdf-ic" aria-label="PDF ${b.nr} öffnen"><svg class="i"><use href="#i-doc"/></svg></a></td></tr>`).join('')}</tbody>`;
+  const s=ty=>rows.filter(b=>b.typ===ty).reduce((a,b)=>a+b.net,0);
+  document.getElementById('belegSum').innerHTML=`<span>Netto CHF (gefiltert):</span><span>Offerten <b>${fmt(s('offerte'))}</b></span><span>Bestellungen <b>${fmt(s('bestellung'))}</b></span><span>Rechnungen = Ist <b>${fmt(s('rechnung'))}</b></span>`;
+  document.getElementById('resCount').textContent=`${rows.length} von ${BL.length} Belegen`;
+  document.querySelectorAll('#belegTbl .sortbtn').forEach(bt=>bt.onclick=()=>{const k=bt.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1}renderBelege();document.querySelector(`#belegTbl .sortbtn[data-k="${k}"]`).focus()});
+}
+['fTyp','fLief','fEl','fTxt'].forEach(id=>document.getElementById(id).addEventListener('input',renderBelege));
+document.getElementById('fReset').addEventListener('click',()=>setTimeout(renderBelege));
+renderBelege();
+
+/* ===== 4b Erfassung ===== */
+const R5=BL.find(b=>b.id==='R5');
+const FF=[
+ {id:'fl',lab:'Lieferant',val:LF[R5.l],chk:'via IBAN',c:'c2',n:1},
+ {id:'fnr',lab:'Beleg-Nr.',val:R5.nr,chk:'Muster',n:2},
+ {id:'fd',lab:'Belegdatum',val:dt(R5.d),chk:'',ok:true,n:3},
+ {id:'ff',lab:'Fällig am',val:dt(R5.f),chk:'«Zahlbar bis»',n:4},
+ {id:'fw',lab:'Währung',sel:['CHF','EUR']},
+ {id:'fn',lab:'Netto',val:fmt(R5.net),chk:'«Total netto»',num:1,n:5},
+ {id:'fs',lab:'MWST-Satz',sel:['8.1 % Normalsatz','3.8 %','2.6 %','0 %']},
+ {id:'fm',lab:'MWST-Betrag',val:fmt(R5.mwst),chk:'passt zu 8.1 %',num:1,n:6},
+ {id:'fbr',lab:'Brutto',val:fmt(R5.brut),chk:'«Total CHF»',num:1,n:7},
+ {id:'fb',lab:'Bestellung verknüpfen',sel:['– keine –','BE-12578-01 · Muster Apparatebau AG','BE-12578-02 · Hoch- und Tiefbau Beispiel AG','BE-12578-03 · Automation Muster GmbH'],c:'c2'},
+ {id:'fbm',lab:'Bemerkung',val:'',c:'c4'},
+];
+document.getElementById('formGrid').innerHTML=FF.map(f=>{
+  if(f.spacer)return '<div></div>';
+  const cls=`fld ${f.c||''}`;
+  if(f.sel)return `<div class="${cls}"><label for="${f.id}">${f.lab}</label><select class="inp" id="${f.id}">${f.sel.map(o=>`<option>${o}</option>`).join('')}</select></div>`;
+  if(f.chk!==undefined)return `<div class="${cls} chkfld ${f.ok?'confirmed':''}" data-chk="${f.id}"><label for="${f.id}">${f.lab}<span class="nb" title="Markierung ${f.n} im PDF" aria-hidden="true">${f.n}</span></label><div class="row"><input class="inp ${f.num?'num':''}" id="${f.id}" value="${f.val}" aria-describedby="${f.id}-h"><button type="button" class="okbtn" aria-label="${f.lab} bestätigen" ${f.ok?'hidden':''}><svg class="i"><use href="#i-check"/></svg></button></div><span class="hint" id="${f.id}-h">${f.ok?'<svg class="i"><use href="#i-check"/></svg>bestätigt':`<svg class="i"><use href="#i-q"/></svg>bitte prüfen<span class="muted" style="font-weight:400">&nbsp;· ${f.chk}</span>`}</span></div>`;
+  return `<div class="${cls}"><label for="${f.id}">${f.lab}</label><input class="inp" id="${f.id}" value="${f.val}" placeholder="optional"></div>`}).join('');
+function updatePending(){const n=document.querySelectorAll('.chkfld:not(.confirmed)').length;document.getElementById('pendCount').textContent=n;const b=document.getElementById('bookBtn');b.setAttribute('aria-disabled',n>0);document.getElementById('bookHint').textContent=n?`Verbuchen erst nach Prüfung aller markierten Felder (noch ${n}).`:'Alle Felder geprüft – bereit zum Verbuchen.'}
+function confirmFld(w){w.classList.add('confirmed');w.style.background='';w.querySelector('.okbtn').hidden=true;w.querySelector('.hint').innerHTML='<svg class="i"><use href="#i-check"/></svg>bestätigt';updatePending()}
+document.getElementById('formGrid').addEventListener('click',e=>{const b=e.target.closest('.okbtn');if(b)confirmFld(b.closest('.chkfld'))});
+document.getElementById('confirmAll').onclick=()=>document.querySelectorAll('.chkfld:not(.confirmed)').forEach(confirmFld);
+updatePending();
+// confirmed fields: neutral style
+const st=document.createElement('style');st.textContent='.chkfld.confirmed{background:var(--c-surface);border-color:var(--c-border);border-left-color:var(--c-ok)}.chkfld.confirmed .inp{border-color:var(--c-border-strong)}';document.head.appendChild(st);
+// Split
+const sp=R5.pos.map(([el,n])=>({el,n,b:br(n)}));
+const spN=sp.reduce((s,p)=>s+p.n,0),spB=sp.reduce((s,p)=>s+p.b,0);
+document.getElementById('splitTbl').innerHTML=`<thead><tr><th>Element</th><th class="num">Anteil</th><th class="num">Netto CHF</th><th class="num">Brutto CHF</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>${sp.map((p,i)=>`<tr><td><select class="inp" aria-label="Element Position ${i+1}" style="height:28px;width:100%">${EL.filter(isLeaf).map(e=>`<option ${e.id===p.el?'selected':''}>${short(e.nr)} ${e.bez}</option>`).join('')}</select></td><td class="num">${(p.n*100/spN).toFixed(2)}&#8239;%</td><td class="num"><input class="inp num" style="height:28px;width:110px" value="${fmt(p.n)}" aria-label="Netto Position ${i+1}"></td><td class="num">${fmt(p.b)}</td><td class="num"><button type="button" class="btn sm ghost" aria-label="Position ${i+1} entfernen"><svg class="i"><use href="#i-x"/></svg></button></td></tr>`).join('')}</tbody><tfoot><tr><td>Summe Positionen</td><td class="num">100.00&#8239;%</td><td class="num">${fmt(spN)}</td><td class="num">${fmt(spB)}</td><td></td></tr></tfoot>`;
+document.getElementById('splitCtrl').innerHTML=`<span class="ok-t"><svg class="i"><use href="#i-check"/></svg>Netto: Σ ${fmt(spN)} = Beleg ${fmt(R5.net)}</span><span class="ok-t"><svg class="i"><use href="#i-check"/></svg>Brutto: Σ ${fmt(spB)} = Beleg ${fmt(R5.brut)}</span><span class="muted">Rundungsrest → grösste Position</span>`;
+
+/* ===== Lieferanten-Skizze ===== */
+document.getElementById('liefTbl').innerHTML=`<thead><tr><th>Name</th><th>UID</th><th class="num">Belege</th><th class="num">offeriert</th><th class="num">Obligo</th><th class="num">Ist</th></tr></thead><tbody>${Object.entries(LF).map(([k,v])=>{const b=BL.filter(x=>x.l===k);const s=t=>b.filter(x=>x.typ===t).reduce((a,x)=>a+x.net,0);return `<tr><td>${v}</td><td class="mono muted">CHE-000.000.00${k.slice(1)}</td><td class="num">${b.length}</td><td class="num">${fmt(s('offerte'))}</td><td class="num">${fmt(b.filter(x=>x.typ==='bestellung').reduce((a,x)=>a+x.offen,0))}</td><td class="num">${fmt(s('rechnung'))}</td></tr>`}).join('')}</tbody>`;
+
+/* ===== Routing ===== */
+const VIEWS=['uebersicht','cockpit','baum','belege','erfassung','einstellungen','lieferanten','vorlagen'];
+function route(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='cockpit';
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='v-'+v));
+  const nav=v==='erfassung'?'belege':v;
+  document.querySelectorAll('.nav[data-v]').forEach(a=>a.dataset.v===nav?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  document.title=document.querySelector('#v-'+v+' h1').firstChild.textContent.trim()+' – Projekt-Cockpit (Entwurf, Testdaten)';
+  document.getElementById('main').scrollTop=0;
+  if(route.init){const h=document.querySelector('#v-'+v+' h1');h&&h.focus()}route.init=true;
+  menu(false)}
+document.getElementById('belegBadge').textContent=BL.length;
+// Projektauswahl
+const wsBtn=document.getElementById('wsBtn'),wsMenu=document.getElementById('wsMenu');
+function menu(o){wsMenu.classList.toggle('open',o);wsBtn.setAttribute('aria-expanded',o)}
+wsBtn.onclick=()=>{const o=!wsMenu.classList.contains('open');menu(o);if(o)wsMenu.querySelector('a').focus()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&wsMenu.classList.contains('open')){menu(false);wsBtn.focus()}});
+document.addEventListener('click',e=>{if(!e.target.closest('.tb-left'))menu(false)});
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>

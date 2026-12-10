@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projekt-cockpit.local/schema/protokoll.schema.json",
+  "title": "protokoll.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "eintraege"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "eintraege": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ts",
+          "benutzer",
+          "objekt",
+          "objektId",
+          "aktion"
+        ],
+        "properties": {
+          "ts": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "benutzer": {
+            "type": "string"
+          },
+          "objekt": {
+            "enum": [
+              "beleg",
+              "element",
+              "budget",
+              "projekt"
+            ]
+          },
+          "objektId": {
+            "type": "string"
+          },
+          "aktion": {
+            "enum": [
+              "erstellt",
+              "geaendert",
+              "geloescht",
+              "verschoben",
+              "budget-geaendert",
+              "budget-nachtrag"
+            ]
+          },
+          "alt": {},
+          "neu": {}
+        }
+      }
+    }
+  }
+}

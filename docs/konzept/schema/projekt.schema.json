@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projekt-cockpit.local/schema/projekt.schema.json",
+  "title": "projekt.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "projektNr",
+    "bezeichnung",
+    "status",
+    "elemente"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "projektNr": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bezeichnung": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "geplant",
+        "freigegeben",
+        "abgeschlossen"
+      ]
+    },
+    "beschreibung": {
+      "type": "string"
+    },
+    "erstellt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "vorlage": {
+      "type": "string"
+    },
+    "testdaten": {
+      "type": "boolean"
+    },
+    "elemente": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "parentId",
+          "nummer",
+          "bezeichnung",
+          "status",
+          "sort"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nummer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bezeichnung": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "geplant",
+              "freigegeben",
+              "abgeschlossen"
+            ]
+          },
+          "sort": {
+            "type": "integer"
+          },
+          "budgetOriginalRp": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "nur Blatt"
+          },
+          "budgetVorgabeRp": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "nur obere Ebene: Vergleichswert"
+          },
+          "nachtraege": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "datum",
+                "betragRp",
+                "begruendung"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "datum": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "description": "ISO-Datum YYYY-MM-DD"
+                },
+                "betragRp": {
+                  "type": "integer",
+                  "description": "darf negativ sein"
+                },
+                "begruendung": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$comment": "Nicht per Schema prüfbar (Domänenvalidierung): genau ein Element mit parentId null; parentId verweist auf existierende id; keine Zyklen; budgetOriginalRp/nachtraege nur auf Blättern."
+}
