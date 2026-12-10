@@ -88,3 +88,7 @@ npm run lint
 | 10.12.2026 | F3: Belegtyp Bestellung = Obligo; Rest = Budget − Obligo − Ist | Nils |
 | 10.12.2026 | F4: Originalbudget + Nachträge (Datum, Begründung) | Nils |
 | 10.12.2026 | F5: ein Gerät; externe Änderung via lastModified erkennen und warnen | Nils |
+| 10.12.2026 | E2: Ausschöpfung = (Obligo + Ist) / Budget; Ist-Quote als Zusatzspalte | Nils |
+| 10.12.2026 | E3: PDF-Vorschläge einzeln bestätigen + Knopf «Alle geprüft» | Nils |
+| 10.12.2026 | E4: volle Nummer (wie SAP); Nummern gibt der Nutzer selbst ein | Nils |
+| 10.12.2026 | E5: < 1600 px Detail-Panel schwebt über Tabelle | Nils |
