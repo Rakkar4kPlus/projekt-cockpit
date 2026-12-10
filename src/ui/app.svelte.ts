@@ -1,0 +1,437 @@
+/**
+ * Zentraler App-Zustand (Svelte 5 Runes).
+ * Datenfluss: Aktion → reine Domain-Funktion → speichern (Datei) → Zustand ersetzen.
+ * Schlägt das Speichern fehl, bleibt der Zustand unverändert.
+ */
+import { Datenordner, KonfliktFehler } from '../storage/datenordner';
+import { berechtigung, browserUnterstuetzt, gespeicherterOrdner, ordnerMerken, ordnerVergessen } from '../storage/handles';
+import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repository';
+import { pruefeZip, type ZipPruefung } from '../storage/zipcore';
+import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
+import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
+import type { Config, Element, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import { erstelleTestdaten } from '../seed/testprojekt';
+import { zeitstempel } from '../domain/money';
+
+export const APP_VERSION = '0.2.0';
+
+export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
+
+export type Route =
+  | { seite: 'uebersicht' }
+  | { seite: 'einstellungen' }
+  | { seite: 'lieferanten' }
+  | { seite: 'vorlagen' }
+  | { seite: 'geplant'; modul: string }
+  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege'; element?: string };
+
+export interface Meldung {
+  id: number;
+  art: 'ok' | 'fehler' | 'info';
+  text: string;
+}
+
+export interface KonfliktAnfrage {
+  pfad: string;
+  aufloesen: (wahl: 'neu-laden' | 'ueberschreiben' | 'abbrechen') => void;
+}
+
+function parseHash(h: string): Route {
+  const t = h.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  switch (t[0]) {
+    case 'einstellungen':
+      return { seite: 'einstellungen' };
+    case 'lieferanten':
+      return { seite: 'lieferanten' };
+    case 'vorlagen':
+      return { seite: 'vorlagen' };
+    case 'geplant':
+      return { seite: 'geplant', modul: t[1] ?? '' };
+    case 'p':
+      if (t[1]) {
+        const a = t[2];
+        const ansicht = a === 'cockpit' || a === 'belege' ? a : 'baum';
+        return { seite: 'projekt', ordner: t[1], ansicht, element: t[3] };
+      }
+      return { seite: 'uebersicht' };
+    default:
+      return { seite: 'uebersicht' };
+  }
+}
+
+export function routeZuHash(r: Route): string {
+  switch (r.seite) {
+    case 'projekt':
+      return `#/p/${encodeURIComponent(r.ordner)}/${r.ansicht}${r.element ? '/' + encodeURIComponent(r.element) : ''}`;
+    case 'geplant':
+      return `#/geplant/${r.modul}`;
+    default:
+      return `#/${r.seite}`;
+  }
+}
+
+class AppZustand {
+  phase = $state<Phase>('pruefen');
+  fehlerText = $state('');
+  nichtUnterstuetztGrund = $state('');
+  ordnerName = $state('');
+  repo: Repository | null = null;
+  stand = $state<Gesamtstand | null>(null);
+  route = $state<Route>(parseHash(typeof location !== 'undefined' ? location.hash : ''));
+  zuletztGespeichert = $state<Date | null>(null);
+  speichertGerade = $state(false);
+  meldungen = $state<Meldung[]>([]);
+  konflikt = $state<KonfliktAnfrage | null>(null);
+  jetzt = $state(new Date());
+  private handle: FileSystemDirectoryHandle | null = null;
+  private meldungNr = 0;
+
+  // ---------------------------------------------------------- abgeleitet
+
+  get config(): Config | null {
+    return this.stand?.config ?? null;
+  }
+
+  get aktivesProjekt(): ProjektDaten | null {
+    const r = this.route;
+    if (r.seite !== 'projekt' || !this.stand) return null;
+    return this.stand.projekte.find((p) => p.ordner === r.ordner) ?? null;
+  }
+
+  kennzahlen(pd: ProjektDaten): Map<string, Kennzahlen> {
+    return berechneKennzahlen(pd.projekt.elemente, pd.belege.belege, this.stand!.config);
+  }
+
+  // ---------------------------------------------------------- Start
+
+  async start(): Promise<void> {
+    window.addEventListener('hashchange', () => (this.route = parseHash(location.hash)));
+    window.addEventListener('beforeunload', (e) => {
+      if (this.speichertGerade) e.preventDefault(); // Browser fragt nach, solange gespeichert wird
+    });
+    setInterval(() => (this.jetzt = new Date()), 30_000);
+    const b = browserUnterstuetzt();
+    if (!b.ok) {
+      this.nichtUnterstuetztGrund = b.grund ?? '';
+      this.phase = 'nicht-unterstuetzt';
+      return;
+    }
+    const h = await gespeicherterOrdner();
+    if (!h) {
+      this.phase = 'start';
+      return;
+    }
+    this.handle = h;
+    this.ordnerName = h.name;
+    try {
+      const p = await berechtigung(h, false);
+      if (p === 'granted') await this.oeffne(h);
+      else this.phase = 'bestaetigen';
+    } catch {
+      this.phase = 'start';
+    }
+  }
+
+  async ordnerWaehlen(): Promise<void> {
+    try {
+      const h = await window.showDirectoryPicker({ id: 'projekt-cockpit', mode: 'readwrite' });
+      await this.verbinde(h);
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return;
+      this.melde('fehler', `Ordner konnte nicht geöffnet werden: ${(e as Error).message}`);
+    }
+  }
+
+  /** Nur für automatisierte Tests: Origin Private File System als Datenordner. */
+  async testOrdnerVerwenden(): Promise<void> {
+    const h = await navigator.storage.getDirectory();
+    await this.verbinde(h, false);
+  }
+
+  private async verbinde(h: FileSystemDirectoryHandle, merken = true): Promise<void> {
+    const p = await berechtigung(h, true);
+    if (p !== 'granted') {
+      this.melde('fehler', 'Ohne Schreibberechtigung kann der Ordner nicht verwendet werden.');
+      return;
+    }
+    if (merken) await ordnerMerken(h);
+    this.handle = h;
+    this.ordnerName = h.name;
+    await this.oeffne(h);
+  }
+
+  async ordnerBestaetigen(): Promise<void> {
+    if (!this.handle) return;
+    try {
+      const p = await berechtigung(this.handle, true);
+      if (p === 'granted') await this.oeffne(this.handle);
+      else this.melde('fehler', 'Zugriff wurde nicht erteilt.');
+    } catch (e) {
+      this.melde('fehler', `Ordner nicht erreichbar: ${(e as Error).message}`);
+      this.phase = 'start';
+    }
+  }
+
+  async ordnerWechseln(): Promise<void> {
+    await ordnerVergessen();
+    this.handle = null;
+    this.repo = null;
+    this.stand = null;
+    this.ordnerName = '';
+    this.phase = 'start';
+  }
+
+  private async oeffne(h: FileSystemDirectoryHandle): Promise<void> {
+    this.repo = new Repository(new Datenordner(h));
+    const s = await this.repo.status();
+    if (s === 'fremd') {
+      this.phase = 'init-frage';
+      return;
+    }
+    if (s === 'leer') await this.repo.initialisieren();
+    await this.neuLaden();
+  }
+
+  async ordnerInitialisieren(): Promise<void> {
+    if (!this.repo) return;
+    await this.repo.initialisieren();
+    await this.neuLaden();
+  }
+
+  async neuLaden(): Promise<void> {
+    if (!this.repo) return;
+    try {
+      this.repo.ordner.vergiss();
+      this.stand = await this.repo.ladeAlles();
+      this.phase = 'bereit';
+      for (const w of this.stand.warnungen) this.melde('fehler', w);
+    } catch (e) {
+      this.fehlerText = (e as Error).message;
+      this.phase = 'fehler';
+    }
+  }
+
+  // ---------------------------------------------------------- Navigation
+
+  gehe(r: Route): void {
+    const h = routeZuHash(r);
+    if (location.hash !== h) location.hash = h;
+    this.route = r;
+  }
+
+  // ---------------------------------------------------------- Meldungen
+
+  melde(art: Meldung['art'], text: string): void {
+    const id = ++this.meldungNr;
+    this.meldungen = [...this.meldungen, { id, art, text }];
+    if (art !== 'fehler') setTimeout(() => this.schliesseMeldung(id), 4000);
+  }
+
+  schliesseMeldung(id: number): void {
+    this.meldungen = this.meldungen.filter((m) => m.id !== id);
+  }
+
+  // ---------------------------------------------------------- Speichern
+
+  /**
+   * Führt einen Schreibvorgang aus. Bei externem Konflikt wird der Nutzer gefragt:
+   * neu laden (Änderung verwerfen) / überschreiben / abbrechen.
+   */
+  private async mitKonfliktschutz(schreibe: (erzwingen: boolean) => Promise<void>): Promise<boolean> {
+    this.speichertGerade = true;
+    try {
+      try {
+        await schreibe(false);
+      } catch (e) {
+        if (!(e instanceof KonfliktFehler)) throw e;
+        const wahl = await new Promise<'neu-laden' | 'ueberschreiben' | 'abbrechen'>((resolve) => {
+          this.konflikt = { pfad: e.pfad, aufloesen: resolve };
+        });
+        this.konflikt = null;
+        if (wahl === 'neu-laden') {
+          await this.neuLaden();
+          this.melde('info', 'Daten neu geladen. Ihre letzte Änderung wurde nicht gespeichert.');
+          return false;
+        }
+        if (wahl === 'abbrechen') return false;
+        await schreibe(true);
+      }
+      this.zuletztGespeichert = new Date();
+      return true;
+    } catch (e) {
+      this.melde('fehler', `Speichern fehlgeschlagen: ${(e as Error).message}`);
+      return false;
+    } finally {
+      this.speichertGerade = false;
+    }
+  }
+
+  private ersetzeProjekt(pd: ProjektDaten): void {
+    if (!this.stand) return;
+    this.stand = { ...this.stand, projekte: this.stand.projekte.map((p) => (p.ordner === pd.ordner ? pd : p)) };
+  }
+
+  /**
+   * Ändert die Struktur eines Projekts über eine reine Funktion.
+   * Fachliche Fehler (StrukturFehler) werden als Meldung angezeigt; nichts wird gespeichert.
+   */
+  async aendereProjekt(
+    ordner: string,
+    aenderung: (p: Projekt) => Projekt,
+    protokoll: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[] | (() => Omit<ProtokollEintrag, 'ts' | 'benutzer'>[]) = [],
+    erfolg?: string,
+  ): Promise<boolean> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    if (!pd || !this.repo) return false;
+    let neu: Projekt;
+    try {
+      neu = aenderung(structuredClone($state.snapshot(pd.projekt)) as Projekt);
+    } catch (e) {
+      this.melde('fehler', (e as Error).message);
+      return false;
+    }
+    const neuPd: ProjektDaten = { ...pd, projekt: neu };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereProjekt(neuPd, { erzwingen }));
+    if (!ok) return false;
+    // Protokoll vor der Anzeige schreiben: sichtbare Änderung ⇒ vollständig gespeichert
+    this.speichertGerade = true;
+    try {
+      await this.protokolliere(ordner, typeof protokoll === 'function' ? protokoll() : protokoll);
+    } finally {
+      this.speichertGerade = false;
+    }
+    this.ersetzeProjekt(neuPd);
+    if (erfolg) this.melde('ok', erfolg);
+    return true;
+  }
+
+  async protokolliere(ordner: string, eintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[]): Promise<void> {
+    if (!eintraege.length || !this.repo) return;
+    const benutzer = this.stand?.config.benutzerKuerzel || '–';
+    try {
+      await this.repo.protokolliere(ordner, eintraege.map((e) => ({ ...e, benutzer })));
+    } catch (e) {
+      this.melde('fehler', `Protokoll konnte nicht geschrieben werden: ${(e as Error).message}`);
+    }
+  }
+
+  belegeAuf(pd: ProjektDaten): (elementId: string) => number {
+    const z = new Map<string, number>();
+    for (const b of pd.belege.belege) for (const p of b.positionen) z.set(p.elementId, (z.get(p.elementId) ?? 0) + 1);
+    return (id) => z.get(id) ?? 0;
+  }
+
+  // ---------------------------------------------------------- Projekte
+
+  async projektAnlegen(daten: { projektNr: string; bezeichnung: string; beschreibung?: string }, vorlage: Vorlage): Promise<boolean> {
+    if (!this.repo || !this.stand) return false;
+    try {
+      const p = projektAusVorlage(vorlage, daten);
+      const pd = await this.repo.neuesProjekt(p);
+      this.stand = { ...this.stand, projekte: [...this.stand.projekte, pd] };
+      this.zuletztGespeichert = new Date();
+      await this.protokolliere(pd.ordner, [
+        { objekt: 'projekt', objektId: p.projektNr, aktion: 'erstellt', neu: { vorlage: vorlage.name } },
+      ]);
+      this.melde('ok', `Projekt ${p.projektNr} angelegt`);
+      this.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' });
+      return true;
+    } catch (e) {
+      this.melde('fehler', (e as Error).message);
+      return false;
+    }
+  }
+
+  async testprojektAnlegen(): Promise<void> {
+    if (!this.repo || !this.stand) return;
+    try {
+      const t = erstelleTestdaten();
+      const pd = await this.repo.neuesProjekt(t.projekt, t.belege);
+      const vorhandene = new Set(this.stand.lieferanten.lieferanten.map((l) => l.id));
+      const lieferanten = {
+        ...this.stand.lieferanten,
+        lieferanten: [...this.stand.lieferanten.lieferanten, ...t.lieferanten.lieferanten.filter((l) => !vorhandene.has(l.id))],
+      };
+      await this.repo.speichereLieferanten(lieferanten, { erzwingen: true });
+      this.stand = { ...this.stand, lieferanten, projekte: [...this.stand.projekte, pd] };
+      this.zuletztGespeichert = new Date();
+      await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);
+      this.melde('ok', `Testprojekt ${t.projekt.projektNr} (fiktive Testdaten) angelegt`);
+    } catch (e) {
+      this.melde('fehler', (e as Error).message);
+    }
+  }
+
+  // ---------------------------------------------------------- Einstellungen / Vorlagen
+
+  async speichereConfig(c: Config): Promise<boolean> {
+    if (!this.repo || !this.stand) return false;
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereConfig(c, { erzwingen }));
+    if (ok) {
+      this.stand = { ...this.stand, config: c };
+      this.melde('ok', 'Einstellungen gespeichert');
+    }
+    return ok;
+  }
+
+  async speichereVorlage(v: Vorlage): Promise<void> {
+    if (!this.repo || !this.stand) return;
+    try {
+      await this.repo.speichereVorlage(v);
+      const andere = this.stand.vorlagen.filter((x) => x.name !== v.name);
+      this.stand = { ...this.stand, vorlagen: [...andere, v] };
+      this.zuletztGespeichert = new Date();
+      this.melde('ok', `Vorlage «${v.name}» gespeichert`);
+    } catch (e) {
+      this.melde('fehler', (e as Error).message);
+    }
+  }
+
+  vorlagen(): Vorlage[] {
+    const v = this.stand?.vorlagen ?? [];
+    return v.length ? v : [STANDARD_VORLAGE];
+  }
+
+  // ---------------------------------------------------------- ZIP
+
+  async zipExport(): Promise<void> {
+    if (!this.repo) return;
+    try {
+      const zip = await this.repo.exportZip(APP_VERSION);
+      const name = `projekt-cockpit_${this.ordnerName}_${zeitstempel().slice(0, 16).replace(/[:T]/g, '-')}.zip`;
+      const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      this.melde('ok', `Export erstellt: ${name}`);
+    } catch (e) {
+      this.melde('fehler', `Export fehlgeschlagen: ${(e as Error).message}`);
+    }
+  }
+
+  async zipPruefen(datei: File): Promise<ZipPruefung> {
+    return pruefeZip(new Uint8Array(await datei.arrayBuffer()));
+  }
+
+  async zipImport(p: ZipPruefung): Promise<void> {
+    if (!this.repo) return;
+    try {
+      await this.repo.importZip(p, APP_VERSION);
+      await this.neuLaden();
+      this.zuletztGespeichert = new Date();
+      this.melde('ok', `Import abgeschlossen: ${p.dateien.size} Dateien wiederhergestellt`);
+      this.gehe({ seite: 'uebersicht' });
+    } catch (e) {
+      this.melde('fehler', `Import fehlgeschlagen: ${(e as Error).message}`);
+    }
+  }
+}
+
+export const app = new AppZustand();
+
+/** Hilfsfunktion für die Anzeige: Elemente eines Projekts nach ID. */
+export function elementById(pd: ProjektDaten, id: string | undefined): Element | undefined {
+  return id ? pd.projekt.elemente.find((e) => e.id === id) : undefined;
+}

@@ -1,0 +1,200 @@
+/**
+ * Fachliches Lesen/Schreiben im Datenordner (Ordnerstruktur gemäss 01-datenmodell.md §2).
+ */
+import { Datenordner, BACKUP_ORDNER } from './datenordner';
+import { erstelleZip, type ZipPruefung } from './zipcore';
+import { validiereStruktur } from '../domain/struktur';
+import { STANDARD_VORLAGE, ordnerName } from '../domain/vorlage';
+import { zeitstempel } from '../domain/money';
+import {
+  STANDARD_CONFIG,
+  type Belege,
+  type Config,
+  type Lieferanten,
+  type Projekt,
+  type Protokoll,
+  type ProtokollEintrag,
+  type Vorlage,
+} from '../domain/types';
+
+export const PFAD = {
+  config: 'config.json',
+  lieferanten: 'lieferanten.json',
+  vorlagen: 'vorlagen',
+  projekte: 'projekte',
+  projekt: (o: string) => `projekte/${o}/projekt.json`,
+  belege: (o: string) => `projekte/${o}/belege.json`,
+  protokoll: (o: string) => `projekte/${o}/protokoll.json`,
+  dokumente: (o: string) => `projekte/${o}/dokumente`,
+} as const;
+
+export interface ProjektDaten {
+  /** Ordnername unter projekte/ */
+  ordner: string;
+  projekt: Projekt;
+  belege: Belege;
+}
+
+export interface Gesamtstand {
+  config: Config;
+  lieferanten: Lieferanten;
+  vorlagen: Vorlage[];
+  projekte: ProjektDaten[];
+  warnungen: string[];
+}
+
+export type OrdnerStatus = 'leer' | 'initialisiert' | 'fremd';
+
+function pruefeVersion(d: { schemaVersion?: unknown }, pfad: string): void {
+  if (d.schemaVersion !== 1)
+    throw new Error(`«${pfad}»: Schema-Version ${String(d.schemaVersion)} wird nicht unterstützt`);
+}
+
+export class Repository {
+  constructor(public readonly ordner: Datenordner) {}
+
+  async status(): Promise<OrdnerStatus> {
+    if (await this.ordner.existiert(PFAD.config)) return 'initialisiert';
+    return (await this.ordner.istLeer()) ? 'leer' : 'fremd';
+  }
+
+  /** Legt fehlende Grunddateien an (bestehende werden nie überschrieben). */
+  async initialisieren(): Promise<void> {
+    if (!(await this.ordner.existiert(PFAD.config))) await this.ordner.schreibeJson(PFAD.config, STANDARD_CONFIG);
+    if (!(await this.ordner.existiert(PFAD.lieferanten)))
+      await this.ordner.schreibeJson(PFAD.lieferanten, { schemaVersion: 1, lieferanten: [] } satisfies Lieferanten);
+    const vPfad = `${PFAD.vorlagen}/${STANDARD_VORLAGE.name}.json`;
+    if (!(await this.ordner.existiert(vPfad))) await this.ordner.schreibeJson(vPfad, STANDARD_VORLAGE);
+    await this.ordner.ordner(PFAD.projekte, true);
+  }
+
+  async ladeAlles(): Promise<Gesamtstand> {
+    const warnungen: string[] = [];
+    const config = { ...STANDARD_CONFIG, ...(await this.ordner.liesJson<Config>(PFAD.config)) };
+    pruefeVersion(config, PFAD.config);
+
+    let lieferanten: Lieferanten = { schemaVersion: 1, lieferanten: [] };
+    if (await this.ordner.existiert(PFAD.lieferanten)) {
+      lieferanten = await this.ordner.liesJson<Lieferanten>(PFAD.lieferanten);
+      pruefeVersion(lieferanten, PFAD.lieferanten);
+    }
+
+    const vorlagen: Vorlage[] = [];
+    for (const name of await this.ordner.dateien(PFAD.vorlagen)) {
+      if (!name.endsWith('.json')) continue;
+      try {
+        const v = await this.ordner.liesJson<Vorlage>(`${PFAD.vorlagen}/${name}`);
+        pruefeVersion(v, name);
+        vorlagen.push(v);
+      } catch (e) {
+        warnungen.push((e as Error).message);
+      }
+    }
+
+    const projekte: ProjektDaten[] = [];
+    for (const o of await this.ordner.unterordner(PFAD.projekte)) {
+      try {
+        projekte.push(await this.ladeProjekt(o));
+      } catch (e) {
+        warnungen.push(`Projekt «${o}» nicht geladen: ${(e as Error).message}`);
+      }
+    }
+    projekte.sort((a, b) => a.projekt.projektNr.localeCompare(b.projekt.projektNr, 'de-CH', { numeric: true }));
+    for (const p of projekte) {
+      const f = validiereStruktur(p.projekt.elemente);
+      if (f.length) warnungen.push(`Projekt «${p.projekt.projektNr}»: ${f.join('; ')}`);
+      const blaetter = new Set(p.projekt.elemente.filter((e) => !p.projekt.elemente.some((x) => x.parentId === e.id)).map((e) => e.id));
+      const falsch = p.belege.belege.filter((b) => b.positionen.some((pos) => !blaetter.has(pos.elementId)));
+      if (falsch.length)
+        warnungen.push(`Projekt «${p.projekt.projektNr}»: ${falsch.length} Beleg(e) auf Summen- oder unbekannten Elementen (${falsch.map((b) => b.belegNr).join(', ')}) – werden nicht gezählt`);
+    }
+    return { config, lieferanten, vorlagen, projekte, warnungen };
+  }
+
+  async ladeProjekt(o: string): Promise<ProjektDaten> {
+    const projekt = await this.ordner.liesJson<Projekt>(PFAD.projekt(o));
+    pruefeVersion(projekt, PFAD.projekt(o));
+    let belege: Belege = { schemaVersion: 1, belege: [] };
+    if (await this.ordner.existiert(PFAD.belege(o))) {
+      belege = await this.ordner.liesJson<Belege>(PFAD.belege(o));
+      pruefeVersion(belege, PFAD.belege(o));
+    }
+    return { ordner: o, projekt, belege };
+  }
+
+  async neuesProjekt(projekt: Projekt, belege?: Belege): Promise<ProjektDaten> {
+    const o = ordnerName(projekt.projektNr);
+    if (await this.ordner.ordnerExistiert(`${PFAD.projekte}/${o}`))
+      throw new Error(`Ein Projekt mit der Nummer «${projekt.projektNr}» existiert bereits`);
+    await this.ordner.ordner(PFAD.dokumente(o), true);
+    const b = belege ?? { schemaVersion: 1, belege: [] };
+    await this.ordner.schreibeJson(PFAD.projekt(o), projekt);
+    await this.ordner.schreibeJson(PFAD.belege(o), b);
+    await this.ordner.schreibeJson(PFAD.protokoll(o), { schemaVersion: 1, eintraege: [] } satisfies Protokoll);
+    return { ordner: o, projekt, belege: b };
+  }
+
+  async speichereProjekt(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.projekt(pd.ordner), pd.projekt, opts);
+  }
+
+  async speichereBelege(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.belege(pd.ordner), pd.belege, opts);
+  }
+
+  async speichereConfig(c: Config, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.config, c, opts);
+  }
+
+  async speichereLieferanten(l: Lieferanten, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.lieferanten, l, opts);
+  }
+
+  async speichereVorlage(v: Vorlage): Promise<void> {
+    await this.ordner.schreibeJson(`${PFAD.vorlagen}/${ordnerName(v.name)}.json`, v);
+  }
+
+  /** Änderungsprotokoll: nur anhängen. Externe Änderungen am Protokoll werden übernommen (neu lesen). */
+  async protokolliere(ordner: string, eintraege: Omit<ProtokollEintrag, 'ts'>[], jetzt = new Date()): Promise<void> {
+    if (!eintraege.length) return;
+    const pfad = PFAD.protokoll(ordner);
+    let p: Protokoll = { schemaVersion: 1, eintraege: [] };
+    if (await this.ordner.existiert(pfad)) p = await this.ordner.liesJson<Protokoll>(pfad);
+    const ts = zeitstempel(jetzt);
+    p.eintraege.push(...eintraege.map((e) => ({ ts, ...e })));
+    await this.ordner.schreibeJson(pfad, p, { erzwingen: true });
+  }
+
+  async ladeProtokoll(ordner: string): Promise<Protokoll> {
+    const pfad = PFAD.protokoll(ordner);
+    if (!(await this.ordner.existiert(pfad))) return { schemaVersion: 1, eintraege: [] };
+    return this.ordner.liesJson<Protokoll>(pfad);
+  }
+
+  // ------------------------------------------------------------ ZIP
+
+  async exportZip(appVersion: string, jetzt = new Date()): Promise<Uint8Array> {
+    const dateien = new Map<string, Uint8Array>();
+    for (const p of await this.ordner.alleDateien([BACKUP_ORDNER])) dateien.set(p, await this.ordner.liesBytes(p));
+    return erstelleZip(dateien, { exportiert: zeitstempel(jetzt), appVersion });
+  }
+
+  /**
+   * Ersetzt den Ordnerinhalt durch den ZIP-Inhalt.
+   * Vorher: Sicherungs-ZIP des aktuellen Stands in .backup/ (falls Daten vorhanden).
+   */
+  async importZip(pruefung: ZipPruefung, appVersion: string, jetzt = new Date()): Promise<void> {
+    if (pruefung.fehler.length) throw new Error(`ZIP fehlerhaft: ${pruefung.fehler.join('; ')}`);
+    const vorhanden = await this.ordner.alleDateien([BACKUP_ORDNER]);
+    if (vorhanden.length) {
+      const sicherung = await this.exportZip(appVersion, jetzt);
+      const name = `${BACKUP_ORDNER}/vor-import-${zeitstempel(jetzt).replace(/[:+]/g, '-')}.zip`;
+      await this.ordner.schreibe(name, sicherung, { backup: false });
+      const namen: string[] = [];
+      for await (const name of this.ordner.root.keys()) if (name !== BACKUP_ORDNER) namen.push(name);
+      for (const name of namen) await this.ordner.root.removeEntry(name, { recursive: true });
+    }
+    this.ordner.vergiss();
+    for (const [pfad, daten] of pruefung.dateien) await this.ordner.schreibe(pfad, daten, { backup: false });
+  }
+}

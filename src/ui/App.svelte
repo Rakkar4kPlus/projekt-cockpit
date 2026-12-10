@@ -1,0 +1,165 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import Header from './components/Header.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import Dialog from './components/Dialog.svelte';
+  import Icon from './components/Icon.svelte';
+  import Start from './views/Start.svelte';
+  import Uebersicht from './views/Uebersicht.svelte';
+  import Strukturbaum from './views/Strukturbaum.svelte';
+  import Einstellungen from './views/Einstellungen.svelte';
+  import Vorlagen from './views/Vorlagen.svelte';
+  import Lieferanten from './views/Lieferanten.svelte';
+  import Platzhalter from './views/Platzhalter.svelte';
+  import { app } from './app.svelte';
+
+  onMount(() => {
+    void app.start();
+  });
+
+  const r = $derived(app.route);
+  const pd = $derived(app.aktivesProjekt);
+</script>
+
+{#if app.phase !== 'bereit'}
+  <Start />
+{:else}
+  <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+  <div class="layout">
+    <Header />
+    <Sidebar />
+    <main id="inhalt" class="inhalt" tabindex="-1">
+      {#if r.seite === 'uebersicht'}
+        <Uebersicht />
+      {:else if r.seite === 'einstellungen'}
+        <Einstellungen />
+      {:else if r.seite === 'vorlagen'}
+        <Vorlagen />
+      {:else if r.seite === 'lieferanten'}
+        <Lieferanten />
+      {:else if r.seite === 'geplant'}
+        <Platzhalter titel={r.modul} pfad={['Cockpit', 'Geplant', r.modul]} text="Dieses Modul ist geplant und wird in einer späteren Ausbaustufe umgesetzt." />
+      {:else if r.seite === 'projekt'}
+        {#if !pd}
+          <Platzhalter titel="Projekt nicht gefunden" pfad={['Cockpit']} text="Das Projekt existiert nicht (mehr) im Datenordner." />
+        {:else if r.ansicht === 'baum'}
+          <Strukturbaum {pd} elementId={r.element} />
+        {:else if r.ansicht === 'cockpit'}
+          <Platzhalter titel="Projekt-Cockpit" pfad={['Cockpit', pd.projekt.projektNr, 'Cockpit']} text="KPI-Kacheln, Kosten pro Monat und Top-Lieferanten folgen in Phase 4." />
+        {:else}
+          <Platzhalter titel="Belege" pfad={['Cockpit', pd.projekt.projektNr, 'Belege']} text="Belegerfassung mit PDF-Vorschau, Vorschlägen, Split und Duplikatprüfung folgt in Phase 3." />
+        {/if}
+      {/if}
+    </main>
+  </div>
+{/if}
+
+<div class="meldungen" aria-live="polite">
+  {#each app.meldungen as m (m.id)}
+    <div class="meldung meldung-{m.art}" role={m.art === 'fehler' ? 'alert' : 'status'}>
+      <Icon name={m.art === 'ok' ? 'check' : 'alert'} />
+      <span>{m.text}</span>
+      <button onclick={() => app.schliesseMeldung(m.id)} aria-label="Meldung schliessen"><Icon name="x" size={14} /></button>
+    </div>
+  {/each}
+</div>
+
+<Dialog offen={!!app.konflikt} titel="Datei wurde extern geändert" onschliessen={() => app.konflikt?.aufloesen('abbrechen')}>
+  <p>
+    Die Datei <code>{app.konflikt?.pfad}</code> wurde seit dem Laden ausserhalb des Projekt-Cockpits geändert (z. B. durch einen
+    anderen Browser-Tab, OneDrive oder einen Editor).
+  </p>
+  <ul>
+    <li><strong>Neu laden</strong>: externe Änderung übernehmen, Ihre letzte Änderung verwerfen.</li>
+    <li><strong>Überschreiben</strong>: Ihre Änderung speichern, externe Änderung geht verloren (Kopie in .backup/).</li>
+  </ul>
+  {#snippet fuss()}
+    <button class="btn" onclick={() => app.konflikt?.aufloesen('abbrechen')}>Abbrechen</button>
+    <button class="btn" onclick={() => app.konflikt?.aufloesen('ueberschreiben')}>Überschreiben</button>
+    <button class="btn btn-primary" onclick={() => app.konflikt?.aufloesen('neu-laden')}>Neu laden</button>
+  {/snippet}
+</Dialog>
+
+<style>
+  .layout {
+    display: grid;
+    grid-template-areas: 'kopf kopf' 'leiste inhalt';
+    grid-template-columns: var(--w-sidebar) 1fr;
+    grid-template-rows: var(--h-header) 1fr;
+    height: 100vh;
+  }
+  .inhalt {
+    grid-area: inhalt;
+    overflow: auto;
+    padding: var(--sp-6) var(--sp-8);
+    min-width: 0;
+  }
+  .inhalt:focus {
+    outline: none;
+  }
+  .skip {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 100;
+    background: #fff;
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-md);
+  }
+  .skip:focus {
+    left: 8px;
+  }
+  .meldungen {
+    position: fixed;
+    bottom: var(--sp-4);
+    right: var(--sp-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    z-index: 200;
+    max-width: 460px;
+  }
+  .meldung {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: flex-start;
+    padding: var(--sp-3);
+    border-radius: var(--r-lg);
+    background: #fff;
+    border: 1px solid var(--c-border);
+    border-left-width: 4px;
+    box-shadow: var(--shadow-float);
+    font-size: var(--fs-sm);
+  }
+  .meldung span {
+    flex: 1;
+  }
+  .meldung button {
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--c-text-muted);
+  }
+  .meldung-ok {
+    border-left-color: var(--c-ok);
+  }
+  .meldung-ok :global(svg) {
+    color: var(--c-ok-text);
+  }
+  .meldung-fehler {
+    border-left-color: var(--c-danger);
+  }
+  .meldung-fehler > :global(svg) {
+    color: var(--c-danger-text);
+  }
+  .meldung-info {
+    border-left-color: var(--c-primary);
+  }
+  p,
+  ul {
+    margin: 0;
+  }
+  code {
+    font-family: var(--mono);
+  }
+</style>
