@@ -92,3 +92,7 @@ npm run lint
 | 10.12.2026 | E3: PDF-Vorschläge einzeln bestätigen + Knopf «Alle geprüft» | Nils |
 | 10.12.2026 | E4: volle Nummer (wie SAP); Nummern gibt der Nutzer selbst ein | Nils |
 | 10.12.2026 | E5: < 1600 px Detail-Panel schwebt über Tabelle | Nils |
+| 10.12.2026 | E1: Rechnung zu Bestellung nur auf Elemente der Bestellung (SAP-Logik) | Nils |
+| 10.12.2026 | Annahmen Phase 1 bestätigt (bezahltAm, Gutschrift negativ, 1 MWST-Satz/Beleg, Lieferanten global, ISO-Datum im PDF-Namen) | Nils |
+| 10.12.2026 | Phase 2 freigegeben (QA: Freigabe mit Auflagen A1–A5) | Nils |
+| 10.12.2026 | GitHub-Pages-Deployment erst in Phase 4 (Variante B) | Nils |
