@@ -11,6 +11,8 @@
   import Vorlagen from './views/Vorlagen.svelte';
   import Lieferanten from './views/Lieferanten.svelte';
   import Platzhalter from './views/Platzhalter.svelte';
+  import Belege from './views/Belege.svelte';
+  import BelegErfassen from './views/BelegErfassen.svelte';
   import { app } from './app.svelte';
 
   onMount(() => {
@@ -47,7 +49,11 @@
         {:else if r.ansicht === 'cockpit'}
           <Platzhalter titel="Projekt-Cockpit" pfad={['Cockpit', pd.projekt.projektNr, 'Cockpit']} text="KPI-Kacheln, Kosten pro Monat und Top-Lieferanten folgen in Phase 4." />
         {:else}
-          <Platzhalter titel="Belege" pfad={['Cockpit', pd.projekt.projektNr, 'Belege']} text="Belegerfassung mit PDF-Vorschau, Vorschlägen, Split und Duplikatprüfung folgt in Phase 3." />
+          {#if r.beleg}
+            {#key r.beleg}<BelegErfassen {pd} belegId={r.beleg} />{/key}
+          {:else}
+            <Belege {pd} />
+          {/if}
         {/if}
       {/if}
     </main>

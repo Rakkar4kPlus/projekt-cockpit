@@ -142,6 +142,22 @@ export class Repository {
     await this.ordner.schreibeJson(PFAD.belege(pd.ordner), pd.belege, opts);
   }
 
+  /** Legt ein PDF in dokumente/ ab. Liefert den relativen Pfad (dokumente/<name>). Bestehende Dateien werden nie überschrieben. */
+  async speicherePdf(ordner: string, name: string, daten: Uint8Array): Promise<string> {
+    const pfad = `${PFAD.dokumente(ordner)}/${name}`;
+    if (await this.ordner.existiert(pfad)) throw new Error(`Dokument «${name}» existiert bereits`);
+    await this.ordner.schreibe(pfad, daten, { backup: false });
+    return `dokumente/${name}`;
+  }
+
+  async dokumentNamen(ordner: string): Promise<string[]> {
+    return this.ordner.dateien(PFAD.dokumente(ordner));
+  }
+
+  async liesDokument(ordner: string, relativ: string): Promise<Uint8Array> {
+    return this.ordner.liesBytes(`projekte/${ordner}/${relativ}`);
+  }
+
   async speichereConfig(c: Config, opts: { erzwingen?: boolean } = {}): Promise<void> {
     await this.ordner.schreibeJson(PFAD.config, c, opts);
   }

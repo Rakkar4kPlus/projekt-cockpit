@@ -9,11 +9,12 @@ import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repo
 import { pruefeZip, type ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
-import type { Config, Element, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import type { Beleg, Config, Element, Lieferant, Lieferanten, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { erstelleTestdaten } from '../seed/testprojekt';
 import { zeitstempel } from '../domain/money';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 
@@ -23,7 +24,7 @@ export type Route =
   | { seite: 'lieferanten' }
   | { seite: 'vorlagen' }
   | { seite: 'geplant'; modul: string }
-  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege'; element?: string };
+  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege'; element?: string; beleg?: string };
 
 export interface Meldung {
   id: number;
@@ -51,6 +52,7 @@ function parseHash(h: string): Route {
       if (t[1]) {
         const a = t[2];
         const ansicht = a === 'cockpit' || a === 'belege' ? a : 'baum';
+        if (ansicht === 'belege') return { seite: 'projekt', ordner: t[1], ansicht, beleg: t[3] };
         return { seite: 'projekt', ordner: t[1], ansicht, element: t[3] };
       }
       return { seite: 'uebersicht' };
@@ -62,7 +64,10 @@ function parseHash(h: string): Route {
 export function routeZuHash(r: Route): string {
   switch (r.seite) {
     case 'projekt':
-      return `#/p/${encodeURIComponent(r.ordner)}/${r.ansicht}${r.element ? '/' + encodeURIComponent(r.element) : ''}`;
+      {
+        const zusatz = r.ansicht === 'belege' ? r.beleg : r.element;
+        return `#/p/${encodeURIComponent(r.ordner)}/${r.ansicht}${zusatz ? '/' + encodeURIComponent(zusatz) : ''}`;
+      }
     case 'geplant':
       return `#/geplant/${r.modul}`;
     default:
@@ -83,6 +88,8 @@ class AppZustand {
   meldungen = $state<Meldung[]>([]);
   konflikt = $state<KonfliktAnfrage | null>(null);
   jetzt = $state(new Date());
+  /** Elementfilter der Belegliste (z. B. aus dem Strukturbaum gesetzt) */
+  belegFilterElement = $state<string | null>(null);
   private handle: FileSystemDirectoryHandle | null = null;
   private meldungNr = 0;
 
@@ -321,6 +328,99 @@ class AppZustand {
     return (id) => z.get(id) ?? 0;
   }
 
+  // ---------------------------------------------------------- Belege
+
+  /** Alle Belege aller Projekte (für die projektübergreifende Duplikatprüfung). */
+  alleBelege(): { projektNr: string; beleg: Beleg }[] {
+    return (this.stand?.projekte ?? []).flatMap((pd) => pd.belege.belege.map((beleg) => ({ projektNr: pd.projekt.projektNr, beleg })));
+  }
+
+  /**
+   * Speichert einen Beleg (neu oder geändert).
+   * Reihenfolge: PDF → Lieferanten → belege.json → Protokoll → Anzeige.
+   * neuerLieferant wird angelegt; letztesElement des Lieferanten wird nachgeführt.
+   */
+  async belegSpeichern(
+    ordner: string,
+    beleg: Beleg,
+    opts: { pdf?: Uint8Array; neuerLieferant?: Lieferant } = {},
+  ): Promise<Beleg | null> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    if (!pd || !this.repo || !this.stand) return null;
+    const alt = pd.belege.belege.find((b) => b.id === beleg.id);
+    let b: Beleg = { ...beleg };
+    this.speichertGerade = true;
+    try {
+      // Lieferanten
+      let liste = [...this.stand.lieferanten.lieferanten];
+      if (opts.neuerLieferant) liste.push(opts.neuerLieferant);
+      const lief = liste.find((l) => l.id === b.lieferantId);
+      if (!lief) throw new Error('Lieferant fehlt');
+      const erstesElement = b.positionen[0]?.elementId;
+      if (erstesElement && lief.letztesElement?.[pd.projekt.projektNr] !== erstesElement) {
+        liste = liste.map((l) =>
+          l.id === lief.id ? { ...l, letztesElement: { ...(l.letztesElement ?? {}), [pd.projekt.projektNr]: erstesElement } } : l,
+        );
+      }
+      // PDF
+      if (opts.pdf) {
+        const name = dokumentName(b.datum, b.typ, lief.name, b.belegNr, await this.repo.dokumentNamen(ordner));
+        b.dokument = await this.repo.speicherePdf(ordner, name, opts.pdf);
+      }
+      const lieferanten: Lieferanten = { ...this.stand.lieferanten, lieferanten: liste };
+      const lieferantenGeaendert = JSON.stringify(lieferanten) !== JSON.stringify($state.snapshot(this.stand.lieferanten));
+      const belege = { ...pd.belege, belege: alt ? pd.belege.belege.map((x) => (x.id === b.id ? b : x)) : [...pd.belege.belege, b] };
+      const neuPd = { ...pd, belege };
+      const ok = await this.mitKonfliktschutz(async (erzwingen) => {
+        if (lieferantenGeaendert) await this.repo!.speichereLieferanten(lieferanten, { erzwingen });
+        await this.repo!.speichereBelege(neuPd, { erzwingen });
+      });
+      if (!ok) return null;
+      this.speichertGerade = true;
+      await this.protokolliere(ordner, [
+        alt
+          ? { objekt: 'beleg', objektId: b.id, aktion: 'geaendert', ...belegDiff(alt, b) }
+          : { objekt: 'beleg', objektId: b.id, aktion: 'erstellt', neu: b },
+      ]);
+      this.stand = { ...this.stand, lieferanten, projekte: this.stand.projekte.map((p) => (p.ordner === ordner ? neuPd : p)) };
+      this.melde('ok', `${alt ? 'Beleg geändert' : 'Beleg erfasst'}: ${b.belegNr}`);
+      return b;
+    } catch (e) {
+      this.melde('fehler', `Beleg nicht gespeichert: ${(e as Error).message}`);
+      return null;
+    } finally {
+      this.speichertGerade = false;
+    }
+  }
+
+  async belegLoeschen(ordner: string, id: string): Promise<boolean> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    const b = pd?.belege.belege.find((x) => x.id === id);
+    if (!pd || !b || !this.repo || !this.stand) return false;
+    const sperre = pruefeLoeschen(b, pd.belege.belege);
+    if (sperre) {
+      this.melde('fehler', sperre);
+      return false;
+    }
+    const neuPd = { ...pd, belege: { ...pd.belege, belege: pd.belege.belege.filter((x) => x.id !== id) } };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereBelege(neuPd, { erzwingen }));
+    if (!ok) return false;
+    this.speichertGerade = true;
+    try {
+      await this.protokolliere(ordner, [{ objekt: 'beleg', objektId: id, aktion: 'geloescht', alt: b }]);
+    } finally {
+      this.speichertGerade = false;
+    }
+    this.stand = { ...this.stand, projekte: this.stand.projekte.map((p) => (p.ordner === ordner ? neuPd : p)) };
+    this.melde('ok', `Beleg ${b.belegNr} gelöscht${b.dokument ? ' (PDF bleibt im Ordner dokumente/)' : ''}`);
+    return true;
+  }
+
+  async liesDokument(ordner: string, relativ: string): Promise<Uint8Array> {
+    if (!this.repo) throw new Error('Kein Datenordner');
+    return this.repo.liesDokument(ordner, relativ);
+  }
+
   // ---------------------------------------------------------- Projekte
 
   async projektAnlegen(daten: { projektNr: string; bezeichnung: string; beschreibung?: string }, vorlage: Vorlage): Promise<boolean> {
@@ -434,4 +534,19 @@ export const app = new AppZustand();
 /** Hilfsfunktion für die Anzeige: Elemente eines Projekts nach ID. */
 export function elementById(pd: ProjektDaten, id: string | undefined): Element | undefined {
   return id ? pd.projekt.elemente.find((e) => e.id === id) : undefined;
+}
+
+/** Nur geänderte Felder für das Protokoll. */
+export function belegDiff(alt: Beleg, neu: Beleg): { alt: Record<string, unknown>; neu: Record<string, unknown> } {
+  const a: Record<string, unknown> = {};
+  const n: Record<string, unknown> = {};
+  const keys = new Set([...Object.keys(alt), ...Object.keys(neu)]) as Set<keyof Beleg>;
+  for (const k of keys) {
+    if (k === 'geaendert') continue;
+    if (JSON.stringify(alt[k]) !== JSON.stringify(neu[k])) {
+      a[k] = alt[k];
+      n[k] = neu[k];
+    }
+  }
+  return { alt: a, neu: n };
 }

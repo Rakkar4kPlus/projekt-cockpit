@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import Dialog from './Dialog.svelte';
   import AmpelIcon from './AmpelIcon.svelte';
-  import { app } from '../app.svelte';
+  import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
   import {
     baueIndex,
@@ -322,16 +322,21 @@
   </section>
 
   <section>
-    <h3>Belege ({belege.length})</h3>
+    <div class="belege-kopf">
+      <h3>Belege ({belege.length})</h3>
+      <button class="btn btn-sm" onclick={() => { app.belegFilterElement = elementId; app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' }); }} title="Belegliste mit diesem Element (inkl. Unterelemente) gefiltert öffnen">
+        <Icon name="list" size={14} /> In Belegliste
+      </button>
+    </div>
     {#if belege.length === 0}
-      <p class="hinweis">Keine Belege. Erfassung folgt in Phase 3.</p>
+      <p class="hinweis">Keine Belege direkt auf diesem Element.</p>
     {:else}
       <ul class="belege">
         {#each belege as b (b.id)}
           {@const summe = b.positionen.filter((p) => p.elementId === elementId).reduce((s, p) => s + (app.config?.vergleichsbasis === 'brutto' ? p.bruttoChfRp : p.nettoChfRp), 0)}
           <li>
             <span class="typ typ-{b.typ}">{b.typ === 'offerte' ? 'Offerte' : b.typ === 'bestellung' ? 'Bestellung' : 'Rechnung'}</span>
-            <span class="mono">{b.belegNr}</span>
+            <a class="mono" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: b.id })}>{b.belegNr}</a>
             <span class="num">{formatBetrag(summe)}</span>
             <span class="hinweis zeile2">{formatDatum(b.datum)} · {lief.get(b.lieferantId) ?? '?'}{b.waehrung !== 'CHF' ? ` · ${b.waehrung}` : ''}</span>
           </li>
@@ -496,6 +501,12 @@
     display: flex;
     gap: var(--sp-2);
     flex-wrap: wrap;
+  }
+  .belege-kopf {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-2);
   }
   .belege {
     list-style: none;

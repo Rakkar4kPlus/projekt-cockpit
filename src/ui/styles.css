@@ -130,6 +130,7 @@ a {
   font: inherit;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
 }
 .btn:hover:not(:disabled) {
   background: var(--c-surface-alt);

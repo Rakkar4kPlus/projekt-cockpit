@@ -51,9 +51,9 @@ describe('RND – Rundung, Währung, MWST, Format', () => {
     expect(mwstAusNetto(98000, 0)).toBe(0);
   });
 
-  it.todo('RND-06 Beleg-MWST weicht 0.01 vom Rechenwert ab → gespeichert mit Hinweis (Belegvalidierung, Phase 3)');
-  it.todo('RND-07 Beleg-MWST weicht 0.02 ab → Warnung mit Pflichtbestätigung (Phase 3)');
-  it.todo('RND-08 brutto ≠ netto + MWST (Diff 0.01) → Fehler, Speichern gesperrt (Phase 3)');
+  // RND-06: umgesetzt in beleg.test.ts
+  // RND-07: umgesetzt in beleg.test.ts
+  // RND-08: umgesetzt in beleg.test.ts
 
   it('RND-09 EUR 10000.00/10810.00 × 0.9523 → netto 9523.00, brutto 10294.36, MWST CHF 771.36', () => {
     expect(mwstAusNetto(1000000, 810)).toBe(81000);
@@ -84,7 +84,7 @@ describe('RND – Rundung, Währung, MWST, Format', () => {
     expect(parseKurs('0.9523')).toBe(952300);
     expect(parseKurs('0,937125')).toBe(937125);
   });
-  it.todo('RND-12b Bei CHF muss kursMikro fehlen/null sein; bei EUR Pflicht (Belegvalidierung, Phase 3)');
+  // RND-12b: umgesetzt in beleg.test.ts
 
   it('RND-13 Robustheit > 2^53: 75751302273 × 0.866652 → 65650017617 (BigInt, nicht …618)', () => {
     expect(inChf(75751302273, 866652)).toBe(65650017617);
@@ -164,7 +164,7 @@ describe('SPL – Split (Verteilfunktionen)', () => {
     expect(() => verteileNachAnteilen(100000, [])).toThrow(RangeError);
   });
 
-  it.todo('SPL-05 Netto-Eingabe Σ 999.99 ≠ Beleg 1000.00 → Fehler (Belegvalidierung, Phase 3)');
+  // SPL-05: umgesetzt in beleg.test.ts
 
   it('SPL-06 netto 300.03 / brutto 324.33, Netto-Eingabe 100.05/100.05/99.93 → Brutto 108.16/108.15/108.02', () => {
     expect(mwstAusNetto(30003, 810)).toBe(2430);
@@ -188,6 +188,6 @@ describe('SPL – Split (Verteilfunktionen)', () => {
     expect(t[0]! + t[1]!).toBe(-100001);
   });
 
-  it.todo('SPL-09 Split-Position auf oberes Element 789 → Fehler «Buchung nur auf Blattelemente» (Phase 3)');
-  it.todo('SPL-10 gespeicherte Split-Position nachträglich auf Σ 999.99 ändern → Fehler (Phase 3)');
+  // SPL-09: umgesetzt in beleg.test.ts
+  // SPL-10: umgesetzt in beleg.test.ts
 });

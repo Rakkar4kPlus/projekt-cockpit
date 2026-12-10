@@ -135,14 +135,14 @@ Regeln:
 Abgeleitete Werte (nicht gespeichert, berechnet in `src/domain`):
 - `nettoChfRp` gesamt = round(nettoRp × kursMikro / 1'000'000); bei CHF = nettoRp. Analog brutto (eigene Rundung aus `bruttoRp`).
 - Positionen: Σ `nettoChfRp` = Netto CHF gesamt **und** Σ `bruttoChfRp` = Brutto CHF gesamt, sonst Speichern gesperrt.
-- Prüfungen beim Speichern: `bruttoRp = nettoRp + mwstRp` (sonst **Fehler**); |mwstRp − round(nettoRp × satzBp / 10'000)| ≤ 1 → ok, > 1 → **Warnung mit Pflichtbestätigung**. [ANNAHME]
+- Prüfungen beim Speichern: `bruttoRp = nettoRp + mwstRp` (sonst **Fehler**); Abweichung |mwstRp − round(nettoRp × satzBp / 10'000)| = 0 → ok, = 1 Rp → **Hinweis**, > 1 Rp → **Warnung** (Speichern möglich), jeweils mit Differenz im Text (RND-06).
 - `nettoBwRp` je Position = Anteil in Belegwährung (bei CHF = nettoChfRp); Σ = nettoRp. Dient dem Obligo-Abbau bei EUR.
 - Split: Regeln gemäss `03-testfaelle-buchungslogik.md` Abschnitt 0 (Anteile in Bp, Σ = 10'000; Rest an grössten Anteil; netto und brutto je separat).
 - Ändern sich Kurs oder Beträge nach einem Split, werden die Positionen nach derselben Regel neu verteilt und müssen bestätigt werden.
 - Gutschrift = Rechnung mit negativen Beträgen. [ANNAHME]
 - Ein MWST-Satz je Beleg. [ANNAHME] Gemischte Sätze (8.1 % / 2.6 %) → Beleg aufteilen bzw. später MWST je Position (offener Punkt).
 - Löschen von Belegen: Bestellung mit verknüpften Rechnungen und Offerte mit Verknüpfungen erst nach Lösen der Verknüpfung.
-- Duplikatprüfung: Lieferantenname normalisiert (trim, Gross/Klein, Mehrfach-Leerzeichen) + Beleg-Nr. normalisiert, **je Belegtyp, projektübergreifend** → Warnung. [ANNAHME]
+- Duplikatprüfung: Lieferantenname normalisiert (trim, Gross/Klein, Mehrfach-Leerzeichen) + Beleg-Nr. normalisiert (zusätzlich Trennzeichen `- _ / .` und Leerzeichen ignoriert), **je Belegtyp, projektübergreifend** → Warnung (Frühwarnung im Formular, sobald Lieferant + Nr. erfasst).
 
 ### 3.5 Kennzahlen je Element (Vergleichsbasis netto oder brutto gemäss config)
 Das Budget gilt in der gewählten Vergleichsbasis; beim Umschalten ändern sich nur Offeriert/Obligo/Ist, das Budget nicht. Die UI zeigt die aktive Basis sichtbar an («Werte netto»).
@@ -151,7 +151,7 @@ Das Budget gilt in der gewählten Vergleichsbasis; beim Umschalten ändern sich 
 |---|---|---|
 | Budget | Original + Σ Nachträge | Σ Kinder |
 | Offeriert | Σ Positionen typ=offerte | Σ Kinder |
-| Obligo | Σ über Bestellungen: je (Bestellung, Element) max(0, Σ Bestellpos − Σ Rechnungspos mit dieser `bestellungId` auf **diesem** Element); 0 wenn `bestellungErledigt`. Rechnung auf ein Element, das nicht in der Bestellung vorkommt → Warnung, kein Abbau. Bei EUR: Abbau in Belegwährung (`nettoBwRp`), Rest-Obligo × Bestellkurs | Σ Kinder |
+| Obligo | Σ über Bestellungen: je (Bestellung, Element) max(0, Σ Bestellpos − Σ Rechnungspos mit dieser `bestellungId` auf **diesem** Element); 0 wenn `bestellungErledigt`. Rechnung auf ein Element, das nicht in der Bestellung vorkommt → **Fehler, Speichern gesperrt** (Entscheid E1, SAP-Logik). Bei EUR: Abbau in Belegwährung (`nettoBwRp`), Rest-Obligo × Bestellkurs | Σ Kinder |
 | Ist | Σ Positionen typ=rechnung | Σ Kinder |
 | Rest | Budget − Obligo − Ist (darf negativ sein) | gleich |
 | Ausschöpfung % | (Obligo + Ist) / Budget, Anzeige 1 Nachkommastelle; Budget 0 und (O+I) > 0 → «n/a», rot; 0/0 → «–», neutral | gleich |

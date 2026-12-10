@@ -171,7 +171,7 @@ describe('OBL – Obligo', () => {
     expect(pct(k('789.12').ausschoepfungBp)).toBe('71.7 %');
     expect(k('789.12').ampel).toBe('gruen');
   });
-  it.todo('OBL-04b Warnung «Rechnungen übersteigen Bestellung B1 um 300.00» (Belegerfassung, Phase 3)');
+  // OBL-04b: umgesetzt in beleg.test.ts
 
   it('OBL-05 B1 erledigt → Obligo 0, Ist 150000, Rest 450000, 25.0 %', () => {
     const k = kz([B1({ bestellungErledigt: true }), rechnung('R1', '789.12', 150000, { bestellungId: 'B1' })]);
@@ -195,7 +195,7 @@ describe('OBL – Obligo', () => {
     expect(k2('789.12').obligo).toBe(200000);
     expect(k2('789.12').rest).toBe(200000);
   });
-  it.todo('OBL-06b Warnung «Bestellung B1 ist erledigt» bei weiterer Rechnung (Phase 3)');
+  // OBL-06b: umgesetzt in beleg.test.ts
 
   it('OBL-07 Rechnung 1500.00 ohne bestellungId → Obligo bleibt 400000, Ist 150000, Rest 50000, 91.7 % orange', () => {
     const k = kz([B1(), rechnung('R1', '789.12', 150000)]);
@@ -222,7 +222,7 @@ describe('OBL – Obligo', () => {
     expect(k('789').ist).toBe(150000);
     expect(k('789').rest).toBe(1100000);
   });
-  it.todo('OBL-08b [E1=B] Rechnung mit bestellungId auf Element ausserhalb der Bestellung → Erfassung gesperrt (Belegvalidierung, Phase 3)');
+  // OBL-08b: umgesetzt in beleg.test.ts
 
   it('OBL-09 B2 789.10 1000.00 + 789.11 3000.00; Rechnung 2000.00 nur 789.11 → 789.11 Obligo 100000/Ist 200000/Rest 300000; 789.10 Obligo 100000/Rest 200000; 789 O 200000/I 200000/Rest 1250000', () => {
     const b2 = bestellung('B2', [
@@ -287,7 +287,7 @@ describe('OBL – Obligo', () => {
     expect(k('789.12').ist).toBe(0);
   });
   it.todo('OBL-14b Protokoll «geloescht» mit Snapshot (Phase 3)');
-  it.todo('OBL-15 Bestellung B1 mit verknüpfter Rechnung löschen → gesperrt «Bestellung hat verknüpfte Rechnungen (1)» (Phase 3)');
+  // OBL-15: umgesetzt in beleg.test.ts
 
   it('OBL-16 obligoJeElement: unabhängig von Belegreihenfolge; Rechnung vor Bestellung in Liste', () => {
     const belege = [rechnung('R1', '789.12', 150000, { bestellungId: 'B1' }), B1()];
@@ -432,16 +432,7 @@ describe('AMP – Ampel, Prozent, netto/brutto', () => {
   });
 });
 
-describe('DUP – Duplikate (Phase 3)', () => {
-  it.todo('DUP-01 «muster ag» / «r-4711» → Warnung möglicher Duplikat-Beleg');
-  it.todo('DUP-02 «  Muster AG  » / « R-4711 » → Warnung, bestehende lieferantId');
-  it.todo('DUP-03 «Muster  AG» (2 Leerzeichen) / «R-4711» → Warnung');
-  it.todo('DUP-04 «Muster AG» / «R-4712» → keine Warnung');
-  it.todo('DUP-05 Duplikat trotzdem speichern → erlaubt; 789.11 Ist 200000; Protokoll «Duplikat-Warnung bestätigt»');
-  it.todo('DUP-06 Offerte mit gleichem Lieferant/Nr. → keine Warnung (je Belegtyp)');
-  it.todo('DUP-07 bestehenden Beleg bearbeiten → keine Warnung (kein Selbstvergleich)');
-  it.todo('DUP-08 gleiche Rechnung in anderem Projekt → Warnung (projektübergreifend)');
-});
+// DUP-01..08: umgesetzt in beleg.test.ts
 
 describe('OBL – Ergänzung Brutto bei EUR-Bestellung', () => {
   it('OBL-17 [ANNAHME Brutto-Rest proportional] B4 EUR brutto 10810.00 @0.9523, Teilrechnung 4000.00 EUR → Obligo brutto round(600000 × 1029436 / 1000000) = 617662', () => {

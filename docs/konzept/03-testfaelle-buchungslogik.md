@@ -1,6 +1,6 @@
 # Phase 1 – Testfälle Buchungslogik
 
-Stand: 10.12.2026 · Status: Entwurf zur Freigabe · Verfasser: controlling-expert
+Stand: 10.12.2026 (nachgeführt Phase 3a: E1, Duplikat-Normalisierung, MWST-Hinweis) · Status: Entwurf zur Freigabe · Verfasser: controlling-expert
 Bezug: `docs/konzept/01-datenmodell.md` (Entwurf). Alle erwarteten Werte wurden mit exakter Bruchrechnung (python3 `fractions`) nachgerechnet.
 
 ## 0. Konventionen für alle Fälle
@@ -9,10 +9,10 @@ Bezug: `docs/konzept/01-datenmodell.md` (Entwurf). Alle erwarteten Werte wurden 
 |---|---|
 | Beträge | Erwartete Werte als **Rappen (Integer)** und **CH-Format**, z. B. `19745000` = 197'450.00. Negative Werte mit vorangestelltem `-` (ASCII) [ANNAHME]. |
 | Rundung | `rund(x)` = kaufmännisch, half away from zero (`40.5 → 41`, `-40.5 → -41`), **einmal je Position**, Zwischenprodukt exakt (Integer/BigInt, kein Float). |
-| MWST | `mwst = rund(netto × satzBp / 10'000)`; `brutto = netto + mwst`. |
+| MWST | `mwst = rund(netto × satzBp / 10'000)`; `brutto = netto + mwst`. Belegwerte gelten: `brutto ≠ netto + mwst` → **Fehler**; \|mwst − Rechenwert\| = 0.01 → **Hinweis** (keine Bestätigung); > 0.01 → **Warnung** (Pflichtbestätigung). |
 | Kurs | `kursMikro` = CHF je 1 EUR × 1'000'000. `chf = rund(betragRp × kursMikro / 1'000'000)`, netto und brutto **je separat** gerundet; MWST CHF = Brutto CHF − Netto CHF (abgeleitet). |
 | Split % | Anteile in Basispunkten, Σ = 10'000 (sonst Fehler). Jede Position `rund(total × bp / 10'000)`; Rest = total − Σ Positionen → **grösster Anteil** (Gleichstand: erste Position). Netto und brutto je separat nach derselben Regel. |
-| Split Netto-Eingabe | Netto je Position vom Nutzer; Σ muss exakt = Netto total (sonst Fehler). Brutto je Position = `rund(brutto total × netto_i / netto total)`, Rest → betragsmässig grösste Netto-Position (Gleichstand: erste). |
+| Split Netto-Eingabe | Netto je Position vom Nutzer; Σ muss exakt = Netto total (sonst Fehler). Brutto je Position = `rund(brutto total × netto_i / netto total)`, Rest → betragsmässig grösste Netto-Position (Gleichstand: erste). Bei EUR analog Netto CHF je Position = `rund(netto CHF total × netto_i / netto total)`, Rest gleich. |
 | Obligo | **Je (Bestellung, Element)**: `max(0, Σ Bestellpos − Σ Rechnungspos mit dieser bestellungId auf diesem Element)`; 0 wenn `bestellungErledigt`. Obere Ebene = Σ Blätter. (Präzisierung gegenüber 01-datenmodell.md, siehe Befunde.) |
 | Rest | Budget − Obligo − Ist |
 | Ausschöpfung | (Obligo + Ist) / Budget [ANNAHME aus 01, siehe F3]; Anzeige 1 Nachkommastelle, kaufmännisch gerundet [ANNAHME]. |
@@ -74,7 +74,7 @@ Abweichung = Summe Blätter − budgetVorgabeRp (positiv = Summe über Vorgabe) 
 | RND-03 | – | MWST 2.6 %, netto 1'002.50 (`100250`) | 100250 × 260 / 10000 = 2606.5 → `2607` = 26.07; brutto `102857` = 1'028.57. |
 | RND-04 | – | MWST 3.8 %, netto 1'000.00 | `3800` = 38.00; brutto 1'038.00. |
 | RND-05 | – | MWST 0 %, netto 980.00 | MWST 0.00; brutto = netto = 980.00; netto/brutto-Umschaltung ohne Wirkung auf diesen Beleg. |
-| RND-06 | – | Beleg netto 1'235.00, MWST-Belegwert 100.03 (berechnet 100.04), brutto 1'335.03 | Differenz 0.01 ≤ 1 Rp → gespeichert, Hinweis «MWST weicht 0.01 vom Rechenwert ab». Belegwerte gelten: Ist brutto 1'335.03. |
+| RND-06 | – | Beleg netto 1'235.00, MWST-Belegwert 100.03 (berechnet 100.04), brutto 1'335.03 | Differenz 0.01 ≤ 1 Rp → gespeichert, Hinweis (keine Warnung) «MWST weicht 0.01 vom Rechenwert ab (gerechnet 100.04)». Belegwerte gelten: Ist brutto 1'335.03. |
 | RND-07 | – | Beleg netto 1'235.00, MWST 100.02 (Diff. 0.02), brutto 1'335.02 | Warnung mit Pflichtbestätigung «Abweichung 0.02» [ANNAHME, siehe Befund]; nach Bestätigung Belegwerte gespeichert. |
 | RND-08 | – | Beleg netto 1'000.00, MWST 81.00, brutto 1'081.01 | **Fehler** «Brutto ≠ Netto + MWST (Differenz 0.01)»; Speichern gesperrt. |
 | RND-09 | – | EUR netto 10'000.00, MWST 8.1 % = 810.00, brutto 10'810.00, kursMikro 952300 | Netto CHF 1000000 × 0.9523 = `952300` = 9'523.00; brutto CHF 1081000 × 0.9523 = 1029436.3 → `1029436` = 10'294.36; MWST CHF abgeleitet 771.36. |
@@ -108,11 +108,11 @@ Basis: 789.12 Budget 6'000.00, sofern nicht anders angegeben.
 | OBL-01 | G | Bestellung B1 789.12 netto 4'000.00 | 789.12 Obligo `400000` = 4'000.00, Ist 0.00, Rest 2'000.00, 66.7 %, grün. 789 Obligo 4'000.00, Rest 12'500.00. |
 | OBL-02 | OBL-01 | Teilrechnung R1 1'500.00, bestellungId = B1, auf 789.12 | Obligo 2'500.00; Ist 1'500.00; Rest unverändert 2'000.00. |
 | OBL-03 | OBL-02 | Teilrechnung R2 2'500.00, bestellungId = B1 | Obligo 0.00; Ist 4'000.00; Rest 2'000.00. |
-| OBL-04 | OBL-01 | Rechnung 4'300.00 auf B1 (Rechnung > Bestellung) | Obligo **0.00** (nicht -300.00); Ist 4'300.00; Rest 1'700.00; 71.7 %, grün. Warnung «Rechnungen übersteigen Bestellung B1 um 300.00». |
+| OBL-04 | OBL-01 | Rechnung 4'300.00 auf B1 (Rechnung > Bestellung) | Obligo **0.00** (nicht -300.00); Ist 4'300.00; Rest 1'700.00; 71.7 %, grün. Warnung «Rechnungen übersteigen Bestellung B1 um 300.00 CHF». Vergleich netto über die ganze Bestellung; haben Bestellung und alle Rechnungen dieselbe Währung, in Belegwährung (EUR-Kursdifferenz ist keine Überschreitung, vgl. F2), sonst in CHF. |
 | OBL-05 | OBL-02 | B1 «erledigt» setzen | Obligo 0.00; Ist 1'500.00; Rest 4'500.00; 25.0 %. Protokoll `geaendert` (bestellungErledigt false → true). |
 | OBL-06 | OBL-05 | weitere Rechnung 500.00 auf B1 | Obligo bleibt 0.00; Ist 2'000.00; Rest 4'000.00; Warnung «Bestellung B1 ist erledigt». Zurücksetzen «erledigt» → Obligo 4'000.00 − 2'000.00 = 2'000.00. |
 | OBL-07 | OBL-01 | Rechnung 1'500.00 auf 789.12 **ohne** bestellungId | Obligo bleibt 4'000.00; Ist 1'500.00; Rest 500.00; 91.7 %, orange. Hinweis «offene Bestellung desselben Lieferanten – verknüpfen?» [ANNAHME]. |
-| OBL-08 | OBL-01 | Rechnung 1'500.00, bestellungId = B1, aber Position auf **789.13** | [★F1] Warnung «Element nicht in Bestellung B1 – Obligo wird nicht abgebaut». 789.12 Obligo 4'000.00, Rest 2'000.00; 789.13 Ist 1'500.00, Rest 0.00, 100.0 %, orange; 789 Obligo 4'000.00, Ist 1'500.00, Rest 11'000.00. |
+| OBL-08 | OBL-01 | Rechnung 1'500.00, bestellungId = B1, aber Position auf **789.13** | [E1 = SAP-Logik] **Fehler** «‹789.13› ist nicht in Bestellung B1 kontiert. Bestellung anpassen oder ohne Bestellbezug buchen.»; Speichern gesperrt. Kennzahlen bei trotzdem vorhandenen Daten (Import): 789.12 Obligo 4'000.00, Rest 2'000.00; 789.13 Ist 1'500.00, Rest 0.00, 100.0 %, orange; 789 Obligo 4'000.00, Ist 1'500.00, Rest 11'000.00. |
 | OBL-09 | G | B2 mit 2 Positionen: 789.10 1'000.00, 789.11 3'000.00; Rechnung 2'000.00 auf B2, nur 789.11 | 789.11 Obligo 1'000.00, Ist 2'000.00, Rest 3'000.00; 789.10 Obligo 1'000.00 (unverändert), Rest 2'000.00; 789 Obligo 2'000.00, Ist 2'000.00, Rest 12'500.00. |
 | OBL-10 | G | B3 mit 2 Positionen **auf demselben Element** 789.11: 1'000.00 + 3'000.00; Rechnung 3'500.00 auf B3 | Obligo je (Bestellung, Element): max(0, 4'000.00 − 3'500.00) = **500.00**; Ist 3'500.00; Rest 2'000.00. (Formel in 01 Abschn. 3.5 wörtlich ergäbe 0.00 → Befund.) |
 | OBL-11 | G | B4 699.01 EUR netto 10'000.00, kursMikro 952300; Teilrechnung 4'000.00 EUR, kursMikro 940000, auf B4 | Obligo Start 9'523.00. Ist 400000 × 0.94 = 3'760.00. [★F2] Obligo = rund(offen 6'000.00 EUR × 0.9523) = `571380` = 5'713.80; Rest 699.01 = 145'000.00 − 5'713.80 − 3'760.00 = `13552620` = 135'526.20. (Entwurf 01: 9'523.00 − 3'760.00 = 5'763.00.) |
@@ -123,7 +123,7 @@ Basis: 789.12 Budget 6'000.00, sofern nicht anders angegeben.
 
 ## 6. DUP – Duplikate
 
-Vorhanden: Rechnung, Lieferant «Muster AG», Beleg-Nr. «R-4711». Normalisierung: trim, Mehrfach-Leerzeichen → 1, case-insensitive [ANNAHME: Leerzeichen *innerhalb* der Beleg-Nr. bleiben relevant].
+Vorhanden: Rechnung, Lieferant «Muster AG», Beleg-Nr. «R-4711». Normalisierung Lieferantenname: trim, Mehrfach-Leerzeichen → 1, case-insensitive. Beleg-Nr.: zusätzlich Leerzeichen und Trennzeichen `- _ / .` ignoriert (Entscheid: «R-4711» = «R 4711» = «r4711»). Vergleich je Belegtyp, projektübergreifend.
 
 | ID | Ausgangslage | Aktion | Erwartetes Ergebnis |
 |---|---|---|---|
@@ -131,10 +131,11 @@ Vorhanden: Rechnung, Lieferant «Muster AG», Beleg-Nr. «R-4711». Normalisieru
 | DUP-02 | vorhanden | «  Muster AG  » / « R-4711 » | Warnung; Lieferant wird **nicht** neu angelegt (gleicher normalisierter Name → bestehende lieferantId). |
 | DUP-03 | vorhanden | «Muster  AG» (2 Leerzeichen) / «R-4711» | Warnung (Mehrfach-Leerzeichen normalisiert). |
 | DUP-04 | vorhanden | «Muster AG» / «R-4712» | keine Warnung. |
+| DUP-04b | vorhanden | «Muster AG» / «R 4711», «r4711», «R/4711», «R_4711», «R.4711» bzw. «R-47110», «4711» | Warnung bei den ersten fünf (Trennzeichen ignoriert); keine Warnung bei «R-47110» und «4711». |
 | DUP-05 | vorhanden (netto 1'000.00 auf 789.11) | DUP-01 trotzdem speichern | Speichern erlaubt (Warnung, keine Blockade); 789.11 Ist `200000` = 2'000.00; Protokoll vermerkt «Duplikat-Warnung bestätigt» [ANNAHME]. |
-| DUP-06 | vorhanden | Offerte «Muster AG» / «R-4711» | keine Warnung (Duplikatprüfung je Belegtyp) [ANNAHME]. |
+| DUP-06 | vorhanden | Offerte «Muster AG» / «R-4711» | keine Warnung (Duplikatprüfung je Belegtyp; Entscheid). |
 | DUP-07 | vorhanden | bestehenden Beleg R-4711 öffnen und Bemerkung ändern | keine Warnung (Beleg wird nicht mit sich selbst verglichen). |
-| DUP-08 | vorhanden in I.12578 | gleiche Rechnung in anderem Projekt erfassen | Warnung (Prüfung projektübergreifend, Lieferantenstamm ist global) [ANNAHME]. |
+| DUP-08 | vorhanden in I.12578 | gleiche Rechnung in anderem Projekt erfassen | Warnung mit Verweis auf Projekt (Prüfung projektübergreifend, Lieferantenstamm ist global; Entscheid). |
 
 ## 7. OFF – Offerten
 
@@ -180,6 +181,6 @@ Vorhanden: Rechnung, Lieferant «Muster AG», Beleg-Nr. «R-4711». Normalisieru
 
 | # | Frage | Vorschlag |
 |---|---|---|
-| F1 | Rechnung mit `bestellungId`, aber Position auf einem Element, das in der Bestellung nicht vorkommt (OBL-08): Wie wird Obligo abgebaut? | ★ Warnung beim Erfassen; Abbau nur je (Bestellung, Element), also **kein** Abbau auf fremdem Element. Nutzer korrigiert Bestellung (Position umhängen) oder setzt sie «erledigt». Alternative: harte Sperre wie SAP (Kontierung aus Bestellposition). |
+| F1 | **Entschieden (E1, 10.12.2026): harte Sperre wie SAP** – siehe OBL-08. Ursprüngliche Frage: Rechnung mit `bestellungId`, aber Position auf einem Element, das in der Bestellung nicht vorkommt (OBL-08): Wie wird Obligo abgebaut? | ★ Warnung beim Erfassen; Abbau nur je (Bestellung, Element), also **kein** Abbau auf fremdem Element. Nutzer korrigiert Bestellung (Position umhängen) oder setzt sie «erledigt». Alternative: harte Sperre wie SAP (Kontierung aus Bestellposition). |
 | F2 | EUR-Bestellung mit Rechnungen zu anderem Kurs (OBL-11/12): Kursdifferenz als Rest-Obligo stehen lassen? | ★ Abbau in **Belegwährung**: Rest-Obligo = rund(offen EUR × Kurs der Bestellung); dazu je Position zusätzlich `betragBwRp` (Belegwährung) speichern. Rechnung in anderer Währung als Bestellung → Abbau in CHF + Warnung. |
 | F3 | Ausschöpfung % und Ampel mit oder ohne Obligo (AMP-07)? Agent-Regel sagt «Ist / Budget», Entwurf 01 sagt «(Obligo + Ist) / Budget». | ★ Mit Obligo (Verpflichtung = verbraucht, wie SAP «verfügbar»); Ist-Quote zusätzlich als Spalte anzeigen. |
