@@ -267,7 +267,7 @@ describe('PK – pruefeBuchung Warnungen', () => {
     const b = bu(anna(), '2026-11', '789.11', 5000);
     const r = pruefeBuchung(b, ktx({ alleBuchungen: [fremd] }));
     expect(r.fehler).toEqual([]);
-    expect(r.warnungen.map(ws)).toEqual(['Anna Muster ist im 11.2026 insgesamt mit 110 % verbucht (über 100 %)']);
+    expect(r.warnungen.map(ws)).toEqual(['Anna Muster ist im 11.2026 insgesamt mit 110.00 % verbucht (über 100 %)']);
     const b100 = bu(anna(), '2026-11', '789.11', 4000);
     expect(pruefeBuchung(b100, ktx({ alleBuchungen: [fremd] })).warnungen).toEqual([]);
     // eigene Zeile in alleBuchungen wird nicht doppelt gezählt

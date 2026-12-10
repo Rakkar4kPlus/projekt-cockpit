@@ -276,12 +276,12 @@
         <div class="feld kurz"><label for="pk-pensum">Pensum %</label><input id="pk-pensum" class="num" bind:value={pensum} inputmode="decimal" placeholder="z. B. 20" /></div>
         <div class="feld kurz"><label for="pk-soll">Soll h (100 %)</label><input id="pk-soll" class="num" bind:value={soll} inputmode="decimal" placeholder="182.00" /></div>
         <div class="feld kurz">
-          <span class="label">Satz CHF/h</span>
-          <output class="wert" for="pk-person">{satz !== null ? formatBetrag(satz) : '–'}</output>
+          <span class="label" id="pk-satz-l">Satz CHF/h</span>
+          <output class="wert" for="pk-person" aria-labelledby="pk-satz-l">{satz !== null ? formatBetrag(satz) : '–'}</output>
         </div>
         <div class="feld kurz">
-          <span class="label">Betrag CHF</span>
-          <output class="wert betrag" for="pk-pensum pk-soll">{betrag !== null ? formatBetrag(betrag) : '–'}</output>
+          <span class="label" id="pk-betrag-l">Betrag CHF</span>
+          <output class="wert betrag" for="pk-pensum pk-soll" aria-labelledby="pk-betrag-l" aria-live="polite">{betrag !== null ? formatBetrag(betrag) : '–'}</output>
         </div>
       </div>
       <div class="zeile2">

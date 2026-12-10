@@ -193,7 +193,7 @@ export function pruefeBuchung(b: Personalbuchung, k: BuchungKontext): PersonPrue
     const total =
       b.pensumBp +
       summe(k.alleBuchungen.filter((x) => x.buchung.id !== b.id && x.buchung.personId === b.personId && x.buchung.monat === b.monat).map((x) => x.buchung.pensumBp));
-    if (total > PENSUM_MAX_BP) warnungen.push(`${person.name} ist im ${formatMonat(b.monat)} insgesamt mit ${formatProzentBp(total, 0)} verbucht (über 100 %)`);
+    if (total > PENSUM_MAX_BP) warnungen.push(`${person.name} ist im ${formatMonat(b.monat)} insgesamt mit ${formatProzentBp(total, 2)} verbucht (über 100 %)`);
   }
   if (istMonat(b.monat) && b.monat > k.heuteMonat) warnungen.push(`${formatMonat(b.monat)} liegt in der Zukunft – Personalkosten sind Ist-Kosten (D3)`);
   return { fehler, warnungen };

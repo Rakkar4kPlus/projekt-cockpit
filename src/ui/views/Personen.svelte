@@ -65,7 +65,8 @@
     const sollH = parseBetrag(soll);
     if (sollH === null) eingabe.push('Sollstunden ungültig (z. B. 182.00)');
     const st = saetze
-      .filter((s) => s.ab.trim() || s.satz.trim())
+      // Zeile ohne Satz = leer (neue Person darf ohne Stundensatz gespeichert werden, QA 3b B7)
+      .filter((s) => s.satz.trim())
       .map((s, i) => {
         const ab = parseMonat(s.ab);
         const satz = parseBetrag(s.satz);
@@ -115,6 +116,18 @@
     if (!confirm(`${p.name} löschen?`)) return;
     if (await app.personLoeschen(p.id)) offen = false;
   }
+
+  // Deep-Link #/personen/<id> öffnet die Person (QA 3b B7)
+  let deepLinkOffen = '';
+  $effect(() => {
+    const r = app.route;
+    if (r.seite !== 'personen' || !r.person || r.person === deepLinkOffen) return;
+    const p = personen.find((x) => x.id === r.person);
+    if (p) {
+      deepLinkOffen = r.person;
+      oeffnen(p);
+    }
+  });
 
   const teamsLink = (upn: string) => `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(upn)}`;
 </script>

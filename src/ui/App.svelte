@@ -53,7 +53,8 @@
         {:else if r.ansicht === 'cockpit'}
           <Platzhalter titel="Projekt-Cockpit" pfad={['Cockpit', pd.projekt.projektNr, 'Cockpit']} text="KPI-Kacheln, Kosten pro Monat und Top-Lieferanten folgen in Phase 4." />
         {:else if r.ansicht === 'personal'}
-          {#key pd.ordner}<Personalkosten {pd} monat={r.monat} />{/key}
+          <!-- QA 3b B1: Monatswechsel setzt das Formular zurück (keine Buchung wandert unbemerkt in einen anderen Monat) -->
+          {#key `${pd.ordner}|${r.monat ?? ''}`}<Personalkosten {pd} monat={r.monat} />{/key}
         {:else}
           {#if r.beleg}
             {#key r.beleg}<BelegErfassen {pd} belegId={r.beleg} />{/key}
