@@ -10,6 +10,8 @@ describe('Routing K1', () => {
       ['#/p/I.1/kosten/e7', { seite: 'projekt', ordner: 'I.1', ansicht: 'baum', element: 'e7' }],
       ['#/p/I.1/kosten/belege', { seite: 'projekt', ordner: 'I.1', ansicht: 'belege' }],
       ['#/p/I.1/kosten/belege/neu', { seite: 'projekt', ordner: 'I.1', ansicht: 'belege', beleg: 'neu' }],
+      ['#/p/I.1/kosten/belege?element=e7', { seite: 'projekt', ordner: 'I.1', ansicht: 'belege', element: 'e7' }],
+      ['#/p/I.1/kosten/belege/neu?element=e7&bestellung=b2', { seite: 'projekt', ordner: 'I.1', ansicht: 'belege', beleg: 'neu', element: 'e7', bestellung: 'b2' }],
       ['#/p/I.1/kosten/personal/2026-12', { seite: 'projekt', ordner: 'I.1', ansicht: 'personal', monat: '2026-12' }],
       ['#/p/I.1/planung', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung' }],
       ['#/p/I.1/protokoll', { seite: 'projekt', ordner: 'I.1', ansicht: 'protokoll' }],

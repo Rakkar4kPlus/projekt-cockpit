@@ -23,6 +23,16 @@ Links in der Seitenleiste:
 
 Die Suche oben findet Projekte, Elemente (auch Kurznummern wie `699.01`), Belege und Lieferanten. Ein Beleg-Treffer öffnet den Beleg direkt.
 
+**Tastenkürzel** (ausserhalb von Eingabefeldern):
+
+| Taste | Wirkung |
+|---|---|
+| `/` | Suche |
+| `B` | Beleg erfassen (aktuelles Projekt) |
+| `S` | Schnellerfassung |
+| `C` / `K` | Cockpit / Kosten |
+| `?` | Kurzanleitung |
+
 ## 3. Erster Start und Neustart
 
 1. **Datenordner wählen …** und den Zugriff erlauben.
@@ -35,6 +45,8 @@ Zum Kennenlernen: **Alle Projekte → Testprojekt laden** (fiktive Daten, als «
 
 - **Alle Projekte → Neues Projekt**: Projektnummer, Bezeichnung und Vorlage wählen. Die Elementnummern werden vorgeschlagen und sind danach frei änderbar.
 - **Kosten → Struktur**: Element anklicken öffnet rechts das Detail-Panel.
+  - **Budget schnell erfassen**: Klick auf den Betrag eines Blatts (oder **F2**), Betrag eingeben, **Enter** oder **Tab** speichert und springt zum nächsten Blatt, **Esc** bricht ab.
+  - **Suchfeld** über der Tabelle: findet Elemente nach Nummer (auch Kurznummer wie `789.10`) oder Bezeichnung.
   - **Budgets nur auf Blattelementen** (unterste Ebene). Obere Ebenen zeigen die Summe; ein eigener Wert oben dient nur als Vorgabe zur Abweichungsprüfung.
   - **Budget & Nachträge**: Originalbudget plus Nachträge mit Datum und Begründung. Budget aktuell = Original + Summe Nachträge.
   - Elemente lassen sich nur löschen, wenn keine Buchungen darauf liegen.
@@ -62,10 +74,11 @@ Eine Gutschrift zu einer Bestellung gilt als Preisnachlass: Sie senkt das Ist, �
 Negative Positionen sind nur bei Rechnungen erlaubt; ein Rabatt in Offerte oder Bestellung wird netto auf derselben Position erfasst.
 
 - **Beleg erfassen (PDF)**: PDF ziehen oder wählen. Erkannte Werte sind nur **Vorschläge** (gelb markiert) und müssen einzeln bestätigt werden, oder gesammelt mit **Alle geprüft**. Gespeichert wird erst, wenn alle Vorschläge geprüft sind.
-- **Schnellerfassung** (oben in der Belegliste): Rechnung ohne PDF, z. B. Spesen. Element, Text, Betrag eingeben und **Enter** drücken.
+- Im Detail-Panel eines Elements öffnet **Beleg erfassen** das Formular mit diesem Element; **In Belegliste** zeigt die Belege des Elements (der Filter steht in der Adresse und lässt sich als Link speichern).
+- **Schnellerfassung** (oben in der Belegliste, oder im Cockpit **Schnellerfassung**): Rechnung ohne PDF, z. B. Spesen. Element, Text, Betrag eingeben und **Enter** drücken.
 - **Split**: mit **+ Position** auf mehrere Elemente verteilen, nach Netto-Betrag oder nach Anteil %. Die Summe muss auf den Rappen aufgehen; **Rest** füllt die Differenz.
 - **EUR-Belege**: Kurs von Hand eingeben; die Umrechnung in CHF erfolgt auf den Rappen genau.
-- **Rechnung zu Bestellung**: Bestellung verknüpfen. Gebucht werden darf nur auf Elemente der Bestellung (wie in SAP). Bei der Bestellung setzt **erledigt** das Rest-Obligo auf 0.
+- **Rechnung zu Bestellung**: in der Bestellung **Rechnung zu dieser Bestellung** wählen (Lieferant, Währung, MWST und Elemente sind vorbelegt) oder im Formular die Bestellung verknüpfen. Gebucht werden darf nur auf Elemente der Bestellung (wie in SAP). Bei der Bestellung setzt **erledigt** das Rest-Obligo auf 0.
 - **Warnungen** blockieren nicht. Beispiele: möglicher Duplikat (gleicher Lieferant + gleiche Beleg-Nr.), **Budget überschritten** auf einem Element, Rechnung ohne Verknüpfung, obwohl beim selben Lieferanten eine offene Bestellung besteht. Ein zweiter Klick auf **Speichern** bestätigt sie; die Bestätigung steht im Änderungsprotokoll.
 - PDFs werden als `dokumente/<Datum>_<Typ>_<Lieferant>_<Nr>.pdf` abgelegt und bleiben erhalten, auch wenn der Beleg gelöscht wird.
 

@@ -11,11 +11,23 @@ export type Route =
   | { seite: 'lieferanten' }
   | { seite: 'personen'; person?: string }
   | { seite: 'geplant'; modul: string }
-  | { seite: 'projekt'; ordner: string; ansicht: ProjektAnsicht; element?: string; beleg?: string; monat?: string };
+  | {
+      seite: 'projekt';
+      ordner: string;
+      ansicht: ProjektAnsicht;
+      /** baum: gewähltes Element; belege (Liste): Elementfilter; belege/neu: vorbelegtes Element */
+      element?: string;
+      beleg?: string;
+      monat?: string;
+      /** belege/neu: Rechnung zu dieser Bestellung vorbelegen */
+      bestellung?: string;
+    };
 
 /** Liest einen Hash; alte Adressen (Phase 1–4: #/uebersicht, #/vorlagen, #/p/x/baum|belege|personal) werden umgedeutet. */
 export function parseHash(h: string): Route {
-  const t = h.replace(/^#\/?/, '').split('/').map((x) => {
+  const [pfad = '', query = ''] = h.replace(/^#\/?/, '').split('?');
+  const q = new URLSearchParams(query);
+  const t = pfad.split('/').map((x) => {
     try {
       return decodeURIComponent(x);
     } catch {
@@ -24,7 +36,11 @@ export function parseHash(h: string): Route {
   });
   const p = (ordner: string, ansicht: ProjektAnsicht, zusatz?: string): Route => {
     const z = zusatz || undefined;
-    if (ansicht === 'belege') return { seite: 'projekt', ordner, ansicht, ...(z ? { beleg: z } : {}) };
+    if (ansicht === 'belege') {
+      const el = q.get('element');
+      const best = q.get('bestellung');
+      return { seite: 'projekt', ordner, ansicht, ...(z ? { beleg: z } : {}), ...(el ? { element: el } : {}), ...(best && z === 'neu' ? { bestellung: best } : {}) };
+    }
     if (ansicht === 'personal') return { seite: 'projekt', ordner, ansicht, ...(z ? { monat: z } : {}) };
     if (ansicht === 'baum') return { seite: 'projekt', ordner, ansicht, ...(z ? { element: z } : {}) };
     return { seite: 'projekt', ordner, ansicht };
@@ -78,8 +94,13 @@ export function routeZuHash(r: Route): string {
       switch (r.ansicht) {
         case 'baum':
           return `${basis}/kosten${r.element ? '/' + e(r.element) : ''}`;
-        case 'belege':
-          return `${basis}/kosten/belege${r.beleg ? '/' + e(r.beleg) : ''}`;
+        case 'belege': {
+          const q = new URLSearchParams();
+          if (r.element) q.set('element', r.element);
+          if (r.bestellung && r.beleg === 'neu') q.set('bestellung', r.bestellung);
+          const qs = q.toString();
+          return `${basis}/kosten/belege${r.beleg ? '/' + e(r.beleg) : ''}${qs ? '?' + qs : ''}`;
+        }
         case 'personal':
           return `${basis}/kosten/personal${r.monat ? '/' + e(r.monat) : ''}`;
         default:

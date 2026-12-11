@@ -25,8 +25,54 @@
   });
 
   const r = $derived(app.route);
+
+  /**
+   * 5b Tastenkürzel (nur ausserhalb von Eingabefeldern, ohne Strg/Alt/Cmd):
+   * / Suche · B Beleg erfassen · S Schnellerfassung · C Cockpit · K Kosten · ? Kurzanleitung
+   */
+  function kuerzel(e: KeyboardEvent) {
+    if (app.phase !== 'bereit' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (document.querySelector('dialog[open]')) return;
+    const o = r.seite === 'projekt' ? r.ordner : app.letzterOrdner;
+    const projekt = (ansicht: 'cockpit' | 'baum') => o && app.gehe({ seite: 'projekt', ordner: o, ansicht });
+    switch (e.key) {
+      case '/':
+        document.querySelector<HTMLInputElement>('input[aria-label="Globale Suche"]')?.focus();
+        break;
+      case 'b':
+      case 'B':
+        if (!o) return;
+        app.gehe({ seite: 'projekt', ordner: o, ansicht: 'belege', beleg: 'neu' });
+        break;
+      case 's':
+      case 'S':
+        if (!o) return;
+        app.schnellerfassung(o);
+        break;
+      case 'c':
+      case 'C':
+        if (!o) return;
+        projekt('cockpit');
+        break;
+      case 'k':
+      case 'K':
+        if (!o) return;
+        projekt('baum');
+        break;
+      case '?':
+        app.gehe({ seite: 'hilfe' });
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
   const pd = $derived(app.aktivesProjekt);
 </script>
+
+<svelte:window onkeydown={kuerzel} />
 
 {#if app.phase !== 'bereit'}
   <Start />
@@ -68,9 +114,9 @@
           {#key `${pd.ordner}|${r.monat ?? ''}`}<Personalkosten {pd} monat={r.monat} />{/key}
         {:else}
           {#if r.beleg}
-            {#key r.beleg}<BelegErfassen {pd} belegId={r.beleg} />{/key}
+            {#key `${r.beleg}|${r.bestellung ?? ''}|${r.element ?? ''}`}<BelegErfassen {pd} belegId={r.beleg} bestellungVorgabe={r.bestellung} elementVorgabe={r.element} />{/key}
           {:else}
-            <Belege {pd} />
+            {#key pd.ordner}<Belege {pd} element={r.element} />{/key}
           {/if}
         {/if}
       {/if}

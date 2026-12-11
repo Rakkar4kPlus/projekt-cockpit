@@ -36,7 +36,12 @@
     summe,
   } from '../../domain/money';
 
-  let { pd, belegId }: { pd: ProjektDaten; belegId?: string } = $props();
+  let {
+    pd,
+    belegId,
+    bestellungVorgabe,
+    elementVorgabe,
+  }: { pd: ProjektDaten; belegId?: string; bestellungVorgabe?: string; elementVorgabe?: string } = $props();
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   const bestehend = $derived(belegId && belegId !== 'neu' ? pd.belege.belege.find((b) => b.id === belegId) : undefined);
@@ -93,7 +98,25 @@
     leeren();
     const b = bestehend;
     if (b) fuellen(b);
+    else vorbelegen();
   });
+
+  /** 5b: neue Rechnung zu einer Bestellung bzw. auf ein Element (aus Strukturbaum/Bestellung aufgerufen). */
+  function vorbelegen() {
+    const best = bestellungVorgabe ? pd.belege.belege.find((x) => x.id === bestellungVorgabe && x.typ === 'bestellung') : undefined;
+    if (best) {
+      typ = 'rechnung';
+      lieferantText = lieferanten.find((l) => l.id === best.lieferantId)?.name ?? '';
+      waehrung = best.waehrung;
+      if (best.kursMikro) kurs = formatKurs(best.kursMikro);
+      setzeSatz(best.mwstSatzBp);
+      bestellungId = best.id;
+      zeilen = best.positionen.map((p) => ({ elementId: p.elementId, wert: '' }));
+      if (best.offerteId) offerteId = best.offerteId;
+    } else if (elementVorgabe && pd.projekt.elemente.some((e) => e.id === elementVorgabe)) {
+      zeilen = [{ elementId: elementVorgabe, wert: '' }];
+    }
+  }
 
   function standardSatz(): string {
     return (saetze.find((s) => s.standard) ?? saetze[0])?.code ?? 'frei';
@@ -534,6 +557,11 @@
 >
   {#snippet aktionen()}
     <button class="btn" onclick={() => app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' })}>Zur Liste</button>
+    {#if bestehend?.typ === 'bestellung' && !bestehend.bestellungErledigt}
+      <a class="btn btn-primary" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: 'neu', bestellung: bestehend.id })}>
+        <Icon name="plus" /> Rechnung zu dieser Bestellung
+      </a>
+    {/if}
     {#if bestehend}<button class="btn btn-danger" onclick={loeschen}><Icon name="trash" /> Löschen</button>{/if}
   {/snippet}
 </Seitenkopf>

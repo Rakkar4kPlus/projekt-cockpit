@@ -324,9 +324,14 @@
   <section>
     <div class="belege-kopf">
       <h3>Belege ({belege.length})</h3>
-      <button class="btn btn-sm" onclick={() => { app.belegFilterElement = elementId; app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' }); }} title="Belegliste mit diesem Element (inkl. Unterelemente) gefiltert öffnen">
+      <button class="btn btn-sm" onclick={() => app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', element: elementId })} title="Belegliste mit diesem Element (inkl. Unterelemente) gefiltert öffnen">
         <Icon name="list" size={14} /> In Belegliste
       </button>
+      {#if blatt}
+        <a class="btn btn-sm" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: 'neu', element: elementId })} title="Neuen Beleg auf dieses Element erfassen">
+          <Icon name="plus" size={14} /> Beleg erfassen
+        </a>
+      {/if}
     </div>
     {#if belege.length === 0}
       <p class="hinweis">Keine Belege direkt auf diesem Element.</p>
@@ -511,6 +516,9 @@
     display: flex;
     gap: var(--sp-2);
     flex-wrap: wrap;
+  }
+  .belege-kopf h3 {
+    flex: 1;
   }
   .belege-kopf {
     display: flex;

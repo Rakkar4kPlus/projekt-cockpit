@@ -8,9 +8,9 @@
   import DetailPanel from '../components/DetailPanel.svelte';
   import { app } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
-  import { baueIndex, effektiverStatus } from '../../domain/struktur';
+  import { baueIndex, effektiverStatus, elementAendern } from '../../domain/struktur';
   import { formatBetrag, formatQuote, STATUS_TEXT } from '../format';
-  import { formatProzentBp } from '../../domain/money';
+  import { formatProzentBp, parseBetrag } from '../../domain/money';
 
   let { pd, elementId }: { pd: ProjektDaten; elementId?: string } = $props();
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
@@ -21,6 +21,9 @@
   let nurAuffaellige = $state(false);
   let fokusId = $state<string | null>(null);
   let tabelle: HTMLTableElement | undefined = $state();
+  /** 5b/K3: Suche nach Nummer (auch Kurznummer «789.10») oder Bezeichnung */
+  let suche = $state('');
+  const q = $derived(suche.trim().toLowerCase());
 
   /** Sichtbare Zeilen: Eltern zugeklappt → Kinder verborgen. */
   const zeilen = $derived.by(() => {
@@ -29,10 +32,16 @@
       const k = kz.get(id);
       return !!k && (k.ampel === 'orange' || k.ampel === 'rot' || (k.abweichung !== undefined && k.abweichung !== 0));
     };
+    const passt = (id: string) => {
+      const e = idx.byId.get(id);
+      return !!e && `${e.nummer} ${e.bezeichnung}`.toLowerCase().includes(q);
+    };
+    const filtern = nurAuffaellige || q !== '';
     const relevant = new Set<string>();
-    if (nurAuffaellige) {
+    if (filtern) {
       for (const e of idx.reihenfolge) {
-        if (!auffaellig(e.id)) continue;
+        if (nurAuffaellige && !auffaellig(e.id)) continue;
+        if (q && !passt(e.id)) continue;
         let p: string | null = e.id;
         while (p) {
           relevant.add(p);
@@ -41,10 +50,10 @@
       }
     }
     const lauf = (id: string, ebene: number) => {
-      if (nurAuffaellige && !relevant.has(id)) return;
+      if (filtern && !relevant.has(id)) return;
       const blatt = idx.istBlatt(id);
       out.push({ id, ebene, blatt });
-      if (!zu.has(id)) for (const c of idx.kinder.get(id) ?? []) lauf(c.id, ebene + 1);
+      if (q || !zu.has(id)) for (const c of idx.kinder.get(id) ?? []) lauf(c.id, ebene + 1);
     };
     if (idx.wurzel) lauf(idx.wurzel.id, 1);
     return out;
@@ -68,6 +77,64 @@
   }
   function alleZu() {
     zu = new Set(idx.reihenfolge.filter((e) => !idx.istBlatt(e.id) && e.parentId !== null).map((e) => e.id));
+  }
+
+  // ---- 5b: Budget direkt in der Tabelle (Doppelklick oder F2; Enter/Tab = speichern und nächstes Blatt, Esc = abbrechen)
+  let edit = $state<{ id: string; text: string } | null>(null);
+  let editFeld: HTMLInputElement | undefined = $state();
+
+  function budgetStart(id: string) {
+    if (!idx.istBlatt(id)) return;
+    const e = idx.byId.get(id);
+    if (!e) return;
+    edit = { id, text: formatBetrag(e.budgetOriginalRp ?? 0) };
+    queueMicrotask(() => {
+      editFeld?.focus();
+      editFeld?.select();
+    });
+  }
+
+  async function budgetUebernehmen(richtung: -1 | 0 | 1) {
+    const ed = edit;
+    if (!ed) return;
+    const rp = parseBetrag(ed.text);
+    if (rp === null || rp < 0) {
+      app.melde('fehler', `Budget: ungültiger Betrag «${ed.text}» (z. B. 145'000.00)`);
+      editFeld?.focus();
+      return;
+    }
+    const e = idx.byId.get(ed.id);
+    edit = null;
+    if (e && rp !== (e.budgetOriginalRp ?? 0)) {
+      const ok = await app.aendereProjekt(
+        pd.ordner,
+        (p) => ({ ...p, elemente: elementAendern(p.elemente, ed.id, { budgetOriginalRp: rp }) }),
+        [{ objekt: 'budget', objektId: ed.id, aktion: 'budget-geaendert', alt: { budgetOriginalRp: e.budgetOriginalRp }, neu: { budgetOriginalRp: rp } }],
+      );
+      if (!ok) return;
+    }
+    if (richtung === 0) return fokussiere(ed.id);
+    const blaetter = zeilen.filter((z) => z.blatt);
+    const i = blaetter.findIndex((z) => z.id === ed.id);
+    const naechstes = blaetter[i + richtung];
+    if (naechstes) budgetStart(naechstes.id);
+    else fokussiere(ed.id);
+  }
+
+  function budgetTaste(ev: KeyboardEvent) {
+    ev.stopPropagation(); // Zeilen-Tastatursteuerung nicht auslösen
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      void budgetUebernehmen(ev.shiftKey ? -1 : 1);
+    } else if (ev.key === 'Tab') {
+      ev.preventDefault();
+      void budgetUebernehmen(ev.shiftKey ? -1 : 1);
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      const id = edit?.id;
+      edit = null;
+      if (id) fokussiere(id);
+    }
   }
 
   function fokussiere(id: string) {
@@ -110,6 +177,9 @@
       case ' ':
         waehle(z.id);
         break;
+      case 'F2':
+        budgetStart(z.id);
+        break;
       default:
         return;
     }
@@ -126,9 +196,10 @@
   <button class="btn" onclick={alleAuf}><Icon name="expand" /> Alle auf</button>
   <button class="btn" onclick={alleZu}><Icon name="collapse" /> Alle zu</button>
   <span class="trenner"></span>
+  <input class="suche" type="search" bind:value={suche} placeholder="Element suchen, z. B. 789.10" aria-label="Element suchen (Nummer oder Bezeichnung)" />
   <label class="check"><input type="checkbox" bind:checked={nurAuffaellige} /> nur Abweichungen / Ampel ≠ grün</label>
   <span class="info hinweis">
-    Beträge CHF <strong>{app.config?.vergleichsbasis}</strong> · Rest = Budget − Obligo − Ist · % = (Obligo + Ist) / Budget
+    CHF <strong>{app.config?.vergleichsbasis}</strong> · % = (Obligo + Ist) / Budget · Budget: Klick auf Betrag oder F2
   </span>
 </div>
 
@@ -191,7 +262,30 @@
                 </span>
               {/if}
             </td>
-            <td class="num">{formatBetrag(k.budget)}</td>
+            <td
+              class="num"
+              class:budget-edit={z.blatt}
+              onclick={(ev) => {
+                if (!z.blatt) return;
+                ev.stopPropagation(); // Klick auf den Betrag eines Blatts = direkt erfassen (Panel bleibt zu)
+                budgetStart(z.id);
+              }}
+              title={z.blatt ? 'Klick oder F2: Budget direkt erfassen' : undefined}
+            >
+              {#if edit && edit.id === z.id}
+                <input
+                  class="num budget-feld"
+                  bind:this={editFeld}
+                  bind:value={edit.text}
+                  inputmode="decimal"
+                  aria-label="Originalbudget {e.nummer}"
+                  title={e.nachtraege?.length ? 'Originalbudget; Nachträge im Detail-Panel' : undefined}
+                  onkeydown={budgetTaste}
+                  onclick={(ev) => ev.stopPropagation()}
+                  onblur={() => edit?.id === z.id && budgetUebernehmen(0)}
+                />
+              {:else}{formatBetrag(k.budget)}{/if}
+            </td>
             <td class="num muted">{k.offeriert ? formatBetrag(k.offeriert) : '–'}</td>
             <td class="num">{formatBetrag(k.obligo)}</td>
             <td class="num">{formatBetrag(k.ist)}</td>
@@ -239,6 +333,19 @@
 <style>
   .ampel {
     white-space: nowrap;
+  }
+  .suche {
+    height: 32px;
+    width: 220px;
+  }
+  .budget-edit {
+    cursor: text;
+  }
+  .budget-feld {
+    width: 120px;
+    height: 26px;
+    padding: 0 6px;
+    text-align: right;
   }
   .rote-blaetter {
     margin-left: 4px;

@@ -45,7 +45,8 @@
 <Seitenkopf pfad={projektPfad(pp)} titel={`${pd.projekt.projektNr} · ${pd.projekt.bezeichnung}`} testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <a class="btn" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' })}><Icon name="tree" /> Kosten</a>
-    <a class="btn btn-primary" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' })}><Icon name="plus" /> Beleg erfassen</a>
+    <button class="btn" onclick={() => app.schnellerfassung(pd.ordner)} title="Rechnung ohne PDF, z. B. Spesen">Schnellerfassung</button>
+    <a class="btn btn-primary" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: 'neu' })} title="Taste B"><Icon name="plus" /> Beleg erfassen</a>
   {/snippet}
 </Seitenkopf>
 

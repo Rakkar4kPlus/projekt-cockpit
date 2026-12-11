@@ -66,9 +66,9 @@ class AppZustand {
   meldungen = $state<Meldung[]>([]);
   konflikt = $state<KonfliktAnfrage | null>(null);
   jetzt = $state(new Date());
-  /** Elementfilter der Belegliste (z. B. aus dem Strukturbaum gesetzt) */
-  belegFilterElement = $state<string | null>(null);
   letzterOrdner = $state<string | null>(null);
+  /** Belegliste soll beim Öffnen die Schnellerfassung fokussieren */
+  fokusSchnell = $state(false);
   private handle: FileSystemDirectoryHandle | null = null;
   private meldungNr = 0;
 
@@ -213,6 +213,18 @@ class AppZustand {
     if (location.hash !== h) history.replaceState(history.state, '', h);
     this.route = r;
     if (r.seite === 'projekt') this.letzterOrdner = r.ordner;
+  }
+
+  schnellerfassung(ordner: string): void {
+    this.fokusSchnell = true;
+    this.gehe({ seite: 'projekt', ordner, ansicht: 'belege' });
+  }
+
+  /** Adresse ersetzen ohne Verlaufseintrag (z. B. Filter in der URL nachführen). */
+  ersetze(r: Route): void {
+    const h = routeZuHash(r);
+    if (location.hash !== h) history.replaceState(history.state, '', h);
+    this.route = r;
   }
 
   gehe(r: Route): void {

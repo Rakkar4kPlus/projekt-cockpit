@@ -11,7 +11,7 @@
   import { betraegeAusBrutto, betraegeAusNetto, normalisiere, positionenNachNetto, pruefeBeleg, TYP_TEXT } from '../../domain/beleg';
   import { formatBetrag, formatDatum, formatProzentBp, heuteIso, parseBetrag, parseDatum, summe, zeitstempel } from '../../domain/money';
 
-  let { pd }: { pd: ProjektDaten } = $props();
+  let { pd, element }: { pd: ProjektDaten; element?: string } = $props();
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   const idx = $derived(baueIndex(pd.projekt.elemente));
@@ -24,7 +24,8 @@
   // ------------------------------------------------------------------ Filter + Sortierung
   let fTyp = $state<'' | BelegTyp>('');
   let fLief = $state('');
-  let fElement = $state(app.belegFilterElement ?? '');
+  // svelte-ignore state_referenced_locally
+  let fElement = $state(element ?? '');
   let fVon = $state('');
   let fBis = $state('');
   let fText = $state('');
@@ -33,7 +34,15 @@
   let sortAuf = $state(false);
 
   $effect(() => {
-    app.belegFilterElement = fElement || null;
+    if (!app.fokusSchnell) return;
+    app.fokusSchnell = false;
+    queueMicrotask(() => document.getElementById('sb-el')?.focus());
+  });
+
+  // Elementfilter in der Adresse nachführen (Link teilbar, «Zurück» behält den Filter)
+  $effect(() => {
+    const el = fElement || undefined;
+    if (el !== element) app.ersetze({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', ...(el ? { element: el } : {}) });
   });
 
   function zahlStatus(b: Beleg): { text: string; klasse: string; key: string } {
