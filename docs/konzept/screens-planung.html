@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planung – Projekt-Cockpit (Entwurf P1, Testdaten)</title>
+<style>
+/* ===== Design-Tokens (identisch mit src/ui/styles.css / 02-designsystem.md) ===== */
+:root{
+  --c-header:#34507A; --c-header-muted:#B5C3D6;
+  --c-sidebar:#1F3550; --c-sidebar-text:#C9D3E0; --c-sidebar-muted:#8FA0B6;
+  --c-sidebar-hover:#28415F; --c-sidebar-active:#2E4A6E;
+  --c-bg:#F5F7FA; --c-surface:#FFFFFF; --c-surface-alt:#F9FAFC; --c-surface-sunken:#E9EDF2;
+  --c-border:#D9DFE7; --c-border-strong:#8592A3;
+  --c-text:#1A2433; --c-text-muted:#5A6878;
+  --c-primary:#1F5FAF; --c-primary-hover:#184C8C; --c-primary-soft:#E8F0FB;
+  --c-ok:#2E8540; --c-ok-text:#1E7B3A; --c-ok-soft:#E7F4EA;
+  --c-warn:#D97706; --c-warn-text:#A15C00; --c-warn-soft:#FDF0DC;
+  --c-danger:#C62828; --c-danger-text:#B3261E; --c-danger-soft:#FCE8E6;
+  --c-check-bg:#FFF4C2; --c-check-text:#7A5A00; --c-check-border:#8A6700;
+  --c-focus:#1F5FAF; --c-focus-on-dark:#FFFFFF;
+  --c-s1:#2F5D9E;
+  /* neu Modul 2 (Planung) */
+  --c-bar-fill:#C9D9F0;      /* Balken Rest (Grafik, Rand --c-s1 trägt den Kontrast 6.6:1) */
+  --c-bar-done:#2F5D9E;      /* erledigter Anteil = --c-s1 */
+  --c-phase:#34507A;         /* Sammelbalken Phase, Weiss 8.16:1 */
+  --c-weekend:#EEF1F5;       /* Wochenend-Schattierung (dekorativ) */
+  --c-today:#1F5FAF;         /* Heute-Linie = Primary (rot bleibt für Verzug reserviert) */
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Liberation Mono",monospace;
+  --fs-xs:11px; --fs-sm:12px; --fs-table:13px; --fs-base:14px; --fs-md:16px; --fs-xl:24px; --fs-kpi:26px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
+  --r-sm:4px; --r-md:6px; --r-lg:8px; --r-pill:999px;
+  --h-header:52px; --w-sidebar:256px; --h-grow:28px; --w-gleft:624px; --w-panel:460px;
+  --shadow-float:0 8px 24px rgba(26,36,51,.16),0 1px 3px rgba(26,36,51,.12);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:var(--fs-base)/1.4 var(--font);color:var(--c-text);background:var(--c-bg);min-width:1280px;overflow:hidden}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tab-n{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:12px}
+.muted{color:var(--c-text-muted)}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+:focus{outline:none}
+:focus-visible,.fokus{outline:2px solid var(--c-focus);outline-offset:2px}
+.skip{position:absolute;left:8px;top:-40px;background:#fff;color:var(--c-primary);padding:8px 12px;z-index:100;border-radius:var(--r-sm)}
+.skip:focus{top:8px}
+a{color:var(--c-primary)}
+button,input,select,textarea{font:inherit;color:inherit}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+svg.i.s{width:14px;height:14px;vertical-align:-2px}
+
+/* ===== Kopfzeile ===== */
+.topbar{height:var(--h-header);background:var(--c-header);color:#fff;display:flex;align-items:center;gap:var(--sp-3);padding:0 var(--sp-4)}
+.topbar :focus-visible{outline-color:var(--c-focus-on-dark)}
+.tb-home{width:34px;height:34px;display:grid;place-items:center;border-radius:var(--r-md);color:#fff;background:transparent;border:0}
+.tb-home svg.i{width:20px;height:20px}
+.tb-title{font-weight:600;font-size:var(--fs-md)}
+.draft{font-size:var(--fs-xs);font-weight:600;background:var(--c-check-bg);color:var(--c-check-text);border-radius:var(--r-pill);padding:1px 8px;margin-left:var(--sp-2)}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:#fff;border-radius:var(--r-md);height:34px;padding:0 10px;width:360px;color:var(--c-text-muted)}
+.search input{border:0;width:100%;background:transparent;color:var(--c-text)}
+.search input::placeholder{color:var(--c-text-muted)}
+.avatar{width:34px;height:34px;border-radius:50%;background:#2E8540;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;border:2px solid #fff}
+
+/* ===== Seitenleiste ===== */
+.shell{display:flex;height:calc(100vh - var(--h-header))}
+.sb{width:var(--w-sidebar);flex:none;background:var(--c-sidebar);color:var(--c-sidebar-text);display:flex;flex-direction:column;overflow:auto}
+.sb :focus-visible{outline-color:var(--c-focus-on-dark);outline-offset:-2px}
+.sb-head{padding:var(--sp-5) var(--sp-5) var(--sp-4);border-bottom:1px solid #2E4A6E;margin:0 var(--sp-2)}
+.sb-head{padding-left:12px;padding-right:12px}
+.sb-title{color:#fff;font-weight:700;font-size:var(--fs-md)}
+.sb-sub{color:var(--c-sidebar-muted);font-size:var(--fs-sm)}
+.sb-group{padding:var(--sp-3) var(--sp-2) 0}
+.sb-group h2{font-size:var(--fs-xs);font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--c-sidebar-muted);margin:var(--sp-2) 12px var(--sp-2)}
+.sb ul{list-style:none;margin:0;padding:0}
+.nav{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:var(--r-md);color:var(--c-sidebar-text);text-decoration:none;min-height:34px;white-space:nowrap;overflow:hidden}
+.nav:hover{background:var(--c-sidebar-hover);color:#fff}
+.nav[aria-current="page"]{background:var(--c-sidebar-active);color:#fff;font-weight:600}
+.nav .badge{margin-left:auto;font-size:var(--fs-xs);background:var(--c-sidebar-active);color:var(--c-sidebar-text);border-radius:var(--r-pill);padding:1px 7px;font-variant-numeric:tabular-nums}
+.nav .badge.warn{background:#5C3B12;color:#FFE2B8}
+.nav .trunc{overflow:hidden;text-overflow:ellipsis}
+.nav b{color:#fff}
+.sub{margin-left:22px;padding-left:6px;border-left:1px solid #34507A}
+.nav.planned{color:var(--c-sidebar-muted)}
+.nav.planned .pl{margin-left:auto;font-size:var(--fs-xs);font-style:italic;border:1px solid var(--c-sidebar-muted);border-radius:var(--r-pill);padding:0 6px}
+.sb-bottom{margin-top:auto;padding:var(--sp-2)}
+.sb-foot{padding:var(--sp-3) var(--sp-5);border-top:1px solid #2E4A6E;font-size:var(--fs-sm);margin:0 var(--sp-2)}
+.sb-foot .st{display:flex;align-items:center;gap:6px;color:#fff}
+.dot{width:8px;height:8px;border-radius:50%;background:#4CC26A;display:inline-block}
+.sb-foot .data{color:var(--c-sidebar-muted);margin-top:2px}
+
+/* ===== Inhalt ===== */
+main{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column}
+.view{display:none;flex:1;min-height:0;flex-direction:column;padding:var(--sp-5) var(--sp-6) var(--sp-5)}
+.view.active{display:flex}
+.crumb{font-size:var(--fs-sm);color:var(--c-text-muted);margin-bottom:var(--sp-1)}
+.crumb a{color:var(--c-text-muted);text-decoration:none}
+.titlerow{display:flex;align-items:center;gap:var(--sp-3);min-height:38px}
+h1{font-size:var(--fs-xl);font-weight:700;margin:0;display:flex;align-items:center;gap:var(--sp-3)}
+.titlerow .acts{margin-left:auto;display:flex;gap:var(--sp-2)}
+.pille{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:var(--r-pill);font-size:var(--fs-xs);font-weight:600;border:1px solid transparent;white-space:nowrap;line-height:18px}
+.pille-test{background:var(--c-check-bg);color:var(--c-check-text);border-color:var(--c-check-border)}
+.pille-neu{background:var(--c-check-bg);color:var(--c-check-text);border-color:var(--c-check-border);font-weight:600}
+.tabs+.toolbar{margin-top:12px}
+.tabs{display:flex;gap:var(--sp-2);border-bottom:1px solid var(--c-border);margin-top:var(--sp-3)}
+.tab{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;color:var(--c-text-muted);text-decoration:none;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--c-primary);border-bottom-color:var(--c-primary)}
+.tab .cnt{font-size:var(--fs-xs);background:var(--c-surface-sunken);color:var(--c-text-muted);border-radius:var(--r-pill);padding:0 7px;font-weight:600}
+.kv{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:var(--fs-sm);color:var(--c-text-muted);padding:8px 0 10px;border-bottom:1px solid var(--c-border);margin-bottom:var(--sp-3);align-items:center}
+.kv b{color:var(--c-text);font-variant-numeric:tabular-nums;margin-left:4px}
+.kv .d{color:var(--c-danger-text);font-weight:700}
+.kv .w{color:var(--c-warn-text);font-weight:700}
+
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--c-border-strong);border-radius:var(--r-md);background:var(--c-surface);color:var(--c-text);cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--c-surface-alt)}
+.btn.primary{background:var(--c-primary);border-color:var(--c-primary);color:#fff}
+.btn.sm{height:28px;padding:0 8px;font-size:var(--fs-sm)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--c-surface-sunken)}
+.btn.icon{width:28px;padding:0;justify-content:center}
+.seg{display:inline-flex;border:1px solid var(--c-border-strong);border-radius:var(--r-md);overflow:hidden;height:34px}
+.seg a{display:inline-flex;align-items:center;padding:0 12px;color:var(--c-text);text-decoration:none;font-size:var(--fs-base);border-left:1px solid var(--c-border-strong)}
+.seg a:first-child{border-left:0}
+.seg a[aria-checked="true"]{background:var(--c-primary);color:#fff;font-weight:600}
+.sep{width:1px;height:24px;background:var(--c-border);margin:0 4px}
+.toolbar{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3);flex-wrap:wrap}
+.toolbar .right{margin-left:auto;font-size:var(--fs-sm);color:var(--c-text-muted)}
+.lbl{font-size:var(--fs-sm);color:var(--c-text-muted);font-weight:600}
+
+.karte{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-lg)}
+.karte-kopf{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border-bottom:1px solid var(--c-border)}
+.karte-kopf h2{font-size:var(--fs-md);margin:0}
+.karte-kopf .rlink{margin-left:auto;font-size:var(--fs-sm)}
+
+/* ===== Formular ===== */
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f>label,.f>.label{font-size:var(--fs-sm);color:var(--c-text-muted);font-weight:600}
+.inp{height:32px;padding:0 8px;border:1px solid var(--c-border-strong);border-radius:var(--r-md);background:#fff;min-width:0;width:100%}
+.inp.ro{background:var(--c-surface-alt);border-style:dashed}
+select.inp{padding-right:4px}
+textarea.inp{height:auto;padding:6px 8px;resize:vertical}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-base);white-space:nowrap}
+.chk input{width:16px;height:16px;accent-color:var(--c-primary);margin:0}
+
+/* ===== Gantt ===== */
+.gcard{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.gwrap{flex:1;min-height:0;overflow:auto;position:relative}
+.gg{display:grid;grid-template-rows:44px auto}
+.g-hl{position:sticky;top:0;left:0;z-index:7;background:var(--c-surface-alt);border-bottom:1px solid var(--c-border);border-right:1px solid var(--c-border-strong)}
+.g-hr{position:sticky;top:0;z-index:5;background:var(--c-surface-alt);border-bottom:1px solid var(--c-border);overflow:hidden}
+.g-bl{position:sticky;left:0;z-index:6;background:var(--c-surface);border-right:1px solid var(--c-border-strong)}
+.g-br{position:relative}
+.grow{display:grid;grid-template-columns:36px minmax(0,1fr) 62px 84px 84px 32px 52px 58px;align-items:center;height:var(--h-grow);border-bottom:1px solid #EDF0F4;font-size:var(--fs-table);padding-right:6px}
+.grow>*{padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-hl .grow{height:44px;align-items:end;padding-bottom:6px;font-size:var(--fs-sm);font-weight:600;color:var(--c-text-muted);border:0}
+.grow .nr{font-variant-numeric:tabular-nums;color:var(--c-text-muted)}
+.grow.phase{background:#F4F6F9;font-weight:700}
+.grow.phase .nr{color:var(--c-text)}
+.grow.sel{background:var(--c-primary-soft);box-shadow:inset 3px 0 0 var(--c-primary)}
+.grow .bz{display:flex;align-items:center;gap:5px}
+.grow .bz span.t{overflow:hidden;text-overflow:ellipsis}
+.chev{color:var(--c-text-muted);flex:none}
+.kz{display:inline-grid;place-items:center;min-width:26px;height:20px;border-radius:10px;background:var(--c-surface-sunken);font-size:var(--fs-xs);font-weight:700;color:var(--c-text);padding:0 5px}
+.ms-ic{width:10px;height:10px;transform:rotate(45deg);background:var(--c-text);flex:none;margin:0 3px}
+.ic-d{color:var(--c-danger-text)} .ic-w{color:var(--c-warn-text)} .ic-ok{color:var(--c-ok-text)}
+.ghd{position:absolute;left:0;right:0;height:22px;font-size:var(--fs-xs);color:var(--c-text-muted)}
+.ghd>div{position:absolute;top:0;height:22px;line-height:22px;border-left:1px solid var(--c-border);padding-left:5px;white-space:nowrap;overflow:hidden}
+.ghd.top>div{font-weight:600;color:var(--c-text)}
+.ghd>div.cur{background:var(--c-primary-soft);color:var(--c-primary);font-weight:700}
+.today-tag{position:absolute;top:2px;transform:translateX(-50%);background:var(--c-today);color:#fff;font-size:10px;font-weight:700;border-radius:3px;padding:0 4px;line-height:16px;z-index:2;white-space:nowrap}
+.today-tri{position:absolute;bottom:0;transform:translateX(-50%);border:6px solid transparent;border-bottom-color:var(--c-today);border-top:0;z-index:2}
+.rl{position:absolute;left:0;right:0;height:var(--h-grow);border-bottom:1px solid #EDF0F4}
+.rl.phase{background:rgba(31,53,80,.035)}
+.rl.sel{background:rgba(31,95,175,.10)}
+.bar{position:absolute;height:14px;border-radius:3px;background:var(--c-bar-fill);border:1px solid var(--c-bar-done);overflow:hidden;z-index:1}
+.bar>i{position:absolute;left:0;top:0;bottom:0;background:var(--c-bar-done)}
+.bar.late{border:2px solid var(--c-danger);top:7px;height:16px}
+.bar.ghost{background:transparent;border:1.5px dashed var(--c-text-muted);z-index:0}
+.bar.prev{background:rgba(31,95,175,.08);border:2px dashed var(--c-primary);z-index:0}
+.pbar{position:absolute;height:8px;background:var(--c-phase);z-index:1}
+.pbar::before,.pbar::after{content:"";position:absolute;top:6px;border:5px solid transparent;border-top-color:var(--c-phase)}
+.pbar::before{left:0;border-left-color:var(--c-phase)}
+.pbar::after{right:0;border-right-color:var(--c-phase)}
+.ms{position:absolute;top:9px;width:12px;height:12px;transform:rotate(45deg);background:var(--c-text);z-index:1;border:1px solid #fff}
+.ms.ghost{background:transparent;border:1.5px dashed var(--c-text-muted)}
+.ms.prev{background:var(--c-primary-soft);border:2px dashed var(--c-primary)}
+.blab{position:absolute;top:7px;font-size:var(--fs-xs);color:var(--c-text-muted);white-space:nowrap;line-height:16px;z-index:1;display:flex;align-items:center;gap:3px}
+.blab.d{color:var(--c-danger-text);font-weight:700;background:rgba(255,255,255,.85);padding-right:3px}
+.blab.w{color:var(--c-warn-text);font-weight:700;background:rgba(255,255,255,.85);padding-right:3px}
+.blab.p{color:var(--c-primary);font-weight:700;background:rgba(255,255,255,.85);padding-right:3px}
+.blab.ok{color:var(--c-ok-text)}
+.tline{position:absolute;top:0;bottom:0;width:2px;background:var(--c-today);z-index:2;opacity:.9}
+svg.deps{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:1}
+.glegend{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:8px 14px;border-top:1px solid var(--c-border);font-size:var(--fs-sm);color:var(--c-text-muted);background:var(--c-surface-alt)}
+.glegend span{display:inline-flex;align-items:center;gap:6px}
+.lg-bar{width:28px;height:12px;border:1px solid var(--c-bar-done);background:linear-gradient(90deg,var(--c-bar-done) 50%,var(--c-bar-fill) 50%);border-radius:3px}
+.lg-ph{width:28px;height:7px;background:var(--c-phase)}
+.lg-we{width:16px;height:12px;background:var(--c-weekend);border:1px solid var(--c-border)}
+.lg-t{width:2px;height:14px;background:var(--c-today)}
+.lg-late{width:28px;height:12px;border:2px solid var(--c-danger);background:var(--c-bar-fill);border-radius:3px}
+
+/* ===== Banner «Nachfolger verschieben?» ===== */
+.shift{display:grid;grid-template-columns:minmax(0,1fr) 620px;gap:var(--sp-5);border:1px solid var(--c-primary);background:var(--c-primary-soft);border-left:4px solid var(--c-primary);border-radius:var(--r-lg);padding:var(--sp-3) var(--sp-4);margin-bottom:var(--sp-3)}
+.shift h2{font-size:var(--fs-md);margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.shift p{margin:0 0 6px;font-size:var(--fs-base)}
+.shift .hint{font-size:var(--fs-sm);color:var(--c-text-muted)}
+.shift .btns{display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
+.shift table{width:100%;border-collapse:collapse;font-size:var(--fs-table);background:#fff;border:1px solid var(--c-border);border-radius:var(--r-md)}
+.shift th{font-size:var(--fs-sm);color:var(--c-text-muted);text-align:left;padding:4px 8px;background:var(--c-surface-alt);border-bottom:1px solid var(--c-border)}
+.shift td{white-space:nowrap;padding:3px 8px;border-bottom:1px solid #EDF0F4;height:26px}
+.shift td.old{color:var(--c-text-muted)}
+.shift td.new{font-weight:700}
+.shift tr.self td{background:#F4F6F9}
+
+/* ===== Tabellen ===== */
+table.daten{width:100%;border-collapse:collapse;font-size:var(--fs-table)}
+table.daten th{position:sticky;top:0;background:var(--c-surface-alt);color:var(--c-text-muted);font-size:var(--fs-sm);font-weight:600;text-align:left;padding:8px;border-bottom:1px solid var(--c-border);white-space:nowrap;z-index:1}
+table.daten td{padding:0 8px;height:33px;border-bottom:1px solid var(--c-border);white-space:nowrap}
+table.daten tr:last-child td{border-bottom:0}
+table.daten tbody tr:hover{background:var(--c-surface-alt)}
+table.daten tr.sel td{background:var(--c-primary-soft)}
+table.daten tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--c-primary)}
+table.daten tr.done td{color:var(--c-text-muted)}
+table.daten td.tt{white-space:normal;line-height:1.25}
+.sortb{border:0;background:none;padding:0;color:inherit;font-weight:600;display:inline-flex;align-items:center;gap:3px;cursor:pointer}
+.art{display:inline-block;font-size:var(--fs-xs);font-weight:600;border:1px solid;border-radius:var(--r-sm);padding:0 5px;line-height:17px}
+.art.v{color:var(--c-primary);border-color:var(--c-primary)}
+.art.p{color:var(--c-text-muted);border-color:var(--c-border-strong)}
+.art.m{color:var(--c-text);border-color:var(--c-text)}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-xs);font-weight:600;border-radius:var(--r-pill);padding:1px 8px 1px 6px;line-height:18px;white-space:nowrap}
+.st svg.i{width:13px;height:13px}
+.st-offen{background:var(--c-surface-sunken);color:var(--c-text-muted)}
+.st-inArbeit{background:var(--c-primary-soft);color:var(--c-primary)}
+.st-wartet{background:var(--c-warn-soft);color:var(--c-warn-text)}
+.st-erledigt{background:var(--c-ok-soft);color:var(--c-ok-text)}
+.auf{font-size:var(--fs-sm);color:var(--c-text-muted);margin-left:6px}
+.due-late{color:var(--c-danger-text);font-weight:700;display:inline-flex;align-items:center;gap:4px}
+.due-late small,.due-today small{font-weight:600}
+.due-today{color:var(--c-warn-text);font-weight:700;display:inline-flex;align-items:center;gap:4px}
+.ref{font-family:var(--mono);font-size:12px;color:var(--c-text)}
+.acts3{display:inline-flex;gap:2px}
+
+.filters{display:flex;align-items:flex-end;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);flex-wrap:nowrap}
+.filters .f{width:160px}
+.filters .stat{margin-left:auto;font-size:var(--fs-sm);color:var(--c-text-muted);padding-bottom:8px;white-space:nowrap}
+.quick{display:flex;align-items:flex-end;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);border-top:1px solid var(--c-border);background:var(--c-surface-alt)}
+.quick .qh{font-weight:700;font-size:var(--fs-base);display:flex;align-items:center;gap:6px;padding-bottom:6px;white-space:nowrap;margin-right:4px}
+.quick .hint{font-size:var(--fs-sm);color:var(--c-text-muted);padding-bottom:8px;white-space:nowrap}
+.selbar{display:flex;align-items:center;gap:var(--sp-2);padding:6px var(--sp-4);background:var(--c-primary-soft);border-bottom:1px solid var(--c-border);font-size:var(--fs-base)}
+.selbar b{margin-right:6px}
+.selbar .hint{margin-left:auto;font-size:var(--fs-sm);color:var(--c-text-muted)}
+
+/* ===== Board ===== */
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-3);flex:1;min-height:0;position:relative}
+.col{background:#EEF1F5;border:1px solid var(--c-border);border-radius:var(--r-lg);display:flex;flex-direction:column;min-height:0}
+.col.drop{outline:2px dashed var(--c-primary);outline-offset:-2px;background:#E4ECF7}
+.col-h{display:flex;align-items:center;gap:6px;padding:10px 12px;font-weight:700}
+.col-h .cnt{font-size:var(--fs-xs);background:#fff;border:1px solid var(--c-border);border-radius:var(--r-pill);padding:0 7px;font-weight:600;color:var(--c-text-muted)}
+.col-h .sub2{margin-left:auto;font-size:var(--fs-xs);color:var(--c-text-muted);font-weight:400}
+.cards{display:flex;flex-direction:column;gap:8px;padding:0 10px 10px;overflow:auto;position:relative}
+.card{background:#fff;border:1px solid var(--c-border);border-radius:var(--r-md);padding:8px 10px;position:relative}
+.card.late{border-left:4px solid var(--c-danger);padding-left:7px}
+.card .r1{display:flex;align-items:center;gap:6px;font-size:var(--fs-xs);color:var(--c-text-muted)}
+.card .r1 .btn{margin-left:auto;margin-right:-4px;height:24px;width:24px}
+.card .ti{font-weight:600;margin:3px 0 6px;line-height:1.3}
+.card .r3{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm)}
+.card .r3 .ref{margin-left:auto}
+.card .wa{margin-top:6px;font-size:var(--fs-sm);color:var(--c-warn-text);background:var(--c-warn-soft);border-radius:var(--r-sm);padding:2px 6px;display:flex;gap:5px;align-items:center;font-weight:600}
+.card.ph{border:2px dashed var(--c-border-strong);background:transparent;color:var(--c-text-muted);font-size:var(--fs-sm);display:flex;align-items:center;justify-content:center;height:92px}
+.card.ph.tgt{border-color:var(--c-primary);color:var(--c-primary);font-weight:600;background:rgba(255,255,255,.6)}
+.card.drag{position:absolute;z-index:10;width:290px;box-shadow:var(--shadow-float);transform:rotate(-2deg)}
+.menu{position:absolute;z-index:12;background:#fff;border:1px solid var(--c-border);border-radius:var(--r-md);box-shadow:var(--shadow-float);width:230px;padding:4px 0;font-size:var(--fs-base)}
+.menu .mh{font-size:var(--fs-xs);font-weight:600;color:var(--c-text-muted);text-transform:uppercase;letter-spacing:.6px;padding:6px 12px 2px}
+.menu [role^="menuitem"]{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer}
+.menu [role^="menuitem"].foc{background:var(--c-primary-soft);outline:2px solid var(--c-focus);outline-offset:-2px}
+.menu .chkm{width:16px;display:inline-flex}
+.menu hr{border:0;border-top:1px solid var(--c-border);margin:4px 0}
+.menu kbd{margin-left:auto;font-size:var(--fs-xs);color:var(--c-text-muted);font-family:var(--font)}
+.note{border:1px dashed var(--c-check-border);background:#FFFBEA;border-radius:var(--r-md);padding:8px 12px;font-size:var(--fs-sm);color:var(--c-text);margin-top:var(--sp-3)}
+.note b{color:var(--c-check-text)}
+kbd.k{display:inline-block;border:1px solid var(--c-border-strong);border-bottom-width:2px;border-radius:3px;padding:0 4px;font-size:11px;background:#fff;font-family:var(--font);line-height:15px}
+
+/* ===== Detail-Panel ===== */
+.split{display:flex;gap:var(--sp-4);flex:1;min-height:0}
+.split>.karte:first-child{flex:1;min-width:0;overflow:auto}
+.panel{width:var(--w-panel);flex:none;background:#fff;border:1px solid var(--c-border);border-radius:var(--r-lg);box-shadow:var(--shadow-float);display:flex;flex-direction:column;min-height:0}
+.p-head{padding:12px 16px;border-bottom:1px solid var(--c-border)}
+.p-head .r1{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--c-text-muted)}
+.p-head .r1 .btn{margin-left:auto}
+.p-head h2{font-size:18px;margin:4px 0 0}
+.p-body{padding:10px 16px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px}
+.p-alert{display:flex;gap:8px;align-items:flex-start;background:var(--c-danger-soft);border:1px solid var(--c-danger);border-radius:var(--r-md);padding:8px 10px;font-size:var(--fs-sm)}
+.p-alert b{color:var(--c-danger-text)}
+.fg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 10px}
+.panel .inp{height:30px}
+.panel textarea.inp{height:auto}
+.fg .full{grid-column:1/-1}
+.p-sec h3{font-size:var(--fs-sm);text-transform:uppercase;letter-spacing:.6px;color:var(--c-text-muted);margin:0 0 6px}
+.dep{display:flex;align-items:center;gap:6px;font-size:var(--fs-table);padding:2px 8px;min-height:32px;border:1px solid var(--c-border);border-radius:var(--r-md);margin-bottom:6px}
+.dep .x{margin-left:auto}
+.hist{list-style:none;margin:0;padding:0;font-size:var(--fs-sm)}
+.hist li{padding:4px 0 4px 12px;border-left:2px solid var(--c-border);position:relative}
+.hist li::before{content:"";position:absolute;left:-5px;top:9px;width:8px;height:8px;border-radius:50%;background:var(--c-border-strong)}
+.hist .when{color:var(--c-text-muted);font-variant-numeric:tabular-nums}
+.p-foot{padding:10px 16px;border-top:1px solid var(--c-border);background:var(--c-surface-alt);border-radius:0 0 var(--r-lg) var(--r-lg)}
+.p-foot .row{display:flex;gap:4px;flex-wrap:nowrap}
+.p-foot .btn.sm{padding:0 6px;gap:4px}
+.p-foot .hint{font-size:var(--fs-xs);color:var(--c-text-muted);margin-top:6px}
+
+/* ===== Cockpit ===== */
+.banner{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:var(--r-lg);border:1px solid var(--c-danger);background:var(--c-danger-soft);margin:var(--sp-3) 0}
+.banner a{margin-left:auto;color:var(--c-danger-text);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--sp-3)}
+.kpi{background:#fff;border:1px solid var(--c-border);border-radius:var(--r-lg);padding:14px 16px}
+.kpi .l{font-size:var(--fs-sm);color:var(--c-text-muted);font-weight:600}
+.kpi .v{font-size:var(--fs-kpi);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}
+.kpi .h{font-size:var(--fs-sm);color:var(--c-text-muted)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:var(--sp-4);margin-top:var(--sp-4)}
+.mini td{height:40px}
+.due-late br+small{display:block}
+.cockpit-chart{margin-top:var(--sp-4)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
+ <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+ <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+ <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></symbol>
+ <symbol id="i-tree" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="5" rx="1"/><rect x="13" y="10" width="8" height="4" rx="1"/><rect x="13" y="17" width="8" height="4" rx="1"/><path d="M6 8v11h7M6 12h7"/></symbol>
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+ <symbol id="i-calplus" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></symbol>
+ <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+ <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .6 3.2 2.4 3.5 5.2"/></symbol>
+ <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 10h4l4 4v2h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+ <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></symbol>
+ <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
+ <symbol id="i-oct" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M12 8v5M12 16h.01"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+ <symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></symbol>
+ <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+ <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+ <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
+ <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+ <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+ <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
+ <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+ <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+ <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/></symbol>
+ <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></symbol>
+ <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M8 5l4 4 4-4M8 19l4-4 4 4"/></symbol>
+ <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol>
+ <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></symbol>
+</svg>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<header class="topbar">
+  <a class="tb-home" href="#cockpit" aria-label="Startseite"><svg class="i"><use href="#i-home"/></svg></a>
+  <span class="tb-title">I.12578 · Kapazitätserweiterung (Testdaten)</span><span class="draft">Entwurf Modul 2 · P1</span>
+  <label class="search"><svg class="i"><use href="#i-search"/></svg><span class="sr-only">Suchen</span><input type="search" placeholder="Projekt, Beleg, Element, Aufgabe …"></label>
+  <span class="avatar" title="Angemeldet: N. Frei (fiktiv)">NF</span>
+</header>
+<div class="shell">
+<nav class="sb" aria-label="Hauptnavigation">
+  <div class="sb-head"><div class="sb-title">Projekt-Cockpit</div><div class="sb-sub">Budget · Kosten · Planung</div></div>
+  <div class="sb-group"><h2>Projekte</h2><ul>
+    <li><a class="nav" href="#"><svg class="i"><use href="#i-grid"/></svg>Alle Projekte<span class="badge">1</span></a></li>
+    <li><a class="nav" href="#cockpit"><svg class="i"><use href="#i-folder"/></svg><span class="trunc"><b>I.12578</b> Kapazitätserweiterung</span></a></li>
+    <li><ul class="sub">
+      <li><a class="nav" data-v="cockpit" href="#cockpit"><svg class="i"><use href="#i-gauge"/></svg>Cockpit</a></li>
+      <li><a class="nav" data-v="kosten" href="#"><svg class="i"><use href="#i-tree"/></svg>Kosten</a></li>
+      <li><a class="nav" data-v="planung" href="#zeitplan"><svg class="i"><use href="#i-cal"/></svg>Planung<span class="badge warn" title="3 überfällig">3 <span class="sr-only">überfällig</span>!</span></a></li>
+      <li><a class="nav" href="#"><svg class="i"><use href="#i-shield"/></svg>Protokoll</a></li>
+    </ul></li>
+  </ul></div>
+  <div class="sb-group"><h2>Stammdaten</h2><ul>
+    <li><a class="nav" href="#"><svg class="i"><use href="#i-users"/></svg>Personen<span class="badge">4</span></a></li>
+    <li><a class="nav" href="#"><svg class="i"><use href="#i-truck"/></svg>Lieferanten<span class="badge">5</span></a></li>
+  </ul></div>
+  <div class="sb-group"><h2>Geplant</h2><ul>
+    <li><span class="nav planned" aria-disabled="true"><svg class="i"><use href="#i-doc"/></svg>Dokumente<span class="pl">geplant</span></span></li>
+    <li><span class="nav planned" aria-disabled="true"><svg class="i"><use href="#i-alert"/></svg>Risiken<span class="pl">geplant</span></span></li>
+  </ul></div>
+  <div class="sb-bottom"><ul>
+    <li><a class="nav" href="#"><svg class="i"><use href="#i-settings"/></svg>Einstellungen</a></li>
+    <li><a class="nav" href="#"><svg class="i"><use href="#i-help"/></svg>Kurzanleitung</a></li>
+  </ul></div>
+  <div class="sb-foot" role="status"><div class="st"><span class="dot" aria-hidden="true"></span>gespeichert vor 2 Min.</div><div class="data">Daten: Testordner (fiktiv)</div></div>
+</nav>
+<main id="main" tabindex="-1">
+  <section class="view" id="v-zeitplan" aria-labelledby="h-zeitplan"></section>
+  <section class="view" id="v-zeitplan-monate"></section>
+  <section class="view" id="v-aufgaben"></section>
+  <section class="view" id="v-board"></section>
+  <section class="view" id="v-detail"></section>
+  <section class="view" id="v-verschieben"></section>
+  <section class="view" id="v-cockpit"></section>
+</main>
+</div>
+
+<script>
+/* ===== Testdaten (fiktiv, testdaten:true) ===== */
+const TODAY='2026-12-11';
+const PERS={NF:'N. Frei',AB:'A. Brunner',CD:'C. Dubois',EG:'E. Gerber'};
+const EL={'.699.01':'Apparate & Maschinen','.789.10':'Engineering','.789.11':'QE','.789.12':'OPS (User)'};
+/* Zeitplan gemäss Vorlage C&Q (M4). vg = Vorgänger (Ende→Start, M1) */
+const PL=[
+ {id:'1',art:'phase',t:'Engineering'},
+ {id:'1.1',art:'vorgang',p:'1',t:'URS finalisieren',v:'NF',s:'2026-11-02',e:'2026-11-13',pc:100,vg:[],el:'.789.10'},
+ {id:'1.2',art:'vorgang',p:'1',t:'Detail-Engineering & DQ',v:'CD',s:'2026-11-16',e:'2026-12-04',pc:100,vg:['1.1'],el:'.789.10'},
+ {id:'1.3',art:'vorgang',p:'1',t:'FAT-Protokoll vorbereiten',v:'AB',s:'2026-12-07',e:'2026-12-10',pc:50,vg:['1.2'],el:'.789.10'},
+ {id:'1.4',art:'ms',p:'1',t:'FAT',v:'AB',d:'2026-12-16',vg:['1.3']},
+ {id:'2',art:'phase',t:'Lieferung'},
+ {id:'2.1',art:'vorgang',p:'2',t:'Transport und Aufstellung',v:'EG',s:'2027-01-04',e:'2027-01-15',pc:0,vg:['1.4'],el:'.699.01'},
+ {id:'2.2',art:'vorgang',p:'2',t:'Anschluss Medien und EMSR',v:'EG',s:'2027-01-18',e:'2027-01-29',pc:0,vg:['2.1'],el:'.699.01'},
+ {id:'2.3',art:'ms',p:'2',t:'SAT',v:'EG',d:'2027-02-03',vg:['2.2']},
+ {id:'3',art:'phase',t:'IQ'},
+ {id:'3.1',art:'vorgang',p:'3',t:'IQ-Plan erstellen und freigeben',v:'CD',s:'2026-12-07',e:'2026-12-18',pc:40,vg:['1.2'],el:'.789.11'},
+ {id:'3.2',art:'vorgang',p:'3',t:'IQ durchführen',v:'CD',s:'2027-02-04',e:'2027-02-17',pc:0,vg:['2.3','3.1'],el:'.789.11'},
+ {id:'3.3',art:'ms',p:'3',t:'Freigabe IQ',v:'CD',d:'2027-02-19',vg:['3.2']},
+ {id:'4',art:'phase',t:'OQ'},
+ {id:'4.1',art:'vorgang',p:'4',t:'OQ-Plan erstellen',v:'AB',s:'2027-01-04',e:'2027-01-15',pc:0,vg:['3.1'],el:'.789.11'},
+ {id:'4.2',art:'vorgang',p:'4',t:'OQ durchführen',v:'AB',s:'2027-02-22',e:'2027-03-12',pc:0,vg:['3.3','4.1'],el:'.789.11'},
+ {id:'5',art:'phase',t:'PQ'},
+ {id:'5.1',art:'vorgang',p:'5',t:'PQ durchführen (3 Chargen)',v:'NF',s:'2027-03-15',e:'2027-04-09',pc:0,vg:['4.2'],el:'.789.12'},
+ {id:'6',art:'phase',t:'Übergabe'},
+ {id:'6.1',art:'vorgang',p:'6',t:'Abschlussbericht C&Q',v:'NF',s:'2027-04-12',e:'2027-04-23',pc:0,vg:['5.1'],el:'.789.11'},
+ {id:'6.2',art:'ms',p:'6',t:'Übergabe an Betrieb',v:'NF',d:'2027-04-26',vg:['6.1']},
+];
+/* Pendenzen (M2: Aufgabe ohne Dauer, nur Fälligkeit, mit Quelle) */
+const PEND=[
+ {nr:'P-01',t:'Revidierte Offerte Rührwerk einholen',v:'AB',f:'2026-12-04',st:'wartet',auf:'Muster Apparatebau AG',el:'.699.01',q:'Sitzung 26.11.2026'},
+ {nr:'P-02',t:'Zutritt Reinraum für Monteure klären',v:'EG',f:'2026-12-09',st:'offen',el:null,q:'Sitzung 03.12.2026'},
+ {nr:'P-03',t:'FAT-Termin mit Lieferant bestätigen',v:'NF',f:'2026-12-14',st:'inArbeit',el:'.699.01',q:'Sitzung 03.12.2026'},
+ {nr:'P-04',t:'Kalibrierzertifikate Messmittel anfordern',v:'CD',f:'2026-12-18',st:'wartet',auf:'Muster Apparatebau AG',el:'.789.11',q:'E-Mail 08.12.2026'},
+ {nr:'P-05',t:'Zahlung R-4711 freigeben',v:'NF',f:'2026-12-14',st:'offen',el:'.699.01',q:'Beleg R-4711'},
+ {nr:'P-06',t:'Schulung Bedienpersonal planen',v:'EG',f:'2027-01-15',st:'offen',el:'.789.12',q:'Sitzung 03.12.2026'},
+ {nr:'P-07',t:'Risikoanalyse aktualisieren',v:'CD',f:'2026-11-27',st:'erledigt',el:null,q:'Sitzung 19.11.2026'},
+ {nr:'P-08',t:'SOP-Entwurf Reinigung an QA senden',v:'CD',f:'2026-12-11',st:'inArbeit',el:'.789.11',q:'Sitzung 03.12.2026'},
+];
+const VST={'1.1':'erledigt','1.2':'erledigt','1.3':'inArbeit','3.1':'inArbeit'};
+
+/* ===== Datum / Arbeitstage (M5: Mo–Fr, ohne Feiertage) ===== */
+const D=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d))};
+const iso=t=>t.toISOString().slice(0,10);
+const addD=(s,n)=>iso(new Date(D(s).getTime()+n*864e5));
+const dd=(a,b)=>Math.round((D(b)-D(a))/864e5);
+const we=s=>{const g=D(s).getUTCDay();return g===0||g===6};
+const fd=s=>s?s.slice(8,10)+'.'+s.slice(5,7)+'.'+s.slice(0,4):'–';
+const fds=s=>s.slice(8,10)+'.'+s.slice(5,7)+'.';
+function wd(a,b){let n=0;for(let s=a;s<=b;s=addD(s,1))if(!we(s))n++;return n}           // inkl. a und b
+function wdAfter(a,b){return wd(addD(a,1),b)}                                          // nach a bis inkl. b
+function addWD(s,n){let x=s;while(n>0){x=addD(x,1);if(!we(x))n--}return x}
+function kw(s){const t=D(s);const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);const y=t.getUTCFullYear();const f=new Date(Date.UTC(y,0,4));return 1+Math.round(((t-f)/864e5-3+((f.getUTCDay()+6)%7))/7)}
+const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const MONS=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+
+/* abgeleitete Werte (werden nie gespeichert) */
+const byId=Object.fromEntries(PL.map(r=>[r.id,r]));
+PL.forEach(r=>{if(r.art==='vorgang'){r.at=wd(r.s,r.e);r.late=r.e<TODAY&&r.pc<100;r.lateAT=r.late?wdAfter(r.e,TODAY):0}});
+PL.forEach(r=>{if(r.art==='ms'){r.s=r.e=r.d;r.risk=r.vg.some(v=>byId[v].late)}});
+PL.forEach(r=>{if(r.art==='phase'){const k=PL.filter(c=>c.p===r.id);r.s=k.map(c=>c.s).sort()[0];r.e=k.map(c=>c.e).sort().pop();r.at=wd(r.s,r.e);const v=k.filter(c=>c.art==='vorgang');r.pc=Math.round(v.reduce((a,c)=>a+c.at*c.pc,0)/v.reduce((a,c)=>a+c.at,0))}});
+const succ=id=>PL.filter(r=>r.vg&&r.vg.includes(id)).map(r=>r.id);
+function allSucc(id,acc=new Set()){succ(id).forEach(s=>{if(!acc.has(s)){acc.add(s);allSucc(s,acc)}});return acc}
+
+/* ===== Bausteine ===== */
+const ic=(n,c='')=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const kz=k=>`<span class="kz" title="${PERS[k]}">${k}<span class="sr-only"> (${PERS[k]})</span></span>`;
+const ST={offen:['Offen','circle'],inArbeit:['In Arbeit','half'],wartet:['Wartet auf','pause'],erledigt:['Erledigt','checkc']};
+const stp=s=>`<span class="st st-${s}">${ic(ST[s][1])}${ST[s][0]}</span>`;
+const artb=a=>a==='vorgang'?'<span class="art v">Vorgang</span>':a==='ms'?'<span class="art m">Meilenstein</span>':'<span class="art p">Pendenz</span>';
+const ref=e=>e?`<span class="ref" title="I.12578.01${e} ${EL[e]}">${e}</span>`:'<span class="muted">–</span>';
+function due(f,st){
+  if(st==='erledigt')return `<span class="muted">${fd(f)}</span>`;
+  if(f<TODAY)return `<span class="due-late">${ic('alert')}${fd(f)} <small>· ${wdAfter(f,TODAY)} AT überfällig</small></span>`;
+  if(f===TODAY)return `<span class="due-today">${ic('clock')}${fd(f)} <small>· heute</small></span>`;
+  return `<span class="tab-n">${fd(f)}</span>`;
+}
+function pageHead(tab,{title='Planung',crumb=true,acts=''}={}){
+  const open=AUF().filter(a=>a.st!=='erledigt').length;
+  return `<div class="crumb"><a href="#">Projekte</a> › <a href="#cockpit">I.12578</a> › Planung</div>
+  <div class="titlerow"><h1 tabindex="-1">${title} <span class="pille pille-test">Testdaten</span></h1><div class="acts">${acts||`<button class="btn" type="button">${ic('template')}Vorlage C&amp;Q ${ic('chev-d','s')}</button><button class="btn primary" type="button">${ic('plus')}Pendenz</button>`}</div></div>
+  <div class="tabs" role="tablist" aria-label="Planung">
+    <a class="tab" role="tab" href="#zeitplan" aria-selected="${tab==='zeitplan'}">Zeitplan</a>
+    <a class="tab" role="tab" href="#aufgaben" aria-selected="${tab==='aufgaben'}">Aufgaben <span class="cnt">${open}<span class="sr-only"> offen</span></span></a>
+    <a class="tab" role="tab" href="#board" aria-selected="${tab==='board'}">Board</a>
+  </div>`;
+}
+/* gemeinsame Aufgabenliste: Vorgänge + Pendenzen (M2) */
+function AUF(){
+  const v=PL.filter(r=>r.art==='vorgang').map(r=>({nr:r.id,t:r.t,art:'vorgang',v:r.v,f:r.e,st:VST[r.id]||'offen',el:r.el,q:'Zeitplan',pc:r.pc,late:r.late}));
+  const p=PEND.map(x=>({...x,art:'pendenz'}));
+  return [...v,...p];
+}
+const listSort=(a,b)=>(a.st==='erledigt')-(b.st==='erledigt')||a.f.localeCompare(b.f)||a.nr.localeCompare(b.nr);
+
+/* ===== Gantt ===== */
+function gantt(o){
+  const rows=PL.filter(r=>r.art==='phase'||!(o.collapsed||[]).includes(r.p));
+  const W=o.zoom==='w';
+  const cs=W?'2026-11-02':'2026-11-01', ce=W?'2027-05-16':'2027-06-30';
+  const n=dd(cs,ce)+1, dw=W?6:o.avail/n, CW=n*dw, H=28;
+  const X=s=>dd(cs,s)*dw;
+  const sh=o.shift; // {id, by}
+  const moved=sh?{...byId[sh.id],s:addWD(byId[sh.id].s,sh.by),e:addWD(byId[sh.id].e,sh.by)}:null;
+  const prev=sh?Object.fromEntries([...allSucc(sh.id)].map(id=>{const r=byId[id];return [id,{s:addWD(r.s,sh.by),e:addWD(r.e,sh.by)}]})):{};
+  const R=id=>(sh&&id===sh.id)?moved:byId[id];
+  // Kopf links
+  const hl=`<div class="grow" role="row"><span role="columnheader">Nr.</span><span role="columnheader">Bezeichnung</span><span role="columnheader" title="Verantwortlich">Verantw.</span><span role="columnheader">Start</span><span role="columnheader">Ende</span><span role="columnheader" class="num" title="Dauer in Arbeitstagen">AT</span><span role="columnheader" class="num" title="% erledigt">%</span><span role="columnheader" title="Vorgänger (Ende→Start)">Vorg.</span></div>`;
+  // Kopf rechts
+  let top='',bot='';
+  if(W){
+    for(let m=new Date(D(cs));iso(m)<=ce;m.setUTCMonth(m.getUTCMonth()+1,1)){const ms=iso(m)<cs?cs:iso(m);const me0=iso(new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,0)));const me=me0>ce?ce:me0;top+=`<div style="left:${X(ms)}px;width:${X(me)-X(ms)+dw}px">${MON[m.getUTCMonth()]} ${m.getUTCFullYear()}</div>`}
+    for(let s=cs;s<=ce;s=addD(s,7)){const k=kw(s);const cur=s<=TODAY&&TODAY<=addD(s,6);bot+=`<div class="${cur?'cur':''}" style="left:${X(s)}px;width:${7*dw}px" title="KW ${k}/${D(addD(s,3)).getUTCFullYear()}">KW ${k}</div>`}
+  }else{
+    [['2026','2026-11-01','2026-12-31'],['2027','2027-01-01','2027-06-30']].forEach(([y,a,b])=>top+=`<div style="left:${X(a)}px;width:${X(b)-X(a)+dw}px">${y}</div>`);
+    for(let m=new Date(D(cs));iso(m)<=ce;m.setUTCMonth(m.getUTCMonth()+1,1)){const a=iso(m);const b=iso(new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,0)));const cur=a<=TODAY&&TODAY<=b;bot+=`<div class="${cur?'cur':''}" style="left:${X(a)}px;width:${X(b)-X(a)+dw}px">${MON[m.getUTCMonth()]}</div>`}
+  }
+  const tx=X(TODAY)+dw/2;
+  const hr=`<div class="ghd top" style="top:0">${top}</div><div class="ghd" style="top:22px">${bot}</div><span class="today-tri" style="left:${tx}px" aria-hidden="true"></span>`;
+  // Zeilen
+  let bl='',br='';
+  const yOf={};
+  rows.forEach((r,i)=>{
+    yOf[r.id]=i*H+H/2;
+    const isP=r.art==='phase', isM=r.art==='ms', rr=R(r.id);
+    const sel=o.sel===r.id?' sel':'';
+    const coll=isP&&(o.collapsed||[]).includes(r.id);
+    let bz;
+    if(isP)bz=`<span class="bz">${ic(coll?'chev-r':'chev-d','chev')}<span class="t">${r.t}</span></span>`;
+    else if(isM)bz=`<span class="bz" style="padding-left:20px"><span class="ms-ic" aria-hidden="true"></span><span class="t">${r.t}</span>${r.risk?ic('alert','ic-w')+'<span class="sr-only">gefährdet</span>':''}</span>`;
+    else bz=`<span class="bz" style="padding-left:20px"><span class="t">${r.t}</span>${r.late?ic('alert','ic-d')+'<span class="sr-only">Verzug</span>':''}${r.pc===100?ic('check','ic-ok')+'<span class="sr-only">erledigt</span>':''}</span>`;
+    const changed=sh&&(r.id===sh.id);
+    bl+=`<div class="grow${isP?' phase':''}${sel}" role="row" aria-level="${isP?1:2}" ${isP?`aria-expanded="${!coll}"`:''} ${sel?'aria-selected="true"':''}>
+      <span class="nr" role="gridcell">${r.id}</span><span role="gridcell">${bz}</span>
+      <span role="gridcell">${isP?'':kz(r.v)}</span>
+      <span role="gridcell" class="tab-n${isP?' muted':''}"${changed?' style="font-weight:700;color:var(--c-primary)"':''}>${fd(rr.s)}</span>
+      <span role="gridcell" class="tab-n${isP?' muted':''}"${changed?' style="font-weight:700;color:var(--c-primary)"':''}>${isM?'–':fd(rr.e)}</span>
+      <span role="gridcell" class="num">${isM?'0':r.at}</span>
+      <span role="gridcell" class="num">${isM?'–':r.pc+'&#8239;%'}</span>
+      <span role="gridcell" class="tab-n muted">${isP?'':(r.vg.join(', ')||'–')}</span></div>`;
+    br+=`<div class="rl${isP?' phase':''}${sel}" style="top:${i*H}px"></div>`;
+    if(isP){br+=`<div class="pbar" style="top:${i*H+10}px;left:${X(rr.s)}px;width:${X(rr.e)-X(rr.s)+dw}px" title="${r.t}"></div>`;if(o.showPhaseLab)br+=`<span class="blab" style="top:${i*H+6}px;left:${X(rr.e)+dw+8}px">${r.pc}&#8239;%</span>`;return}
+    if(isM){
+      const cx=X(rr.s)+dw/2;
+      if(prev[r.id]){const nx=X(prev[r.id].s)+dw/2;br+=`<div class="ms prev" style="left:${nx-6}px;top:${i*H+8}px"></div><span class="blab p" style="left:${nx+10}px;top:${i*H+6}px">+${sh.by} AT → ${fds(prev[r.id].s)}</span>`}
+      br+=`<div class="ms" style="left:${cx-6}px;top:${i*H+8}px" title="${r.t} ${fd(r.d)}"></div>`;
+      if(!prev[r.id])br+=`<span class="blab${r.risk?' w':''}" style="left:${cx+10}px;top:${i*H+6}px">${r.risk?ic('alert','s')+'gefährdet · ':''}${r.t} ${fds(r.d)}</span>`;
+      return;
+    }
+    const x=X(rr.s), w=X(rr.e)-x+dw;
+    if(changed){br+=`<div class="bar ghost" style="left:${X(r.s)}px;width:${X(r.e)-X(r.s)+dw}px;top:${i*H+7}px"></div><span class="blab" style="left:${X(r.s)+3}px;top:${i*H-6}px;font-size:10px">vorher</span>`}
+    if(prev[r.id]){const p=prev[r.id];br+=`<div class="bar prev" style="left:${X(p.s)}px;width:${X(p.e)-X(p.s)+dw}px;top:${i*H+6}px"></div><span class="blab p" style="left:${X(p.e)+dw+6}px;top:${i*H+6}px">+${sh.by} AT → ${fds(p.e)}</span>`}
+    br+=`<div class="bar${r.late?' late':''}" style="left:${x}px;width:${w}px;top:${i*H+(r.late?6:7)}px" title="${r.id} ${r.t}: ${fd(rr.s)}–${fd(rr.e)}, ${r.pc} % erledigt"><i style="width:${r.pc}%"></i></div>`;
+    if(!prev[r.id]){
+      const lx=X(rr.e)+dw+6;
+      if(r.late)br+=`<span class="blab d" style="left:${lx}px;top:${i*H+6}px">${ic('alert','s')}Verzug ${r.lateAT} AT · ${r.pc}&#8239;%</span>`;
+      else if(r.pc===100)br+=`<span class="blab ok" style="left:${lx}px;top:${i*H+6}px">${ic('check','s')}${r.v}</span>`;
+      else if(W||!sh)br+=`<span class="blab" style="left:${lx}px;top:${i*H+6}px">${r.v}${r.pc?` · ${r.pc}&#8239;%`:''}</span>`;
+    }
+  });
+  // Abhängigkeitspfeile Ende→Start
+  let paths='';
+  rows.forEach(r=>{(r.vg||[]).forEach(pid=>{
+    if(yOf[pid]===undefined)return;
+    const P=R(pid),S=R(r.id);
+    const pIsM=byId[pid].art==='ms', sIsM=r.art==='ms';
+    const px=pIsM?X(P.s)+dw/2+7:X(P.e)+dw, py=yOf[pid];
+    const sx=sIsM?X(S.s)+dw/2-8:X(S.s), sy=yOf[r.id];
+    const conflict=sh&&pid===sh.id&&!prev[r.id]?false:(sh&&pid===sh.id);
+    const col=conflict?'#B3261E':'#5A6878', mk=conflict?'url(#arrD)':'url(#arr)', da=conflict?' stroke-dasharray="4 3"':'';
+    let d;
+    if(sx-px>=10){const mx=px+5;d=`M${px},${py} H${mx} V${sy} H${sx-1}`}
+    else{const yb=sy>py?sy-H/2:sy+H/2;d=`M${px},${py} H${px+5} V${yb} H${sx-8} V${sy} H${sx-1}`}
+    paths+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.25"${da} marker-end="${mk}"/>`;
+  })});
+  const bg=W?`background-image:linear-gradient(90deg,#E3E8EE 1px,transparent 1px),linear-gradient(90deg,transparent ${5*dw}px,var(--c-weekend) ${5*dw}px);background-size:${7*dw}px 100%,${7*dw}px 100%;`
+           :'';
+  let mlines='';
+  if(!W){for(let m=new Date(D(cs));iso(m)<=ce;m.setUTCMonth(m.getUTCMonth()+1,1))mlines+=`<div style="position:absolute;top:0;bottom:0;left:${X(iso(m))}px;border-left:1px solid #E3E8EE"></div>`}
+  const svg=`<svg class="deps" width="${CW}" height="${rows.length*H}" aria-hidden="true"><defs><marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5A6878"/></marker><marker id="arrD" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#B3261E"/></marker></defs>${paths}</svg>`;
+  return `<div class="gwrap" id="gw-${o.key}" tabindex="0" aria-label="Zeitplan, horizontal scrollbar">
+   <div class="gg" style="grid-template-columns:var(--w-gleft) ${CW}px">
+    <div class="g-hl" role="presentation">${hl}</div>
+    <div class="g-hr" aria-hidden="true" style="position:sticky;height:44px">${hr}</div>
+    <div class="g-bl" role="treegrid" aria-label="Vorgänge und Meilensteine" aria-readonly="false">${bl}</div>
+    <div class="g-br" aria-hidden="true" style="height:${rows.length*H}px;${bg}">${mlines}${br}<div class="tline" style="left:${tx-1}px"></div>${svg}</div>
+   </div></div>`;
+}
+const legend=(we=true)=>`<div class="glegend" aria-label="Legende"><span><i class="lg-bar"></i>Vorgang (dunkel = erledigter Anteil)</span><span><i class="lg-ph"></i>Phase</span><span><i class="ms-ic" style="width:9px;height:9px"></i>Meilenstein</span><span><svg width="26" height="10" aria-hidden="true"><path d="M1 5H20" stroke="#5A6878" stroke-width="1.25"/><path d="M19 1L25 5L19 9z" fill="#5A6878"/></svg>Abhängigkeit Ende→Start</span><span><i class="lg-late"></i><span class="ic-d" style="font-weight:700">${ic('alert','s')} Verzug</span> = Ende vorbei, &lt; 100&#8239;%</span><span><i class="lg-t"></i>Heute ${fd(TODAY)}</span>${we?'<span><i class="lg-we"></i>Wochenende</span>':''}<span style="margin-left:auto">Arbeitstage Mo–Fr, ohne Feiertage (M5)</span></div>`;
+
+function zeitplanKV(){
+  const v=PL.filter(r=>r.art==='vorgang'),m=PL.filter(r=>r.art==='ms');
+  const s=PL[0].s,e=PL.filter(r=>r.art==='phase').map(r=>r.e).sort().pop();
+  const nm=m.filter(x=>x.d>=TODAY)[0];
+  return `<div class="kv"><span>Projekt<b>${fd(s)} – ${fd(e)}</b></span><span>Dauer<b>${wd(s,e)} AT</b></span><span>Vorgänge<b>${v.length}</b> (${v.filter(x=>x.pc===100).length} erledigt)</span><span>Meilensteine<b>${m.length}</b></span><span>Verzug <span class="d">${ic('alert','s')} ${v.filter(x=>x.late).length} Vorgang</span></span><span>Nächster Meilenstein<b>${nm.t} ${fd(nm.d)}</b> <span class="w">${ic('alert','s')} gefährdet</span></span><span>KW ${kw(TODAY)}/2026 · heute ${fd(TODAY)}</span></div>`;
+}
+function zeitplanToolbar(z){
+  return `<div class="toolbar">
+   <span class="lbl" id="zl">Zoom</span><span class="seg" role="radiogroup" aria-labelledby="zl"><a role="radio" href="#zeitplan" aria-checked="${z==='w'}">Wochen</a><a role="radio" href="#zeitplan-monate" aria-checked="${z==='m'}">Monate</a></span>
+   <button class="btn" type="button">${ic('target')}Heute</button>
+   <span class="sep"></span>
+   <button class="btn" type="button">${ic('expand')}Alle auf</button><button class="btn" type="button">${ic('collapse')}Alle zu</button>
+   <span class="sep"></span>
+   <button class="btn" type="button">${ic('plus')}Vorgang</button><button class="btn" type="button">${ic('plus')}Meilenstein</button>
+   <span class="right">Balken ziehen = verschieben, Rand = Dauer · Tastatur: <kbd class="k">Alt</kbd>+<kbd class="k">←</kbd>/<kbd class="k">→</kbd> ±1 AT</span>
+  </div>`;
+}
+function vZeitplan(el,z){
+  el.innerHTML=pageHead('zeitplan')+zeitplanKV()+zeitplanToolbar(z)+`<div class="karte gcard" id="gc-${z}"></div>`;
+  const gc=el.querySelector('.gcard');
+  const draw=av=>{gc.innerHTML=gantt({zoom:z,key:z,avail:av,showPhaseLab:true})+legend(z==='w')};
+  draw(600);
+  if(z==='m'){const gw=gc.querySelector('.gwrap');gw.style.overflowX='hidden';const av=gw.clientWidth-parseInt(getComputedStyle(document.documentElement).getPropertyValue('--w-gleft'));draw(av);gc.querySelector('.gwrap').style.overflowX='hidden';}
+}
+function vVerschieben(el){
+  const sh={id:'3.2',by:3};const r=byId['3.2'];
+  const lst=[r.id,...allSucc('3.2')].map(id=>byId[id]);
+  const rowsT=lst.map(x=>{const self=x.id==='3.2';const ns=addWD(x.s,3),ne=addWD(x.e,3);const isM=x.art==='ms';
+    return `<tr class="${self?'self':''}"><td class="tab-n">${x.id}</td><td>${isM?'<span class="ms-ic" style="display:inline-block;width:8px;height:8px;margin-right:6px" aria-hidden="true"></span>':''}${x.t}${self?' <span class="muted">(verschoben)</span>':''}</td><td class="old tab-n">${isM?fd(x.d):fds(x.s)+'–'+fd(x.e)}</td><td aria-hidden="true">→</td><td class="new tab-n">${isM?fd(ns):fds(ns)+'–'+fd(ne)}</td><td class="num">+3 AT</td></tr>`}).join('');
+  el.innerHTML=pageHead('zeitplan')+zeitplanToolbar('w')+`
+  <section class="shift" role="region" aria-labelledby="sh-h" aria-live="polite">
+   <div>
+    <h2 id="sh-h" tabindex="-1">${ic('info')}Nachfolger verschieben?</h2>
+    <p>Sie haben <b>3.2 «IQ durchführen»</b> um <b>3 Arbeitstage</b> verschoben (${fd(r.s)} → ${fd(addWD(r.s,3))}).</p>
+    <p>Ohne Anpassung beginnt <b>3.3 «Freigabe IQ»</b> vor dem Ende des Vorgängers ${ic('alert','ic-d')} <span class="ic-d" style="font-weight:600">Konflikt Ende→Start</span>.
+    Vorschlag: alle ${lst.length-1} Nachfolger ebenfalls um +3 AT verschieben. Projektende ${fd(byId['6.2'].d)} → <b>${fd(addWD(byId['6.2'].d,3))}</b>.</p>
+    <div class="btns"><button class="btn primary fokus" type="button">${ic('check')}Übernehmen (${lst.length-1} Nachfolger +3 AT)</button><button class="btn" type="button">Nur diesen Vorgang</button><button class="btn ghost" type="button">${ic('undo')}Rückgängig</button></div>
+    <p class="hint" style="margin-top:6px">«Nur diesen Vorgang»: Nachfolger bleiben, Konflikt bleibt rot markiert (Pfeil gestrichelt + Hinweis in der Zeile). Esc = Rückgängig. Nichts wird ohne Klick geändert (M1).</p>
+   </div>
+   <table aria-label="Vorschau der Verschiebung"><thead><tr><th>Nr.</th><th>Vorgang / Meilenstein</th><th>bisher</th><th><span class="sr-only">wird</span></th><th>neu</th><th class="num">Δ</th></tr></thead><tbody>${rowsT}</tbody></table>
+  </section>
+  <div class="karte gcard"></div>`;
+  const gc=el.querySelector('.gcard');
+  gc.innerHTML=gantt({zoom:'w',key:'sh',collapsed:['1','2'],shift:sh,sel:'3.2'})+`<div class="glegend"><span><i class="lg-bar" style="background:transparent;border:1.5px dashed #5A6878"></i>Lage vorher</span><span><i class="lg-bar" style="background:rgba(31,95,175,.08);border:2px dashed #1F5FAF"></i><b style="color:var(--c-primary)">Vorschlag +3 AT</b></span><span><svg width="26" height="10" aria-hidden="true"><path d="M1 5H20" stroke="#B3261E" stroke-width="1.25" stroke-dasharray="4 3"/><path d="M19 1L25 5L19 9z" fill="#B3261E"/></svg><span class="ic-d" style="font-weight:600">Konflikt Ende→Start</span></span><span>Phasen 1 Engineering und 2 Lieferung zugeklappt</span><span style="margin-left:auto">Arbeitstage Mo–Fr, ohne Feiertage (M5)</span></div>`;
+  const gw=gc.querySelector('.gwrap');gw.scrollLeft=gw.scrollWidth;
+}
+
+/* ===== Aufgaben-Liste ===== */
+function auftable(rows,{selected=[],detail=null,compact=false}={}){
+  return `<table class="daten" aria-label="Aufgaben und Pendenzen" aria-rowcount="${rows.length}">
+  <thead><tr>${compact?'':'<th style="width:34px"><input type="checkbox" aria-label="Alle auswählen" style="width:16px;height:16px;accent-color:var(--c-primary)"></th>'}<th>Nr.</th><th>Titel</th><th>Art</th><th title="Verantwortlich">Verantw.</th><th aria-sort="ascending"><button class="sortb" type="button">Fällig ${ic('chev-d','s')}</button></th><th>Status</th>${compact?'':'<th>Bezug</th><th>Quelle</th><th><span class="sr-only">Aktionen</span></th>'}</tr></thead>
+  <tbody>${rows.map(a=>{const sel=selected.includes(a.nr)||detail===a.nr;return `<tr class="${sel?'sel':''}${a.st==='erledigt'?' done':''}" ${sel?'aria-selected="true"':''}>
+   ${compact?'':`<td><input type="checkbox" ${selected.includes(a.nr)?'checked':''} aria-label="${a.nr} auswählen" style="width:16px;height:16px;accent-color:var(--c-primary)"></td>`}
+   <td class="tab-n">${a.nr}</td>
+   <td class="tt"><a href="#detail" style="color:inherit;text-decoration:none;font-weight:${a.st==='erledigt'?400:600}">${a.t}</a>${a.art==='vorgang'&&a.late?` <span class="due-late" style="font-size:11px">${ic('alert','s')}Verzug</span>`:''}${a.art==='vorgang'&&a.st!=='erledigt'&&!compact?` <span class="muted" style="font-size:11px">· ${a.pc}&#8239;%</span>`:''}</td>
+   <td>${artb(a.art)}</td><td>${kz(a.v)}</td><td>${due(a.f,a.st)}</td>
+   <td>${stp(a.st)}${a.st==='wartet'&&!compact?`<span class="auf">auf: ${a.auf}</span>`:''}</td>
+   ${compact?'':`<td>${ref(a.el)}</td><td class="muted">${a.q}</td><td><span class="acts3"><button class="btn ghost icon" type="button" aria-label="${a.nr} per Mail senden" title="Per Mail">${ic('mail')}</button><button class="btn ghost icon" type="button" aria-label="${a.nr} im Teams-Chat öffnen" title="Teams">${ic('chat')}</button><button class="btn ghost icon" type="button" aria-label="${a.nr} als Kalendereintrag (.ics)" title=".ics">${ic('calplus')}</button></span></td>`}
+  </tr>`}).join('')}</tbody></table>`;
+}
+function filters(cnt,total){
+  return `<div class="filters" role="search" aria-label="Aufgaben filtern">
+   <div class="f"><label for="fp">Person</label><select id="fp" class="inp"><option>Alle</option></select></div>
+   <div class="f"><label for="fs">Status</label><select id="fs" class="inp"><option>Alle</option></select></div>
+   <div class="f" style="width:200px"><label for="fa">Art</label><select id="fa" class="inp"><option>Alle (Vorgang, Pendenz)</option></select></div>
+   <div class="f" style="width:140px"><label for="fb">fällig bis</label><input id="fb" class="inp tab-n" value="15.01.2027"></div>
+   <label class="chk" style="padding-bottom:8px"><input type="checkbox"> nur überfällige</label>
+   <div class="f" style="width:220px"><label for="ft">Text</label><input id="ft" class="inp" placeholder="Titel, Quelle, Nr. …"></div>
+   <button class="btn ghost" type="button" style="margin-bottom:0">Zurücksetzen</button>
+   <span class="stat" role="status">${cnt} von ${total} Aufgaben · ${ic('alert','ic-d')} <b class="ic-d">3 überfällig</b></span>
+  </div>`;
+}
+function quick(){
+  return `<form class="quick" aria-labelledby="qh" onsubmit="return false">
+   <span class="qh" id="qh">${ic('plus')}Neue Pendenz</span>
+   <div class="f" style="flex:1"><label for="q1">Titel <span style="font-weight:400">(<kbd class="k">Enter</kbd> speichert, Fokus bleibt hier)</span></label><input id="q1" class="inp" placeholder="Was ist zu tun? z. B. «Wartungsvertrag klären»"></div>
+   <div class="f" style="width:150px"><label for="q2">Verantwortlich</label><select id="q2" class="inp"><option>NF – N. Frei</option></select></div>
+   <div class="f" style="width:120px"><label for="q3">Fällig</label><input id="q3" class="inp tab-n" value="18.12.2026"></div>
+   <div class="f" style="width:150px"><label for="q4">Bezug Kostenelement</label><select id="q4" class="inp"><option>– kein –</option></select></div>
+   <div class="f" style="width:170px"><label for="q5">Quelle</label><input id="q5" class="inp" value="Sitzung 11.12.2026"></div>
+   <button class="btn primary" type="submit">${ic('plus')}Hinzufügen</button>
+  </form>`;
+}
+function vAufgaben(el){
+  const all=AUF(), rows=all.filter(a=>a.f<='2027-01-15').sort(listSort);
+  el.innerHTML=pageHead('aufgaben')+`<div class="kv"><span>${stp('offen')}<b>${all.filter(a=>a.st==='offen').length}</b></span><span>${stp('inArbeit')}<b>${all.filter(a=>a.st==='inArbeit').length}</b></span><span>${stp('wartet')}<b>${all.filter(a=>a.st==='wartet').length}</b></span><span>${stp('erledigt')}<b>${all.filter(a=>a.st==='erledigt').length}</b></span><span class="sep"></span><span>überfällig <span class="d">${ic('alert','s')} 3</span> (2 Pendenzen, 1 Vorgang im Verzug)</span><span>heute fällig <span class="w">${ic('clock','s')} 1</span></span><span>Pendenz = Aufgabe ohne Dauer, nur Fälligkeit (M2)</span></div>
+  <div class="karte" style="margin-bottom:12px">${filters(rows.length,all.length)}${quick()}</div>
+  <div class="karte" style="overflow:auto;flex:1;min-height:0">
+   <div class="selbar" role="status"><b>2 ausgewählt</b><button class="btn sm" type="button">${ic('mail')}Per Mail</button><button class="btn sm" type="button">${ic('chat')}Teams</button><button class="btn sm" type="button">${ic('calplus')}.ics</button><button class="btn sm" type="button">Status ändern ${ic('chev-d','s')}</button><span class="hint">Mail/Teams öffnen Outlook bzw. Teams mit vorbereitetem Text – gesendet wird erst dort (Stufe 1, keine Anmeldung)</span></div>
+   ${auftable(rows,{selected:['P-01','P-02']})}
+  </div>`;
+}
+
+/* ===== Board ===== */
+function card(a,{late,cls='',menuBtn=''}={}){
+  const lt=a.st!=='erledigt'&&a.f<TODAY;
+  return `<div class="card${lt?' late':''} ${cls}" tabindex="0" role="listitem" aria-label="${a.nr} ${a.t}">
+   <div class="r1"><span class="tab-n">${a.nr}</span>${artb(a.art)}${a.q?`<span title="Quelle">· ${a.q==='Zeitplan'?'Zeitplan':a.q}</span>`:''}<button class="btn ghost icon ${menuBtn}" type="button" aria-label="Aktionen für ${a.nr}" aria-haspopup="menu" ${menuBtn?'aria-expanded="true"':''}>${ic('more')}</button></div>
+   <div class="ti">${a.t}</div>
+   <div class="r3">${kz(a.v)}${due(a.f,a.st).replace('AT überfällig','AT überf.')}<span style="margin-left:auto">${ref(a.el)}</span></div>
+   ${a.st==='wartet'?`<div class="wa">${ic('pause','s')}wartet auf: ${a.auf}</div>`:''}
+   ${a.art==='vorgang'&&a.late?`<div class="wa" style="color:var(--c-danger-text);background:var(--c-danger-soft)">${ic('alert','s')}Verzug ${byId[a.nr].lateAT} AT · ${a.pc}&#8239;% erledigt</div>`:''}
+  </div>`;
+}
+function vBoard(el){
+  const all=AUF().filter(a=>a.f<='2027-01-15');
+  const g=s=>all.filter(a=>a.st===s).sort(listSort);
+  const off=g('offen'),ia=g('inArbeit'),wa=g('wartet'),er=g('erledigt');
+  const drag=off.find(a=>a.nr==='P-05');
+  const col=(s,list,extra='',sub='')=>`<section class="col${s==='inArbeit'?' drop':''}" aria-labelledby="c-${s}"><div class="col-h" id="c-${s}">${stp(s)}<span class="cnt">${list.length}</span>${sub?`<span class="sub2">${sub}</span>`:''}</div><div class="cards" role="list">${extra}</div></section>`;
+  const offC=off.map(a=>a.nr==='P-05'?`<div class="card ph" role="listitem">${ic('grip')} P-05 wird verschoben …</div>`:card(a)).join('');
+  const iaC=ia.slice(0,2).map(a=>card(a)).join('')+`<div class="card ph tgt" role="listitem">${ic('plus')} Hier ablegen → Status «In Arbeit»</div>`+ia.slice(2).map(a=>card(a)).join('');
+  const waC=wa.map(a=>card(a,{menuBtn:a.nr==='P-04'?'fokus':''})).join('');
+  const erC=er.map(a=>card(a)).join('')+`<button class="btn ghost sm" type="button" style="align-self:flex-start">Ältere Erledigte anzeigen (0)</button>`;
+  el.innerHTML=pageHead('board')+`<div class="toolbar" style="margin-top:12px">
+   <div class="f" style="width:150px"><label for="bp" class="sr-only">Person</label><select id="bp" class="inp" style="height:34px"><option>Person: Alle</option></select></div>
+   <div class="f" style="width:190px"><label for="ba" class="sr-only">Art</label><select id="ba" class="inp" style="height:34px"><option>Art: Vorgang + Pendenz</option></select></div>
+   <div class="f" style="width:190px"><label for="bb" class="sr-only">fällig bis</label><select id="bb" class="inp" style="height:34px"><option>fällig bis 15.01.2027</option></select></div>
+   <label class="chk"><input type="checkbox"> nur überfällige</label>
+   <span class="right">Spalten fest (M3) · Karten nach Fälligkeit sortiert · Erledigt: letzte 30 Tage</span></div>
+   <div class="board" id="board">${col('offen',off,offC)}${col('inArbeit',ia,iaC)}${col('wartet',wa,waC,'mit «auf wen»')}${col('erledigt',er,erC,'letzte 30 Tage')}
+   ${card(drag,{cls:'drag fokus'}).replace('class="card','aria-grabbed="true" class="card')}
+   <div class="menu" role="menu" aria-label="Aktionen für P-04" id="bmenu">
+     <div class="mh" id="mh1">Status ändern</div>
+     <div role="group" aria-labelledby="mh1">
+      <div role="menuitemradio" aria-checked="false"><span class="chkm"></span>${ic('circle')}Offen</div>
+      <div role="menuitemradio" aria-checked="false" class="foc"><span class="chkm"></span>${ic('half')}In Arbeit</div>
+      <div role="menuitemradio" aria-checked="true"><span class="chkm">${ic('check')}</span>${ic('pause')}Wartet auf …</div>
+      <div role="menuitemradio" aria-checked="false"><span class="chkm"></span>${ic('checkc')}Erledigt</div>
+     </div><hr>
+     <div role="menuitem"><span class="chkm"></span>Details öffnen<kbd>Enter</kbd></div>
+     <div role="menuitem"><span class="chkm"></span>Per Mail senden</div>
+     <div role="menuitem"><span class="chkm"></span>Im Teams-Chat öffnen</div>
+     <div role="menuitem"><span class="chkm"></span>In Kalender (.ics)</div>
+   </div></div>
+   <div class="note" role="note"><b>Bedienung ohne Maus (WCAG 2.1.1):</b> Karte mit <kbd class="k">Tab</kbd> fokussieren → <kbd class="k">Leertaste</kbd> nimmt sie auf → <kbd class="k">←</kbd>/<kbd class="k">→</kbd> wählt die Spalte, <kbd class="k">↑</kbd>/<kbd class="k">↓</kbd> die Position → <kbd class="k">Leertaste</kbd> legt ab, <kbd class="k">Esc</kbd> bricht ab. Alternative ohne Ziehen: Menü <b>⋯ › Status ändern</b> (auch <kbd class="k">Umschalt</kbd>+<kbd class="k">F10</kbd>). Ansage per <code>aria-live</code>: «P-05 nach In Arbeit verschoben, Position 3 von 5». Wechsel nach «Wartet auf» fragt im Dialog «auf wen?» (Person oder Lieferant, Pflichtfeld).</div>`;
+  // Position Ziehkarte und Menü relativ zum Board
+  const b=el.querySelector('#board'),bR=b.getBoundingClientRect();
+  const tgt=el.querySelector('.card.ph.tgt').getBoundingClientRect();
+  const dc=el.querySelector('.card.drag');dc.style.left=(tgt.left-bR.left+22)+'px';dc.style.top=(tgt.top-bR.top+8)+'px';
+  const mb=el.querySelector('.btn.fokus[aria-haspopup]').getBoundingClientRect();
+  const m=el.querySelector('#bmenu');m.style.left=(mb.right-bR.left-230)+'px';m.style.top=(mb.bottom-bR.top+4)+'px';
+}
+
+/* ===== Detail-Panel ===== */
+function vDetail(el){
+  const all=AUF(), rows=all.filter(a=>a.f<='2027-01-15').sort(listSort);
+  const r=byId['1.3'];
+  el.innerHTML=pageHead('aufgaben')+`
+  <div class="split" style="margin-top:12px"><div class="karte">${auftable(rows,{detail:'1.3',compact:true})}</div>
+  <aside class="panel" aria-labelledby="pd-h">
+   <div class="p-head"><div class="r1"><span class="tab-n">1.3</span>${artb('vorgang')}<span>Phase 1 Engineering · Quelle: Vorlage C&amp;Q</span><button class="btn ghost icon" type="button" aria-label="Detail schliessen (Esc)">${ic('x')}</button></div><h2 id="pd-h">${r.t}</h2></div>
+   <div class="p-body">
+    <div class="p-alert" role="status">${ic('alert','ic-d')}<div><b>Verzug ${r.lateAT} AT:</b> Ende ${fd(r.e)} überschritten, ${r.pc}&#8239;% erledigt. Nachfolger <b>1.4 FAT (${fd(byId['1.4'].d)})</b> ist gefährdet.</div></div>
+    <div class="fg">
+     <div class="f full"><label for="d1">Titel</label><input id="d1" class="inp" value="${r.t}"></div>
+     <div class="f"><label for="d2">Art</label><select id="d2" class="inp"><option>Vorgang</option></select></div>
+     <div class="f"><label for="d3">Verantwortlich</label><select id="d3" class="inp"><option>AB – A. Brunner</option></select></div>
+     <div class="f"><label for="d8">Status</label><select id="d8" class="inp"><option>In Arbeit</option></select></div>
+     <div class="f"><label for="d4">Start</label><input id="d4" class="inp tab-n" value="${fd(r.s)}"></div>
+     <div class="f"><label for="d5">Ende</label><input id="d5" class="inp tab-n" value="${fd(r.e)}"></div>
+     <div class="f"><label for="d6">Dauer (AT)</label><input id="d6" class="inp num" value="${r.at}"></div>
+     <div class="f"><label for="d7">% erledigt</label><input id="d7" class="inp num" value="${r.pc}"></div>
+     <div class="f" style="grid-column:span 2"><label for="d9">Bezug Kostenelement</label><select id="d9" class="inp"><option>.789.10 Engineering</option></select></div>
+    </div>
+    <div class="p-sec"><h3>Vorgänger (Ende → Start)</h3>
+     <div class="dep">${ic('link','s')}<span class="tab-n">1.2</span> Detail-Engineering &amp; DQ <span class="muted tab-n">· Ende 04.12.2026</span> ${ic('check','ic-ok s')}<span class="sr-only">erledigt</span><button class="btn ghost icon x" type="button" aria-label="Vorgänger 1.2 entfernen">${ic('x')}</button></div>
+     <button class="btn sm" type="button">${ic('plus')}Vorgänger hinzufügen</button>
+    </div>
+    <div class="p-sec"><h3>Nachfolger</h3>
+     <div class="dep"><span class="ms-ic" aria-hidden="true"></span><span class="tab-n">1.4</span> FAT <span class="muted tab-n">· ${fd(byId['1.4'].d)}</span><span class="ic-w" style="margin-left:auto;font-weight:600;font-size:12px">${ic('alert','s')} gefährdet</span></div>
+    </div>
+    <div class="p-sec"><h3><label for="d11">Notizen</label></h3><textarea id="d11" class="inp" rows="2">Vorlage FAT-Protokoll vom Lieferanten erhalten. Prüfpunkte Rührwerk und Dichtheit ergänzen, dann an QA.</textarea></div>
+    <div class="p-sec"><h3>Verlauf</h3><ul class="hist">
+     <li><span class="when">10.12.2026 16:42 · NF</span><br>% erledigt 30 → 50</li>
+     <li><span class="when">07.12.2026 08:15 · NF</span><br>Status Offen → In Arbeit</li>
+     <li><span class="when">01.11.2026 · NF</span><br>aus Vorlage C&amp;Q erstellt</li>
+    </ul></div>
+   </div>
+   <div class="p-foot"><div class="row">
+     <button class="btn sm" type="button">${ic('mail')}Per Mail senden</button>
+     <button class="btn sm" type="button">${ic('chat')}Im Teams-Chat öffnen</button>
+     <button class="btn sm" type="button">${ic('calplus')}In Kalender (.ics)</button>
+    </div><div class="hint">An A. Brunner (aus Personen) · öffnet Outlook / Teams mit vorbereitetem Text · .ics = Termin Start–Ende · nichts wird automatisch gesendet</div></div>
+  </aside></div>`;
+}
+
+/* ===== Cockpit ===== */
+function vCockpit(el){
+  const ms=PL.filter(r=>r.art==='ms'&&r.d>=TODAY);
+  const late=PEND.filter(p=>p.st!=='erledigt'&&p.f<TODAY).sort((a,b)=>a.f.localeCompare(b.f));
+  const bars=[['08.2026',48000,0],['09.2026',0,0],['10.2026',7600,1900],['11.2026',22300,2025]];
+  const cw=1200,chH=150,mx=60000;
+  el.innerHTML=`<div class="crumb"><a href="#">Projekte</a> › I.12578</div>
+  <div class="titlerow"><h1 tabindex="-1">I.12578 · Kapazitätserweiterung (Testdaten) <span class="pille pille-test">Testdaten</span></h1><div class="acts"><a class="btn" href="#">${ic('tree')}Kosten</a><a class="btn" href="#zeitplan">${ic('cal')}Planung</a><button class="btn primary" type="button">${ic('plus')}Beleg erfassen</button></div></div>
+  <div class="banner" role="alert">${ic('alert','ic-d')}<span><b class="ic-d">Achtung:</b> 2 Elemente liegen über Budget.</span><a href="#">In der Kostenstruktur ansehen</a></div>
+  <div class="kpis">
+   <div class="kpi"><div class="l">Budget aktuell</div><div class="v">197'450.00</div><div class="h">CHF netto · Original + Nachträge</div></div>
+   <div class="kpi"><div class="l">Obligo</div><div class="v">76'500.00</div><div class="h">offene Bestellungen</div></div>
+   <div class="kpi"><div class="l">Ist</div><div class="v">81'844.50</div><div class="h">davon Personal 4'081.00</div></div>
+   <div class="kpi"><div class="l">Rest</div><div class="v">39'105.50</div><div class="h">Budget − Obligo − Ist</div></div>
+   <div class="kpi"><div class="l">Ausschöpfung</div><div class="v">80.2&#8239;% <span class="ic-w" style="font-size:13px;font-weight:600">${ic('alert','s')} Achtung</span></div><div class="h">(Obligo + Ist) / Budget</div></div>
+   <div class="kpi"><div class="l">Offeriert</div><div class="v">138'400.00</div><div class="h">Info, keine Kosten</div></div>
+  </div>
+  <div class="two">
+   <section class="karte" aria-labelledby="cm-h"><div class="karte-kopf"><h2 id="cm-h">Nächste Meilensteine</h2><span class="pille pille-neu">neu · Modul 2</span><a class="rlink" href="#zeitplan">Zum Zeitplan</a></div>
+    <table class="daten mini"><thead><tr><th>Meilenstein</th><th>Datum</th><th class="num">in</th><th>Lage</th></tr></thead><tbody>
+    ${ms.map(m=>`<tr><td><span class="ms-ic" style="display:inline-block;width:9px;height:9px;margin-right:8px" aria-hidden="true"></span><b>${m.t}</b> <span class="muted">· ${m.id} · ${m.v}</span></td><td class="tab-n">${fd(m.d)} <span class="muted">KW ${kw(m.d)}</span></td><td class="num">${wdAfter(TODAY,m.d)} AT</td><td class="tt">${m.risk?`<span class="ic-w" style="font-weight:600">${ic('alert','s')} gefährdet</span><br><span class="muted" style="font-size:11px">Vorgänger ${m.vg.join(', ')} im Verzug</span>`:`<span class="ic-ok">${ic('checkc','s')} im Plan</span>`}</td></tr>`).join('')}
+    </tbody></table></section>
+   <section class="karte" aria-labelledby="cp-h"><div class="karte-kopf"><h2 id="cp-h">Überfällige Pendenzen</h2><span class="pille pille-neu">neu · Modul 2</span><a class="rlink" href="#aufgaben">Alle Aufgaben</a></div>
+    <table class="daten mini"><thead><tr><th>Nr.</th><th>Pendenz</th><th title="Verantwortlich">Verantw.</th><th>Fällig</th><th>Status</th><th><span class="sr-only">Aktion</span></th></tr></thead><tbody>
+    ${late.map(p=>`<tr><td class="tab-n">${p.nr}</td><td class="tt"><b>${p.t}</b><br><span class="muted" style="font-size:12px">${p.q}</span></td><td>${kz(p.v)}</td><td style="line-height:1.2"><span class="due-late">${ic('alert')}${fd(p.f)}</span><br><small class="ic-d" style="font-weight:600">${wdAfter(p.f,TODAY)} AT überfällig</small></td><td>${stp(p.st)}${p.auf?`<br><span class="muted" style="font-size:11px">auf: ${p.auf}</span>`:''}</td><td><button class="btn sm" type="button" aria-label="Erinnerung an ${PERS[p.v]} per Mail zu ${p.nr}">${ic('mail')}Erinnern</button></td></tr>`).join('')}
+    <tr><td colspan="6" class="muted tt" style="font-size:12px;padding:6px 8px">${ic('clock','s ic-w')} heute fällig: <b style="color:var(--c-text)">P-08</b> SOP-Entwurf Reinigung an QA senden · ${ic('alert','s ic-d')} Vorgang im Verzug: <a href="#detail">1.3 FAT-Protokoll vorbereiten</a></td></tr>
+    </tbody></table></section>
+  </div>
+  <section class="karte cockpit-chart" aria-labelledby="ck-h"><div class="karte-kopf"><h2 id="ck-h">Kostenverlauf</h2><span class="muted" style="font-size:12px">· Ist je Monat, CHF netto (bestehend, gekürzt)</span><span class="rlink" style="display:flex;gap:14px;align-items:center"><span><i style="display:inline-block;width:10px;height:10px;background:#2F5D9E;margin-right:5px"></i>Rechnungen</span><span><i style="display:inline-block;width:10px;height:10px;background:#17A08A;margin-right:5px"></i>Personal</span><button class="btn sm" type="button">Tabelle</button></span></div>
+   <svg viewBox="0 0 ${cw} ${chH+30}" width="100%" height="${chH+30}" role="img" aria-label="Ist je Monat: August 48'000, September 0, Oktober 9'500, November 24'325 CHF">
+    ${[0,20000,40000,60000].map(v=>{const y=10+chH-v/mx*chH;return `<line x1="60" x2="${cw-10}" y1="${y}" y2="${y}" stroke="#E3E8EE"/><text x="52" y="${y+4}" font-size="11" fill="#5A6878" text-anchor="end">${v?v/1000+"'000":0}</text>`}).join('')}
+    ${bars.map((b,i)=>{const x=60+(i+.5)*(cw-70)/4-20,h1=b[1]/mx*chH,h2=b[2]/mx*chH,y0=10+chH;return `<rect x="${x}" y="${y0-h1}" width="40" height="${h1}" fill="#2F5D9E"/><rect x="${x}" y="${y0-h1-h2-(h2?2:0)}" width="40" height="${h2}" fill="#17A08A"/><text x="${x+20}" y="${y0+18}" font-size="11" fill="#5A6878" text-anchor="middle">${b[0]}</text>`}).join('')}
+   </svg></section>`;
+}
+
+/* ===== Routing ===== */
+const VIEWS={'zeitplan':el=>vZeitplan(el,'w'),'zeitplan-monate':el=>vZeitplan(el,'m'),'aufgaben':vAufgaben,'board':vBoard,'detail':vDetail,'verschieben':vVerschieben,'cockpit':vCockpit};
+function route(){
+  let v=location.hash.slice(1);if(!VIEWS[v])v='zeitplan';
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('active',s.id==='v-'+v));
+  const el=document.getElementById('v-'+v);VIEWS[v](el);
+  const nav=v==='cockpit'?'cockpit':'planung';
+  document.querySelectorAll('.nav[data-v]').forEach(a=>a.dataset.v===nav?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  document.title=(v==='cockpit'?'Cockpit':'Planung')+' – I.12578 – Projekt-Cockpit (Entwurf, Testdaten)';
+  if(route.init){const h=el.querySelector('h1');h&&h.focus()}route.init=true;
+}
+window.addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
