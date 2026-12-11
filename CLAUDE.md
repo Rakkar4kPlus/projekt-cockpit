@@ -135,3 +135,4 @@ npm run lint
 | 11.12.2026 | N5: Board Erledigte letzte 30 Tage; Verzug in Kalendertagen angezeigt [ANNAHME aus «einfach Tag»], Dauern weiter in AT (M5); «Wartet auf» Pflichtfeld | Nils |
 | 11.12.2026 | O1: Planung P2 abgenommen (QA B1–B7 behoben); O3: Taste N = neue Pendenz bestätigt | Nils |
 | 11.12.2026 | O2: fiktive Testplanung relativ zum Anlagetag datiert; Start P3 Zeitplan | Nils |
+| 11.12.2026 | P1: Planung P3 abgenommen (QA B1–B6 behoben); Vorlage nur auf leeren Zeitplan (Pendenzen bleiben) bestätigt; Start P4 Outlook/Teams Stufe 1 | Nils |
