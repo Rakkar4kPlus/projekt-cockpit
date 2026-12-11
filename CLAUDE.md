@@ -123,3 +123,8 @@ npm run lint
 | 11.12.2026 | L1: Phase 5 abgenommen (QA B1–B9 behoben), Version 1.1.0; Annahmen bestätigt (Planung im Projekt, 30 Tageskopien, Klick auf Budget = Direkterfassung) | Nils |
 | 11.12.2026 | L2: Meldungen unten rechts, max. 2 | Nils |
 | 11.12.2026 | L3: Nächste Phase = Modul 2 Planung; CN41N-Bild als Referenz für späteren Import (Phase 6) | Nils |
+| 11.12.2026 | M1: Planung = Meilensteine + Vorgänge mit Balken, Abhängigkeit Ende→Start, Nachfolger-Verschieben als Vorschlag | Nils |
+| 11.12.2026 | M2: nur «Aufgaben»; ohne Dauer = Pendenz (mit Quelle, z. B. Sitzung) | Nils |
+| 11.12.2026 | M3: Board-Spalten fest Offen / In Arbeit / Wartet auf / Erledigt | Nils |
+| 11.12.2026 | M4: Planungsvorlage C&Q (Engineering → Lieferung → IQ → OQ → PQ → Übergabe), änderbar, eigene Vorlagen | Nils |
+| 11.12.2026 | M5: Zeitachse Wochen (KW), Zoom Monate; Arbeitstage Mo–Fr ohne Feiertage | Nils |
