@@ -23,11 +23,11 @@
   <div class="reihe">
     <a class="btn btn-sm" href={mail.link}><Icon name="doc" size={13} /> Per Mail</a>
     {#if teams}
-      <a class="btn btn-sm" href={teams.link} target="_blank" rel="noopener noreferrer"><Icon name="users" size={13} /> Teams-Chat</a>
+      <a class="btn btn-sm" href={teams.link} target="_blank" rel="noopener noreferrer"><Icon name="users" size={13} /> Teams-Chat<span class="sr-only"> (öffnet neues Fenster)</span></a>
     {:else}
       <button type="button" class="btn btn-sm" disabled aria-describedby="wg-hinweis"><Icon name="users" size={13} /> Teams-Chat</button>
     {/if}
-    <button type="button" class="btn btn-sm" disabled={!mitTermin} onclick={() => kalenderHerunterladen(pd, [a], `${a.nr}_${a.titel}`)}><Icon name="calendar" size={13} /> Kalender (.ics)</button>
+    <button type="button" class="btn btn-sm" disabled={!mitTermin} aria-describedby={mitTermin ? undefined : 'wg-hinweis'} onclick={() => kalenderHerunterladen(pd, [a], `${a.nr}_${a.titel}`)}><Icon name="calendar" size={13} /> Kalender (.ics)</button>
   </div>
   <p class="hinweis" id="wg-hinweis">
     {#if !person}Ohne Verantwortliche: Mail ohne Empfänger, Teams nicht möglich.

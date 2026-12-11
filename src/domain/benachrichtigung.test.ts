@@ -116,3 +116,12 @@ describe('mailto (T17) und Teams', () => {
     expect(icsDateiname('A/B C', '1.3 FAT')).toBe('A_B_C_1.3_FAT.ics');
   });
 });
+
+describe('mailto – QA P4', () => {
+  it('B3 langer Betreff wird begrenzt, Link bleibt unter der Grenze', () => {
+    const { link, gekuerzt } = mailtoLink(['a@example.com'], 'B'.repeat(3000), 'Text');
+    expect(link.length).toBeLessThanOrEqual(1800);
+    expect(gekuerzt).toBe(false);
+    expect(decodeURIComponent(link.split('subject=')[1]!.split('&')[0]!)).toBe('B'.repeat(199) + '…');
+  });
+});

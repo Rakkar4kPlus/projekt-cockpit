@@ -122,12 +122,39 @@ export function feiertag(d: string): string | null {
   return m.get(d) ?? null;
 }
 
+function istKalenderdatum(d: unknown): d is string {
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  return verschiebe(d, 0) === d; // 2026-02-30 → 2026-03-02 ≠ Eingabe
+}
+
 /** Prüft eine Einstellung (aus config.json oder Formular). */
 export function pruefeFeiertage(e: unknown): string[] {
-  const f: string[] = [];
+  return bereinigeFeiertage(e).fehler;
+}
+
+/**
+ * QA P4 B2/B4: behält gültige Regeln und Zusatztage, verwirft nur Ungültiges (mit Fehlertext).
+ * Fehlt die Einstellung ganz oder ist sie kein Objekt → Standard CH.
+ */
+export function bereinigeFeiertage(e: unknown): { einstellung: FeiertagEinstellung; fehler: string[] } {
+  const fehler: string[] = [];
+  if (e === undefined) return { einstellung: STANDARD_FEIERTAG_EINSTELLUNG, fehler };
   const x = e as Partial<FeiertagEinstellung> | null;
-  if (!x || !Array.isArray(x.regeln) || !Array.isArray(x.zusatz)) return ['Feiertage: ungültiges Format'];
-  for (const id of x.regeln) if (!FEIERTAG_REGELN.some((r) => r.id === id)) f.push(`Feiertag «${String(id)}» unbekannt`);
-  for (const z of x.zusatz) if (!z || typeof z.datum !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(z.datum)) f.push(`Zusätzlicher Feiertag: ungültiges Datum «${String(z?.datum)}»`);
-  return f;
+  if (!x || typeof x !== 'object') return { einstellung: STANDARD_FEIERTAG_EINSTELLUNG, fehler: ['Feiertage: ungültiges Format'] };
+  const regeln: string[] = [];
+  if (Array.isArray(x.regeln)) {
+    for (const id of x.regeln) {
+      if (FEIERTAG_REGELN.some((r) => r.id === id)) regeln.push(id);
+      else fehler.push(`Feiertag «${String(id)}» unbekannt`);
+    }
+  } else fehler.push('Feiertage: Liste «regeln» fehlt');
+  const zusatz: ZusatzFeiertag[] = [];
+  if (Array.isArray(x.zusatz)) {
+    for (const z of x.zusatz) {
+      if (!z || !istKalenderdatum(z.datum)) fehler.push(`Zusätzlicher Feiertag: ungültiges Datum «${String(z?.datum)}»`);
+      else if (z.text !== undefined && typeof z.text !== 'string') fehler.push(`Zusätzlicher Feiertag ${z.datum}: Bezeichnung ist kein Text`);
+      else zusatz.push({ datum: z.datum, text: z.text ?? '' });
+    }
+  } else if (x.zusatz !== undefined) fehler.push('Feiertage: «zusatz» ist keine Liste');
+  return { einstellung: { regeln, zusatz }, fehler };
 }

@@ -168,7 +168,12 @@ function rfc6068(s: string): string {
   return encodeURIComponent(s.replace(/\r\n|\r|\n/g, '\r\n'));
 }
 
-export function mailtoLink(an: readonly string[], betreff: string, text: string, max = MAX_LINK): { link: string; gekuerzt: boolean } {
+/** QA P4 B3: Betreff vorab auf so viele Zeichen begrenzen (Kürzung greift sonst nur am Text). */
+export const MAX_BETREFF = 200;
+
+export function mailtoLink(an: readonly string[], betreffRoh: string, text: string, max = MAX_LINK): { link: string; gekuerzt: boolean } {
+  const z = [...betreffRoh];
+  const betreff = z.length > MAX_BETREFF ? z.slice(0, MAX_BETREFF - 1).join('') + '…' : betreffRoh;
   const adressen = an.map((x) => encodeURIComponent(x.trim()).replace(/%40/g, '@')).join(',');
   return kuerzen(text, (t) => `mailto:${adressen}?subject=${rfc6068(betreff)}&body=${rfc6068(t)}`, max);
 }

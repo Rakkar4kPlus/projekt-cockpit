@@ -80,3 +80,14 @@ describe('Feiertage (Q1)', () => {
     expect(vorlageEnde(VORLAGE_CQ_ERWEITERT, '2027-01-04')).toBe('2027-06-25');
   });
 });
+
+describe('Feiertage – QA P4', () => {
+  it('B2/B4 bereinigen: Gültiges bleibt, Ungültiges mit Fehler', async () => {
+    const { bereinigeFeiertage } = await import('./feiertage');
+    const r = bereinigeFeiertage({ regeln: ['karfreitag', 'xy'], zusatz: [{ datum: '2026-12-28', text: 'Ferien' }, { datum: '2026-02-30', text: 'x' }, { datum: '2026-12-29', text: 5 }, { datum: '2026-12-30' }] });
+    expect(r.einstellung).toEqual({ regeln: ['karfreitag'], zusatz: [{ datum: '2026-12-28', text: 'Ferien' }, { datum: '2026-12-30', text: '' }] });
+    expect(r.fehler).toEqual(['Feiertag «xy» unbekannt', 'Zusätzlicher Feiertag: ungültiges Datum «2026-02-30»', 'Zusätzlicher Feiertag 2026-12-29: Bezeichnung ist kein Text']);
+    expect(bereinigeFeiertage(undefined)).toEqual({ einstellung: STANDARD_FEIERTAG_EINSTELLUNG, fehler: [] });
+    expect(bereinigeFeiertage(null).fehler).toEqual(['Feiertage: ungültiges Format']);
+  });
+});

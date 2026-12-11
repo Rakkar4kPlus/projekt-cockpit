@@ -154,7 +154,7 @@
   <div class="feld datum"><label for="pf-bis">fällig bis</label><input id="pf-bis" bind:value={fBis} placeholder="TT.MM.JJJJ" /></div>
   <label class="check"><input type="checkbox" bind:checked={fVerzug} /> nur im Verzug</label>
   <div class="feld text"><label for="pf-text">Text</label><input id="pf-text" type="search" bind:value={fText} placeholder="Titel, Quelle, Nr. …" /></div>
-  {#if listenMail}<a class="btn btn-sm" href={listenMail.link} title={listenMail.person.email ? `An ${listenMail.person.email}` : 'Keine E-Mail hinterlegt – Empfänger in Outlook eintragen'}><Icon name="doc" size={12} /> Offene ({listenMail.anzahl}) per Mail an {listenMail.person.kuerzel}</a>{/if}
+  {#if listenMail}<a class="btn btn-sm" href={listenMail.link} title={listenMail.person.email ? `An ${listenMail.person.email}` : 'Keine E-Mail hinterlegt – Empfänger in Outlook eintragen'}><Icon name="doc" size={12} /> Offene ({listenMail.anzahl}) per Mail an {listenMail.person.kuerzel}{#if !listenMail.person.email}<span class="hinweis"> (ohne E-Mail)</span>{/if}</a>{/if}
   {#if filterAktiv}<button class="btn btn-sm" onclick={filterLeeren}><Icon name="x" size={12} /> Zurücksetzen</button>{/if}
   <span class="hinweis anzahl">{zeilen.length} von {alle.filter((a) => a.art !== 'phase').length}{#if anzahlVerzug} · <span class="rot"><Icon name="alert" size={12} /> {anzahlVerzug} im Verzug</span>{/if}</span>
 </div>

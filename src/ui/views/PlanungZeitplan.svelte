@@ -440,7 +440,7 @@
     <label><input type="checkbox" bind:checked={exPendenzen} /> Pendenzen mit Fälligkeit</label>
     <label><input type="checkbox" bind:checked={exNurOffen} /> nur nicht erledigte</label>
   </fieldset>
-  <p class="hinweis">{exAuswahl.length} Einträge. Die Datei in Outlook öffnen (Doppelklick) und übernehmen; Outlook erinnert dann selbst. Erneuter Export aktualisiert dieselben Einträge (gleiche UID), sofern Outlook das Update übernimmt.</p>
+  <p class="hinweis" aria-live="polite">{exAuswahl.length === 1 ? '1 Eintrag' : `${exAuswahl.length} Einträge`}. Die Datei in Outlook öffnen (Doppelklick) und übernehmen; Outlook erinnert dann selbst. Nach einem erneuten Export kann Outlook Einträge doppelt anlegen – ältere Einträge dann dort löschen.</p>
   {#snippet fuss()}
     <button class="btn" onclick={() => (exportOffen = false)}>Abbrechen</button>
     <button class="btn btn-primary" onclick={exportieren} disabled={!exAuswahl.length}>Herunterladen</button>

@@ -9,7 +9,7 @@ export const IMPORT_STAGING = '.import-staging';
 import { migriereStatus, validiereStruktur } from '../domain/struktur';
 import { STANDARD_VORLAGE, ordnerName } from '../domain/vorlage';
 import { zeitstempel } from '../domain/money';
-import { pruefeFeiertage } from '../domain/feiertage';
+import { bereinigeFeiertage } from '../domain/feiertage';
 import { istPlanungVorlage, pruefePlanungVorlage, type PlanungVorlage } from '../domain/planungVorlage';
 import {
   STANDARD_CONFIG,
@@ -91,11 +91,9 @@ export class Repository {
     const warnungen: string[] = [];
     const config = { ...STANDARD_CONFIG, ...(await this.ordner.liesJson<Config>(PFAD.config)) };
     pruefeVersion(config, PFAD.config);
-    const ff = pruefeFeiertage(config.feiertage);
-    if (ff.length) {
-      warnungen.push(`config.json: ${ff.join('; ')} – Standard-Feiertage verwendet`);
-      config.feiertage = STANDARD_CONFIG.feiertage!;
-    }
+    const ff = bereinigeFeiertage(config.feiertage);
+    if (ff.fehler.length) warnungen.push(`config.json: ${ff.fehler.join('; ')} – ungültige Einträge ignoriert`);
+    config.feiertage = ff.einstellung;
 
     let lieferanten: Lieferanten = { schemaVersion: 1, lieferanten: [] };
     if (await this.ordner.existiert(PFAD.lieferanten)) {

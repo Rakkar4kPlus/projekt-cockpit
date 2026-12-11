@@ -15,8 +15,14 @@
     zusatz = e.zusatz.map((z) => ({ datum: formatDatum(z.datum), text: z.text }));
     fehler = '';
   }
+  // QA P4 B1: nur neu laden, wenn sich die gespeicherte Einstellung inhaltlich ändert (nicht bei jedem Speichern anderswo)
+  let geladen = '';
   $effect(() => {
-    laden(app.config?.feiertage ?? STANDARD_FEIERTAG_EINSTELLUNG);
+    const e = app.config?.feiertage ?? STANDARD_FEIERTAG_EINSTELLUNG;
+    const j = JSON.stringify(e);
+    if (j === geladen) return;
+    geladen = j;
+    laden(e);
   });
 
   /** Formular → Einstellung; null bei ungültigem Datum (fehler gesetzt). */
@@ -89,9 +95,9 @@
         <p class="hinweis">z. B. Betriebsferien, kantonale Feiertage, Brückentage</p>
         {#each zusatz as z, i (i)}
           <div class="zusatz">
-            <input bind:value={z.datum} placeholder="TT.MM.JJJJ" aria-label="Datum" size="11" />
-            <input bind:value={z.text} placeholder="Bezeichnung" aria-label="Bezeichnung" />
-            <button type="button" class="btn btn-sm" onclick={() => (zusatz = zusatz.filter((_, j) => j !== i))} aria-label="Tag entfernen"><Icon name="x" size={12} /></button>
+            <input bind:value={z.datum} placeholder="TT.MM.JJJJ" aria-label="Datum, Zeile {i + 1}" size="11" />
+            <input bind:value={z.text} placeholder="Bezeichnung" aria-label="Bezeichnung, Zeile {i + 1}" />
+            <button type="button" class="btn btn-sm" onclick={() => (zusatz = zusatz.filter((_, j) => j !== i))} aria-label="Zeile {i + 1} entfernen"><Icon name="x" size={12} /></button>
           </div>
         {/each}
         <button type="button" class="btn btn-sm" onclick={() => (zusatz = [...zusatz, { datum: '', text: '' }])}><Icon name="plus" size={12} /> Tag hinzufügen</button>
