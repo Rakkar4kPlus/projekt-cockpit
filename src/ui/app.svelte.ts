@@ -13,20 +13,25 @@ import type { Beleg, Config, Element, Lieferant, Lieferanten, Person, Personalbu
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { erstelleTestdaten } from '../seed/testprojekt';
-import { zeitstempel } from '../domain/money';
+import { heuteIso, zeitstempel } from '../domain/money';
+import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
+import { erstelleXlsx } from '../storage/xlsx';
 
-export const APP_VERSION = '0.4.0';
+export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
+
+export const APP_VERSION = '1.0.0';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 
 export type Route =
   | { seite: 'uebersicht' }
   | { seite: 'einstellungen' }
+  | { seite: 'hilfe' }
   | { seite: 'lieferanten' }
   | { seite: 'personen'; person?: string }
   | { seite: 'vorlagen' }
   | { seite: 'geplant'; modul: string }
-  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege' | 'personal'; element?: string; beleg?: string; monat?: string };
+  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll'; element?: string; beleg?: string; monat?: string };
 
 export interface Meldung {
   id: number;
@@ -44,6 +49,8 @@ function parseHash(h: string): Route {
   switch (t[0]) {
     case 'einstellungen':
       return { seite: 'einstellungen' };
+    case 'hilfe':
+      return { seite: 'hilfe' };
     case 'lieferanten':
       return { seite: 'lieferanten' };
     case 'personen':
@@ -55,7 +62,7 @@ function parseHash(h: string): Route {
     case 'p':
       if (t[1]) {
         const a = t[2];
-        const ansicht = a === 'cockpit' || a === 'belege' || a === 'personal' ? a : 'baum';
+        const ansicht = a === 'cockpit' || a === 'belege' || a === 'personal' || a === 'protokoll' ? a : 'baum';
         if (ansicht === 'belege') return { seite: 'projekt', ordner: t[1], ansicht, beleg: t[3] };
         if (ansicht === 'personal') return { seite: 'projekt', ordner: t[1], ansicht, monat: t[3] };
         return { seite: 'projekt', ordner: t[1], ansicht, element: t[3] };
@@ -80,6 +87,22 @@ export function routeZuHash(r: Route): string {
     default:
       return `#/${r.seite}`;
   }
+}
+
+/** Feldweiser Unterschied zweier Objekte (für Stammdaten-Protokoll). */
+export function objektDiff<T extends object>(alt: T, neu: T): { alt: Partial<T>; neu: Partial<T> } {
+  const a: Record<string, unknown> = {};
+  const n: Record<string, unknown> = {};
+  const keys = new Set([...Object.keys(alt), ...Object.keys(neu)]);
+  for (const k of keys) {
+    const x = (alt as Record<string, unknown>)[k];
+    const y = (neu as Record<string, unknown>)[k];
+    if (JSON.stringify(x) !== JSON.stringify(y)) {
+      a[k] = x;
+      n[k] = y;
+    }
+  }
+  return { alt: a as Partial<T>, neu: n as Partial<T> };
 }
 
 class AppZustand {
@@ -344,15 +367,37 @@ class AppZustand {
   }
 
   /** Person anlegen/ändern (global, personen.json). Personenstamm wird nicht projektweise protokolliert. [ANNAHME] */
+  /** Stammdaten-Protokoll (H1); Fehler beim Protokollieren werden gemeldet, Daten bleiben gespeichert. */
+  async protokolliereStamm(eintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[]): Promise<void> {
+    if (!eintraege.length || !this.repo) return;
+    const benutzer = this.stand?.config.benutzerKuerzel || '–';
+    try {
+      await this.repo.protokolliereStammdaten(eintraege.map((e) => ({ ...e, benutzer })));
+    } catch (e) {
+      this.melde('fehler', `Stammdaten-Protokoll konnte nicht geschrieben werden: ${(e as Error).message}`);
+    }
+  }
+
   async personSpeichern(person: Person): Promise<boolean> {
     if (!this.repo || !this.stand) return false;
-    const alt = this.stand.personen.personen.some((p) => p.id === person.id);
+    const vorher = this.stand.personen.personen.find((p) => p.id === person.id);
+    const alt = !!vorher;
     const personen: Personen = {
       ...this.stand.personen,
       personen: alt ? this.stand.personen.personen.map((p) => (p.id === person.id ? person : p)) : [...this.stand.personen.personen, person],
     };
     const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonen(personen, { erzwingen }));
     if (!ok) return false;
+    this.speichertGerade = true;
+    try {
+      await this.protokolliereStamm([
+        vorher
+          ? { objekt: 'person', objektId: person.id, aktion: 'geaendert', ...objektDiff(vorher, person) }
+          : { objekt: 'person', objektId: person.id, aktion: 'erstellt', neu: person },
+      ]);
+    } finally {
+      this.speichertGerade = false;
+    }
     this.stand = { ...this.stand, personen };
     this.melde('ok', `${alt ? 'Person geändert' : 'Person angelegt'}: ${person.name}`);
     return true;
@@ -362,7 +407,11 @@ class AppZustand {
     if (!this.repo || !this.stand) return false;
     const p = this.stand.personen.personen.find((x) => x.id === id);
     if (!p) return false;
-    const sperre = pruefePersonLoeschen(id, this.alleBuchungen());
+    // QA 3b B4: nicht geladene Projekte könnten Buchungen der Person enthalten
+    const nichtGeladen = this.stand.warnungen.filter((w) => w.includes('nicht geladen'));
+    const sperre = nichtGeladen.length
+      ? `Löschen gesperrt: ${nichtGeladen.length} Projekt(e) konnten nicht geladen werden – Buchungen nicht prüfbar. Person stattdessen deaktivieren.`
+      : pruefePersonLoeschen(id, this.alleBuchungen());
     if (sperre) {
       this.melde('fehler', sperre);
       return false;
@@ -370,6 +419,7 @@ class AppZustand {
     const personen: Personen = { ...this.stand.personen, personen: this.stand.personen.personen.filter((x) => x.id !== id) };
     const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonen(personen, { erzwingen }));
     if (!ok) return false;
+    await this.protokolliereStamm([{ objekt: 'person', objektId: id, aktion: 'geloescht', alt: p }]);
     this.stand = { ...this.stand, personen };
     this.melde('ok', `Person gelöscht: ${p.name}`);
     return true;
@@ -455,6 +505,7 @@ class AppZustand {
       }
       neuesPdf = null;
       this.speichertGerade = true;
+      if (opts.neuerLieferant) await this.protokolliereStamm([{ objekt: 'lieferant', objektId: opts.neuerLieferant.id, aktion: 'erstellt', neu: opts.neuerLieferant }]);
       const bestaetigt = opts.bestaetigteWarnungen?.length ? { bestaetigteWarnungen: opts.bestaetigteWarnungen } : {};
       await this.protokolliere(ordner, [
         alt
@@ -536,19 +587,23 @@ class AppZustand {
     if (!this.repo || !this.stand) return;
     try {
       const t = erstelleTestdaten();
-      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal);
+      // QA 3b B3: Stammdaten nur ergänzen, mit Konfliktschutz (externe Änderung → Nachfrage statt Überschreiben);
+      // zuerst Stammdaten, dann Projekt (keine Personalbuchungen auf fehlende Personen).
       const vorhandenePers = new Set(this.stand.personen.personen.map((p) => p.id));
       const personen: Personen = {
         ...this.stand.personen,
         personen: [...this.stand.personen.personen, ...t.personen.personen.filter((p) => !vorhandenePers.has(p.id))],
       };
-      await this.repo.speicherePersonen(personen, { erzwingen: true });
       const vorhandene = new Set(this.stand.lieferanten.lieferanten.map((l) => l.id));
       const lieferanten = {
         ...this.stand.lieferanten,
         lieferanten: [...this.stand.lieferanten.lieferanten, ...t.lieferanten.lieferanten.filter((l) => !vorhandene.has(l.id))],
       };
-      await this.repo.speichereLieferanten(lieferanten, { erzwingen: true });
+      if (personen.personen.length !== this.stand.personen.personen.length && !(await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonen(personen, { erzwingen }))))
+        return;
+      if (lieferanten.lieferanten.length !== this.stand.lieferanten.lieferanten.length && !(await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereLieferanten(lieferanten, { erzwingen }))))
+        return;
+      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal);
       this.stand = { ...this.stand, lieferanten, personen, projekte: [...this.stand.projekte, pd] };
       this.zuletztGespeichert = new Date();
       await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);
@@ -590,17 +645,48 @@ class AppZustand {
 
   // ---------------------------------------------------------- ZIP
 
+  /** Download lokal über Blob-URL (kein Netzwerk). */
+  private herunterladen(daten: BlobPart, name: string, typ: string): void {
+    const url = URL.createObjectURL(new Blob([daten], { type: typ }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  /** Tabellen-Export (CSV je Tabelle oder XLSX; «alles» = eine XLSX mit allen Blättern). */
+  async exportieren(pd: ProjektDaten, art: ExportArt, format: 'csv' | 'xlsx'): Promise<void> {
+    if (!this.stand || !this.repo) return;
+    try {
+      const el = pd.projekt.elemente;
+      const t: Record<Exclude<ExportArt, 'alles'>, () => Promise<Tabelle>> = {
+        struktur: async () => tabelleStruktur(el, this.kennzahlen(pd)),
+        belege: async () => tabelleBelege(pd.belege.belege, el, this.stand!.lieferanten.lieferanten),
+        personal: async () => tabellePersonal(pd.personal.buchungen, el, this.stand!.personen.personen),
+        protokoll: async () => tabelleProtokoll((await this.repo!.ladeProtokoll(pd.ordner)).eintraege),
+        stammprotokoll: async () => tabelleProtokoll((await this.repo!.ladeStammProtokoll()).eintraege, 'Stammdaten-Protokoll'),
+      };
+      const tabellen = art === 'alles' ? await Promise.all([t.struktur(), t.belege(), t.personal(), t.protokoll()]) : [await t[art]()];
+      const name = exportName(pd.projekt.projektNr, art === 'alles' ? 'Gesamt' : tabellen[0]!.name, heuteIso(), format);
+      if (format === 'csv') {
+        if (tabellen.length !== 1) throw new Error('CSV enthält nur eine Tabelle');
+        this.herunterladen(zuCsv(tabellen[0]!), name, 'text/csv;charset=utf-8');
+      } else {
+        this.herunterladen(erstelleXlsx(tabellen) as BlobPart, name, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      }
+      this.melde('ok', `Export erstellt: ${name}`);
+    } catch (e) {
+      this.melde('fehler', `Export fehlgeschlagen: ${(e as Error).message}`);
+    }
+  }
+
   async zipExport(): Promise<void> {
     if (!this.repo) return;
     try {
       const zip = await this.repo.exportZip(APP_VERSION);
       const name = `projekt-cockpit_${this.ordnerName}_${zeitstempel().slice(0, 16).replace(/[:T]/g, '-')}.zip`;
-      const url = URL.createObjectURL(new Blob([zip as BlobPart], { type: 'application/zip' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      this.herunterladen(zip as BlobPart, name, 'application/zip');
       this.melde('ok', `Export erstellt: ${name}`);
     } catch (e) {
       this.melde('fehler', `Export fehlgeschlagen: ${(e as Error).message}`);

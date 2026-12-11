@@ -1,0 +1,315 @@
+<script lang="ts">
+  // Projekt-Cockpit: KPI-Kacheln, Kostenverlauf, Top-Lieferanten, offene Rechnungen, Export.
+  import Seitenkopf from '../components/Seitenkopf.svelte';
+  import AmpelIcon from '../components/AmpelIcon.svelte';
+  import Icon from '../components/Icon.svelte';
+  import Kostenverlauf from '../components/Kostenverlauf.svelte';
+  import { app, routeZuHash, type ExportArt } from '../app.svelte';
+  import { formatBetrag, formatDatum, formatQuote } from '../format';
+  import { formatProzentBp, heuteIso, summe } from '../../domain/money';
+  import { kostenJeMonat, offenePosten, topLieferanten } from '../../domain/cockpit';
+  import type { ProjektDaten } from '../../storage/repository';
+
+  let { pd }: { pd: ProjektDaten } = $props();
+
+  const basis = $derived(app.config?.vergleichsbasis ?? 'netto');
+  const wurzel = $derived(pd.projekt.elemente.find((e) => e.parentId === null));
+  const k = $derived(wurzel ? app.kennzahlen(pd).get(wurzel.id) : undefined);
+  const personal = $derived(summe(pd.personal.buchungen.map((b) => b.betragRp)));
+  const monate = $derived(kostenJeMonat(pd.belege.belege, pd.personal.buchungen, basis));
+  const top = $derived(topLieferanten(pd.belege.belege, basis, 5));
+  const topMax = $derived(Math.max(1, ...top.map((t) => Math.max(0, t.ist) + Math.max(0, t.obligo))));
+  const heute = $derived(heuteIso(app.jetzt));
+  const op = $derived(offenePosten(pd.belege.belege, heute));
+  const lieferantName = (id: string) => app.stand?.lieferanten.lieferanten.find((l) => l.id === id)?.name ?? id;
+  const brutto = (b: (typeof op.offen)[number]) => summe(b.positionen.map((p) => p.bruttoChfRp));
+  const belegLink = (id: string) => routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: id });
+  const pct = (wert: number) => `${Math.max(0, Math.min(100, (wert / topMax) * 100))}%`;
+
+  const EXPORTE: { art: Exclude<ExportArt, 'alles'>; name: string; text: string }[] = [
+    { art: 'struktur', name: 'Strukturbaum', text: 'Elemente mit Budget, Offeriert, Obligo, Ist, Rest, Ausschöpfung' },
+    { art: 'belege', name: 'Belege', text: 'eine Zeile je Position, inkl. Fremdwährung und Kurs' },
+    { art: 'personal', name: 'Personalkosten', text: 'Buchungen je Person und Monat' },
+    { art: 'protokoll', name: 'Änderungsprotokoll', text: 'alle Änderungen an Buchungen dieses Projekts' },
+  ];
+  let laeuft = $state<string | null>(null);
+  async function exportieren(art: ExportArt, format: 'csv' | 'xlsx') {
+    laeuft = `${art}-${format}`;
+    await app.exportieren(pd, art, format);
+    laeuft = null;
+  }
+</script>
+
+<Seitenkopf pfad={['Cockpit', pd.projekt.projektNr, 'Cockpit']} titel={`${pd.projekt.projektNr} · ${pd.projekt.bezeichnung}`} testdaten={pd.projekt.testdaten}>
+  {#snippet aktionen()}
+    <a class="btn" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' })}><Icon name="tree" /> Strukturbaum</a>
+    <a class="btn btn-primary" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' })}><Icon name="plus" /> Beleg erfassen</a>
+  {/snippet}
+</Seitenkopf>
+
+{#if k}
+  <ul class="kpis" aria-label="Kennzahlen Projekt, CHF {basis}">
+    <li class="karte kpi">
+      <span class="kpi-l">Budget aktuell</span>
+      <span class="kpi-w num">{formatBetrag(k.budget)}</span>
+      <span class="hinweis">CHF {basis} · Original + Nachträge</span>
+    </li>
+    <li class="karte kpi">
+      <span class="kpi-l">Obligo</span>
+      <span class="kpi-w num">{formatBetrag(k.obligo)}</span>
+      <span class="hinweis">offene Bestellungen</span>
+    </li>
+    <li class="karte kpi">
+      <span class="kpi-l">Ist</span>
+      <span class="kpi-w num">{formatBetrag(k.ist)}</span>
+      <span class="hinweis">davon Personal <span class="num">{formatBetrag(personal)}</span></span>
+    </li>
+    <li class="karte kpi">
+      <span class="kpi-l">Rest</span>
+      <span class="kpi-w num" class:neg={k.rest < 0}>{formatBetrag(k.rest)}</span>
+      <span class="hinweis">Budget − Obligo − Ist</span>
+    </li>
+    <li class="karte kpi kpi-quote">
+      <span class="kpi-l">Ausschöpfung</span>
+      <span class="kpi-w num">{formatQuote(k)} <AmpelIcon ampel={k.ampel} mitText /></span>
+      <div class="balken" role="img" aria-label="Ist {k.istQuoteBp === null ? '–' : formatProzentBp(k.istQuoteBp)}, Obligo und Ist {formatQuote(k)} des Budgets">
+        <div class="b-ist" style="width: {k.budget > 0 ? Math.min(100, Math.max(0, (k.ist / k.budget) * 100)) : 0}%"></div>
+        <div class="b-obligo" style="width: {k.budget > 0 ? Math.max(0, Math.min(100 - Math.max(0, (k.ist / k.budget) * 100), (k.obligo / k.budget) * 100)) : 0}%"></div>
+      </div>
+      <span class="hinweis">(Obligo + Ist) / Budget · Ist-Quote {k.istQuoteBp === null ? '–' : formatProzentBp(k.istQuoteBp)}</span>
+    </li>
+    <li class="karte kpi">
+      <span class="kpi-l">Offeriert</span>
+      <span class="kpi-w num">{formatBetrag(k.offeriert)}</span>
+      <span class="hinweis">Info, keine Kosten</span>
+    </li>
+  </ul>
+{/if}
+
+<Kostenverlauf daten={monate} budget={k?.budget ?? 0} {basis} />
+
+<div class="raster">
+  <section class="karte" aria-labelledby="tl-titel">
+    <div class="karte-kopf">
+      <h2 id="tl-titel">Top-Lieferanten <span class="hinweis">· Ist + Obligo, CHF {basis}</span></h2>
+      <span class="legende hinweis"><span class="l-ist"></span>Ist <span class="l-obligo"></span>Obligo</span>
+    </div>
+    {#if top.length === 0}
+      <p class="karte-inhalt muted">Noch keine Belege erfasst.</p>
+    {:else}
+      <table class="daten">
+        <thead><tr><th>Lieferant</th><th class="num">Ist</th><th class="num">Obligo</th><th class="num">Total</th><th class="anteil"><span class="sr-only">Anteil</span></th><th class="num">Offeriert</th></tr></thead>
+        <tbody>
+          {#each top as t (t.lieferantId)}
+            <tr>
+              <td>{lieferantName(t.lieferantId)} <span class="hinweis">({t.anzahlBelege})</span></td>
+              <td class="num">{formatBetrag(t.ist)}</td>
+              <td class="num">{formatBetrag(t.obligo)}</td>
+              <td class="num"><b>{formatBetrag(t.total)}</b></td>
+              <td class="anteil" aria-hidden="true">
+                <div class="mini"><div class="b-ist" style="width:{pct(t.ist)}"></div><div class="b-obligo" style="width:{pct(t.obligo)}"></div></div>
+              </td>
+              <td class="num muted">{formatBetrag(t.offeriert)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+  </section>
+
+  <section class="karte" aria-labelledby="op-titel">
+    <div class="karte-kopf">
+      <h2 id="op-titel">Offene Rechnungen <span class="hinweis">· brutto CHF</span></h2>
+      <a class="btn btn-sm" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' })}>Belegliste</a>
+    </div>
+    <div class="op-summe">
+      <div><span class="kpi-l">Offen</span><span class="num op-w">{formatBetrag(op.summeOffenBrutto)}</span><span class="hinweis">{op.offen.length} Rechnung{op.offen.length === 1 ? '' : 'en'}</span></div>
+      <div class:ueber={op.ueberfaellig.length > 0}>
+        <span class="kpi-l">{#if op.ueberfaellig.length}<Icon name="alert" size={14} />{/if} Überfällig</span>
+        <span class="num op-w">{formatBetrag(op.summeUeberfaelligBrutto)}</span>
+        <span class="hinweis">{op.ueberfaellig.length} Rechnung{op.ueberfaellig.length === 1 ? '' : 'en'}</span>
+      </div>
+    </div>
+    {#if op.offen.length}
+      <table class="daten">
+        <thead><tr><th>Beleg-Nr.</th><th>Lieferant</th><th>Fällig</th><th class="num">Betrag</th></tr></thead>
+        <tbody>
+          {#each op.offen.slice(0, 8) as b (b.id)}
+            {@const ueber = b.faelligAm !== undefined && b.faelligAm < heute}
+            <tr>
+              <td><a href={belegLink(b.id)}>{b.belegNr}</a></td>
+              <td>{lieferantName(b.lieferantId)}</td>
+              <td class:ueber-t={ueber}>{b.faelligAm ? formatDatum(b.faelligAm) : '–'}{#if ueber} <span class="pille pille-warn">überfällig</span>{/if}</td>
+              <td class="num">{formatBetrag(brutto(b))}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      {#if op.offen.length > 8}<p class="hinweis mehr">… und {op.offen.length - 8} weitere in der Belegliste</p>{/if}
+    {:else}
+      <p class="karte-inhalt muted">Keine offenen Rechnungen.</p>
+    {/if}
+  </section>
+</div>
+
+<section class="karte export" aria-labelledby="ex-titel">
+  <div class="karte-kopf">
+    <h2 id="ex-titel">Export</h2>
+    <button class="btn btn-primary" onclick={() => exportieren('alles', 'xlsx')} disabled={laeuft !== null}><Icon name="download" /> Alles als Excel</button>
+  </div>
+  <ul class="ex-liste">
+    {#each EXPORTE as e (e.art)}
+      <li>
+        <div><b>{e.name}</b><span class="hinweis">{e.text}</span></div>
+        <div class="ex-knoepfe">
+          <button class="btn btn-sm" onclick={() => exportieren(e.art, 'csv')} disabled={laeuft !== null} aria-label="{e.name} als CSV">CSV</button>
+          <button class="btn btn-sm" onclick={() => exportieren(e.art, 'xlsx')} disabled={laeuft !== null} aria-label="{e.name} als Excel">Excel</button>
+        </div>
+      </li>
+    {/each}
+  </ul>
+  <p class="hinweis ex-hinweis">Dateien werden lokal im Browser erzeugt, es werden keine Daten übertragen. CSV: Semikolon, UTF-8, Beträge mit Punkt als Dezimalzeichen. Excel: Beträge als Zahlen.</p>
+</section>
+
+<style>
+  .kpis {
+    list-style: none;
+    margin: 0 0 var(--sp-4);
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: var(--sp-3);
+  }
+  .kpi {
+    padding: var(--sp-3) var(--sp-4);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .kpi-l {
+    font-size: var(--fs-sm);
+    color: var(--c-text-muted);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .kpi-w {
+    font-size: var(--fs-kpi);
+    font-weight: 700;
+    line-height: 1.2;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
+  }
+  .kpi-w :global(.ampel) {
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+  .balken,
+  .mini {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--c-surface-sunken);
+    display: flex;
+    overflow: hidden;
+    margin: 4px 0 2px;
+  }
+  .mini {
+    margin: 0;
+    width: 100%;
+    min-width: 72px;
+  }
+  .b-ist,
+  .l-ist {
+    background: var(--c-primary);
+  }
+  .b-obligo,
+  .l-obligo {
+    background: repeating-linear-gradient(45deg, #7fa3d6 0 3px, #b9cde9 3px 6px);
+  }
+  .b-ist + .b-obligo {
+    margin-left: 2px;
+  }
+  .legende {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .l-ist,
+  .l-obligo {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .l-obligo {
+    margin-left: 6px;
+  }
+  h2 .hinweis {
+    font-weight: 400;
+  }
+  .raster {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+    gap: var(--sp-4);
+    margin: var(--sp-4) 0;
+  }
+  .raster .karte {
+    overflow-x: auto;
+  }
+  th.anteil,
+  td.anteil {
+    width: 90px;
+  }
+  .op-summe {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .op-summe > div {
+    display: flex;
+    flex-direction: column;
+  }
+  .op-w {
+    text-align: left;
+    font-size: var(--fs-xl);
+    font-weight: 700;
+  }
+  .ueber .kpi-l,
+  .ueber .op-w,
+  .ueber-t {
+    color: var(--c-danger-text);
+  }
+  .mehr {
+    padding: var(--sp-2) var(--sp-4);
+    margin: 0;
+  }
+  .ex-liste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ex-liste li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-2) var(--sp-4);
+    border-bottom: 1px solid var(--c-border);
+  }
+  .ex-liste li > div:first-child {
+    display: flex;
+    flex-direction: column;
+  }
+  .ex-knoepfe {
+    display: flex;
+    gap: var(--sp-2);
+  }
+  .ex-hinweis {
+    padding: var(--sp-3) var(--sp-4);
+    margin: 0;
+  }
+</style>

@@ -49,7 +49,10 @@ Spätere Module nur als Navigationsplatzhalter «geplant»: Termine, Aufgaben/Pe
   vorlagen/kostenstruktur-standard.json
   projekte/<Projektnr>/projekt.json      Struktur, Budgets
   projekte/<Projektnr>/belege.json       Buchungen, Offerten
+  personen.json                          Personen, Stundensätze (global, D5)
+  protokoll-stammdaten.json              Änderungen an Personen/Lieferanten (H1)
   projekte/<Projektnr>/protokoll.json    Änderungsprotokoll [ANNAHME: eigene Datei]
+  projekte/<Projektnr>/personalkosten.json  Personalkosten je Monat (Ist)
   projekte/<Projektnr>/dokumente/        <Datum>_<Typ>_<Lieferant>_<Nr>.pdf
 ```
 
@@ -105,3 +108,6 @@ npm run lint
 | 10.12.2026 | G1: Warnungen bei Belegerfassung einmal bestätigen (zweiter Klick); Protokoll hält bestätigte Warnungen fest | Nils |
 | 10.12.2026 | G2: PDF bleibt beim Löschen eines Belegs im Ordner dokumente/ | Nils |
 | 10.12.2026 | G3: Phase 3a freigegeben (QA B1–B4, B6–B8 behoben), Start Phase 3b | Nils |
+| 11.12.2026 | H1: globales Protokoll protokoll-stammdaten.json für Änderungen an Personen und Lieferanten | Nils |
+| 11.12.2026 | H2: Satz/Sollstunden als Momentaufnahme beim Buchen; «Vormonat übernehmen» nimmt Sollstunden aus der Person – bestätigt | Nils |
+| 11.12.2026 | H3: Phase 3b freigegeben (QA B1, B5–B7 behoben), Start Phase 4 | Nils |

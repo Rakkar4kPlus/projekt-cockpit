@@ -38,6 +38,8 @@
               "element",
               "budget",
               "projekt",
+              "person",
+              "lieferant",
               "personalkosten"
             ]
           },

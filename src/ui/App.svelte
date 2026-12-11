@@ -15,6 +15,9 @@
   import Personen from './views/Personen.svelte';
   import Personalkosten from './views/Personalkosten.svelte';
   import BelegErfassen from './views/BelegErfassen.svelte';
+  import Cockpit from './views/Cockpit.svelte';
+  import Hilfe from './views/Hilfe.svelte';
+  import ProtokollAnsicht from './views/Protokoll.svelte';
   import { app } from './app.svelte';
 
   onMount(() => {
@@ -37,6 +40,8 @@
         <Uebersicht />
       {:else if r.seite === 'einstellungen'}
         <Einstellungen />
+      {:else if r.seite === 'hilfe'}
+        <Hilfe />
       {:else if r.seite === 'vorlagen'}
         <Vorlagen />
       {:else if r.seite === 'lieferanten'}
@@ -51,7 +56,9 @@
         {:else if r.ansicht === 'baum'}
           <Strukturbaum {pd} elementId={r.element} />
         {:else if r.ansicht === 'cockpit'}
-          <Platzhalter titel="Projekt-Cockpit" pfad={['Cockpit', pd.projekt.projektNr, 'Cockpit']} text="KPI-Kacheln, Kosten pro Monat und Top-Lieferanten folgen in Phase 4." />
+          <Cockpit {pd} />
+        {:else if r.ansicht === 'protokoll'}
+          {#key pd.ordner}<ProtokollAnsicht {pd} />{/key}
         {:else if r.ansicht === 'personal'}
           <!-- QA 3b B1: Monatswechsel setzt das Formular zurück (keine Buchung wandert unbemerkt in einen anderen Monat) -->
           {#key `${pd.ordner}|${r.monat ?? ''}`}<Personalkosten {pd} monat={r.monat} />{/key}

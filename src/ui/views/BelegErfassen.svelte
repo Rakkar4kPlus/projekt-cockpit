@@ -62,6 +62,8 @@
   let bestellungId = $state('');
   let erledigt = $state(false);
   let splitModus = $state<'betrag' | 'anteil'>('betrag');
+  /** QA 3a B5: Betrag/Kurs zum Zeitpunkt der letzten Split-Bearbeitung (null = nie bearbeitet). */
+  let splitBasis = $state<string | null>(null);
   let zeilen = $state<{ elementId: string; wert: string }[]>([{ elementId: '', wert: '' }]);
   let letzteQuelle: 'netto' | 'brutto' = 'netto';
   let neuerLieferantId = neueId();
@@ -103,6 +105,7 @@
     satzWahl = standardSatz();
     erledigt = false;
     splitModus = 'betrag';
+    splitBasis = null;
     zeilen = [{ elementId: '', wert: '' }];
     pdfDaten = null;
     pdfNeu = false;
@@ -147,6 +150,7 @@
     bestellungId = b.bestellungId ?? '';
     erledigt = !!b.bestellungErledigt;
     splitModus = 'betrag';
+    splitBasis = null;
     zeilen = b.positionen.map((p) => ({ elementId: p.elementId, wert: formatBetrag(p.nettoBwRp) }));
     if (b.dokument) {
       dateiname = b.dokument.replace(/^dokumente\//, '');
@@ -225,8 +229,19 @@
     return { ist: summe(zeilen.map((z) => parseBetrag(z.wert) ?? 0)), soll: nettoRp ?? 0, art: 'betrag' as const };
   });
 
+  const betragsSchluessel = $derived(`${nettoRp}|${kursMikro ?? ''}`);
+  function splitBearbeitet() {
+    splitBasis = betragsSchluessel;
+  }
+  const splitWarnung = $derived(
+    zeilen.length > 1 && splitModus === 'anteil' && splitBasis !== null && splitBasis !== betragsSchluessel
+      ? ['Betrag oder Kurs nach der Aufteilung geändert: Positionen nach Anteil wurden neu verteilt – bitte prüfen']
+      : [],
+  );
+
   function restZuweisen(i: number) {
     if (!splitSumme) return;
+    splitBearbeitet();
     const andere = splitSumme.ist - (splitModus === 'anteil' ? (parseProzentBp(zeilen[i]!.wert) ?? 0) : (parseBetrag(zeilen[i]!.wert) ?? 0));
     const rest = splitSumme.soll - andere;
     zeilen[i]!.wert = splitModus === 'anteil' ? satzText(rest) : formatBetrag(rest);
@@ -234,6 +249,7 @@
 
   function zeileHinzu() {
     zeilen = [...zeilen, { elementId: '', wert: '' }];
+    splitBearbeitet();
     if (zeilen.length === 2 && splitModus === 'betrag' && !zeilen[0]!.wert && nettoRp !== null) zeilen[0]!.wert = formatBetrag(nettoRp);
   }
 
@@ -430,7 +446,7 @@
 
   // ------------------------------------------------------------------ Speichern / Löschen
   // Entscheid G1: Warnungen müssen einmal bestätigt werden (zweiter Klick); Protokoll hält sie fest
-  const alleWarnungen = $derived([...duplikat, ...andereWarnungen]);
+  const alleWarnungen = $derived([...duplikat, ...andereWarnungen, ...splitWarnung]);
   let warnBestaetigt = $state('');
   const warnOffen = $derived(alleWarnungen.length > 0 && JSON.stringify(alleWarnungen) !== warnBestaetigt);
 
@@ -661,7 +677,7 @@
         {#if bestellung}<span class="hinweis">nur Elemente der Bestellung {bestellung.belegNr} wählbar</span>{/if}
         <span class="flex"></span>
         {#if zeilen.length > 1}
-          <select bind:value={splitModus} aria-label="Split-Art" class="klein">
+          <select bind:value={splitModus} onchange={splitBearbeitet} aria-label="Split-Art" class="klein">
             <option value="betrag">nach Netto-Betrag</option>
             <option value="anteil">nach Anteil %</option>
           </select>
@@ -695,7 +711,7 @@
               {#if zeilen.length > 1}
                 <td class="num">
                   <div class="mit-knopf">
-                    <input class="num wert" bind:value={z.wert} aria-label="Wert Position {i + 1}" inputmode="decimal" />
+                    <input class="num wert" bind:value={z.wert} oninput={splitBearbeitet} aria-label="Wert Position {i + 1}" inputmode="decimal" />
                     <button type="button" class="btn btn-sm" onclick={() => restZuweisen(i)} title="Rest dieser Position zuweisen">Rest</button>
                   </div>
                 </td>
@@ -730,11 +746,11 @@
       <input id="bf-bem" bind:value={bemerkung} placeholder="optional" />
     </div>
 
-    {#if (fehlerAnzeigen && (eingabeFehler.length || pruefung.fehler.length)) || pruefung.fehler.length || andereWarnungen.length || pruefung.hinweise.length}
+    {#if (fehlerAnzeigen && (eingabeFehler.length || pruefung.fehler.length)) || pruefung.fehler.length || andereWarnungen.length || splitWarnung.length || pruefung.hinweise.length}
       <div class="meldungen">
         {#each fehlerAnzeigen ? eingabeFehler : [] as f}<p class="fehlertext" role="alert">✕ {f}</p>{/each}
         {#each pruefung.fehler as f}<p class="fehlertext" role="alert">✕ {f}</p>{/each}
-        {#each andereWarnungen as w}<p class="warntext">⚠ {w}</p>{/each}
+        {#each [...andereWarnungen, ...splitWarnung] as w}<p class="warntext">⚠ {w}</p>{/each}
         {#each pruefung.hinweise as h}<p class="hinweis">ℹ {h}</p>{/each}
       </div>
     {/if}

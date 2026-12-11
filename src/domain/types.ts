@@ -179,7 +179,7 @@ export interface Personalkosten {
   buchungen: Personalbuchung[];
 }
 
-export type ProtokollObjekt = 'beleg' | 'element' | 'budget' | 'projekt' | 'personalkosten';
+export type ProtokollObjekt = 'beleg' | 'element' | 'budget' | 'projekt' | 'personalkosten' | 'person' | 'lieferant';
 export type ProtokollAktion =
   | 'erstellt'
   | 'geaendert'

@@ -3,6 +3,9 @@
  */
 import { Datenordner, BACKUP_ORDNER } from './datenordner';
 import { erstelleZip, type ZipPruefung } from './zipcore';
+
+/** Zwischenablage für den ZIP-Import (wird nach dem Import entfernt, nie exportiert). */
+export const IMPORT_STAGING = '.import-staging';
 import { validiereStruktur } from '../domain/struktur';
 import { STANDARD_VORLAGE, ordnerName } from '../domain/vorlage';
 import { zeitstempel } from '../domain/money';
@@ -23,6 +26,7 @@ export const PFAD = {
   config: 'config.json',
   lieferanten: 'lieferanten.json',
   personen: 'personen.json',
+  stammProtokoll: 'protokoll-stammdaten.json',
   vorlagen: 'vorlagen',
   projekte: 'projekte',
   projekt: (o: string) => `projekte/${o}/projekt.json`,
@@ -220,6 +224,21 @@ export class Repository {
     await this.ordner.schreibeJson(pfad, p, { erzwingen: true });
   }
 
+  /** Globales Protokoll für Stammdaten (Personen, Lieferanten) – Entscheid H1. Nur anhängen. */
+  async protokolliereStammdaten(eintraege: Omit<ProtokollEintrag, 'ts'>[], jetzt = new Date()): Promise<void> {
+    if (!eintraege.length) return;
+    let p: Protokoll = { schemaVersion: 1, eintraege: [] };
+    if (await this.ordner.existiert(PFAD.stammProtokoll)) p = await this.ordner.liesJson<Protokoll>(PFAD.stammProtokoll);
+    const ts = zeitstempel(jetzt);
+    p.eintraege.push(...eintraege.map((e) => ({ ts, ...e })));
+    await this.ordner.schreibeJson(PFAD.stammProtokoll, p, { erzwingen: true });
+  }
+
+  async ladeStammProtokoll(): Promise<Protokoll> {
+    if (!(await this.ordner.existiert(PFAD.stammProtokoll))) return { schemaVersion: 1, eintraege: [] };
+    return this.ordner.liesJson<Protokoll>(PFAD.stammProtokoll);
+  }
+
   async ladeProtokoll(ordner: string): Promise<Protokoll> {
     const pfad = PFAD.protokoll(ordner);
     if (!(await this.ordner.existiert(pfad))) return { schemaVersion: 1, eintraege: [] };
@@ -230,26 +249,68 @@ export class Repository {
 
   async exportZip(appVersion: string, jetzt = new Date()): Promise<Uint8Array> {
     const dateien = new Map<string, Uint8Array>();
-    for (const p of await this.ordner.alleDateien([BACKUP_ORDNER])) dateien.set(p, await this.ordner.liesBytes(p));
+    for (const p of await this.ordner.alleDateien([BACKUP_ORDNER, IMPORT_STAGING])) dateien.set(p, await this.ordner.liesBytes(p));
     return erstelleZip(dateien, { exportiert: zeitstempel(jetzt), appVersion });
   }
 
   /**
-   * Ersetzt den Ordnerinhalt durch den ZIP-Inhalt.
-   * Vorher: Sicherungs-ZIP des aktuellen Stands in .backup/ (falls Daten vorhanden).
+   * Ersetzt den Ordnerinhalt durch den ZIP-Inhalt – so atomar, wie es das Dateisystem erlaubt (QA A1):
+   * 1. Alle Dateien zuerst in einen Staging-Ordner schreiben (prüft Schreibrecht/Platz). Fehler → Abbruch, Bestand unverändert.
+   * 2. Sicherungs-ZIP des aktuellen Stands in .backup/.
+   * 3. Bestand löschen, ZIP-Inhalt schreiben. Fehler → automatische Wiederherstellung aus der Sicherung.
+   * 4. Staging-Ordner entfernen.
    */
   async importZip(pruefung: ZipPruefung, appVersion: string, jetzt = new Date()): Promise<void> {
     if (pruefung.fehler.length) throw new Error(`ZIP fehlerhaft: ${pruefung.fehler.join('; ')}`);
-    const vorhanden = await this.ordner.alleDateien([BACKUP_ORDNER]);
-    if (vorhanden.length) {
-      const sicherung = await this.exportZip(appVersion, jetzt);
-      const name = `${BACKUP_ORDNER}/vor-import-${zeitstempel(jetzt).replace(/[:+]/g, '-')}.zip`;
-      await this.ordner.schreibe(name, sicherung, { backup: false });
-      const namen: string[] = [];
-      for await (const name of this.ordner.root.keys()) if (name !== BACKUP_ORDNER) namen.push(name);
-      for (const name of namen) await this.ordner.root.removeEntry(name, { recursive: true });
+    const root = this.ordner.root;
+    // 1. Staging
+    await this.entferne(IMPORT_STAGING);
+    try {
+      for (const [pfad, daten] of pruefung.dateien) await this.ordner.schreibe(`${IMPORT_STAGING}/${pfad}`, daten, { backup: false });
+    } catch (e) {
+      await this.entferne(IMPORT_STAGING);
+      throw new Error(`Datenordner unverändert (${(e as Error).message})`);
     }
-    this.ordner.vergiss();
-    for (const [pfad, daten] of pruefung.dateien) await this.ordner.schreibe(pfad, daten, { backup: false });
+    // 2. Sicherung
+    const vorhanden = await this.ordner.alleDateien([BACKUP_ORDNER, IMPORT_STAGING]);
+    let sicherung: Map<string, Uint8Array> | null = null;
+    if (vorhanden.length) {
+      sicherung = new Map();
+      for (const p of vorhanden) sicherung.set(p, await this.ordner.liesBytes(p));
+      const zip = await erstelleZip(sicherung, { exportiert: zeitstempel(jetzt), appVersion });
+      await this.ordner.schreibe(`${BACKUP_ORDNER}/vor-import-${zeitstempel(jetzt).replace(/[:+]/g, '-')}.zip`, zip, { backup: false });
+    }
+    // 3. Ersetzen
+    const ersetzeDurch = async (dateien: Map<string, Uint8Array>) => {
+      const namen: string[] = [];
+      for await (const name of root.keys()) if (name !== BACKUP_ORDNER && name !== IMPORT_STAGING) namen.push(name);
+      for (const name of namen) await root.removeEntry(name, { recursive: true });
+      this.ordner.vergiss();
+      for (const [pfad, daten] of dateien) await this.ordner.schreibe(pfad, daten, { backup: false });
+    };
+    try {
+      await ersetzeDurch(pruefung.dateien);
+    } catch (e) {
+      let zusatz = 'Datenordner ist leer – Sicherung liegt in .backup/.';
+      if (sicherung) {
+        try {
+          await ersetzeDurch(sicherung);
+          zusatz = 'vorheriger Stand wurde wiederhergestellt.';
+        } catch {
+          zusatz = 'Wiederherstellung fehlgeschlagen – Sicherungs-ZIP liegt in .backup/.';
+        }
+      }
+      throw new Error(`Schreibfehler (${(e as Error).message}); ${zusatz}`);
+    } finally {
+      await this.entferne(IMPORT_STAGING);
+    }
+  }
+
+  private async entferne(name: string): Promise<void> {
+    try {
+      await this.ordner.root.removeEntry(name, { recursive: true });
+    } catch {
+      /* existiert nicht */
+    }
   }
 }
