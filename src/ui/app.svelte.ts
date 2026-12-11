@@ -20,7 +20,7 @@ import { parseHash, routeZuHash, type Route } from './routen';
 
 export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 

@@ -1,6 +1,6 @@
 # Modul 2 «Planung» – Konzept (P1)
 
-Stand: 11.12.2026 · Status: freigegeben · Entscheide: D4, D5, M1–M5, N1–N5
+Stand: 11.12.2026 · Status: umgesetzt (Version 1.2.0) · Entscheide: D4, D5, M1–M5, N1–N5, Q1, R1
 
 ## 1. Umfang
 
@@ -73,7 +73,7 @@ Grundsätze wie Modul 1: Datum ISO, abgeleitete Werte (Dauer, Phasen-Start/-Ende
 
 | # | Regel | Verletzung |
 |---|---|---|
-| T1 | Arbeitstage = Mo–Fr ohne die in `config.json` gewählten Feiertage (Q1, ersetzt «ohne Feiertage» aus M5; Standard [ANNAHME]: Neujahr, Berchtoldstag, Karfreitag, Ostermontag, Auffahrt, Pfingstmontag, 1. August, Weihnachten, Stephanstag; dazu frei wählbare Tage, z. B. Betriebsferien). Die Domäne ohne Einstellung rechnet ohne Feiertage (Tests PL-xx ohne Vermerk). `dauerAT(start, ende)` zählt Arbeitstage inklusive beider Daten. `naechsterAT(x)` = erster Arbeitstag **nach** x (ab Sa/So: Montag) | – |
+| T1 | Arbeitstage = Mo–Fr ohne die in `config.json` gewählten Feiertage (Q1, ersetzt «ohne Feiertage» aus M5; Standard R1: Feiertage Basel-Landschaft – Neujahr, Karfreitag, Ostermontag, 1. Mai, Auffahrt, Pfingstmontag, 1. August, Weihnachten, Stephanstag [ANNAHME: ohne Berchtoldstag]; dazu frei wählbare Tage, z. B. Betriebsferien). Die Domäne ohne Einstellung rechnet ohne Feiertage (Tests PL-xx ohne Vermerk). `dauerAT(start, ende)` zählt Arbeitstage inklusive beider Daten. `naechsterAT(x)` = erster Arbeitstag **nach** x (ab Sa/So: Montag) | – |
 | T2 | Vorgang: `ende ≥ start` und Dauer ≥ 1 AT. Hat Vorrang vor T3 (Meldung «Dauer 0 AT – kein Arbeitstag im Zeitraum») | Fehler |
 | T3 | Start oder Ende auf Sa/So | Warnung «kein Arbeitstag» |
 | T4 | Meilenstein: nur `datum`, Dauer 0 | – |

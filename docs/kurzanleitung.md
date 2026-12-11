@@ -124,7 +124,7 @@ Es gibt nur **Aufgaben**, in drei Arten:
 
 ### Feiertage
 
-Unter **Einstellungen → Allgemein → Feiertage (Planung)** wählen Sie die Feiertage (Standard: Neujahr, Berchtoldstag, Karfreitag, Ostermontag, Auffahrt, Pfingstmontag, 1. August, Weihnachten, Stephanstag) und ergänzen eigene freie Tage, z. B. Betriebsferien oder kantonale Feiertage. Die Vorschau zeigt die Daten für dieses und nächstes Jahr. Feiertage zählen nicht als Arbeitstag: Dauern, Vorlagen und der Verschiebe-Vorschlag berücksichtigen sie, im Zeitplan sind sie grau hinterlegt. Bestehende Termine bleiben beim Ändern unverändert.
+Unter **Einstellungen → Allgemein → Feiertage (Planung)** wählen Sie die Feiertage (Standard: gesetzliche Feiertage Basel-Landschaft – Neujahr, Karfreitag, Ostermontag, 1. Mai, Auffahrt, Pfingstmontag, 1. August, Weihnachten, Stephanstag; Knopf «Standard» stellt sie wieder her) und ergänzen eigene freie Tage, z. B. Betriebsferien oder kantonale Feiertage. Die Vorschau zeigt die Daten für dieses und nächstes Jahr. Feiertage zählen nicht als Arbeitstag: Dauern, Vorlagen und der Verschiebe-Vorschlag berücksichtigen sie, im Zeitplan sind sie grau hinterlegt. Bestehende Termine bleiben beim Ändern unverändert.
 
 ### Weitergeben an Outlook und Teams
 

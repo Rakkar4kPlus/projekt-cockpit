@@ -17,9 +17,12 @@ describe('Feiertage (Q1)', () => {
     expect(ostersonntag(2028)).toBe('2028-04-16');
     expect(ostersonntag(2038)).toBe('2038-04-25');
   });
-  it('Standard CH 2027', () => {
+  it('Standard Basel-Landschaft (R1) 2026 und 2027', () => {
+    expect([...feiertageImJahr(2026, STANDARD_FEIERTAG_EINSTELLUNG).keys()].sort()).toEqual([
+      '2026-01-01', '2026-04-03', '2026-04-06', '2026-05-01', '2026-05-14', '2026-05-25', '2026-08-01', '2026-12-25', '2026-12-26',
+    ]);
     expect([...feiertageImJahr(2027, STANDARD_FEIERTAG_EINSTELLUNG).keys()].sort()).toEqual([
-      '2027-01-01', '2027-01-02', '2027-03-26', '2027-03-29', '2027-05-06', '2027-05-17', '2027-08-01', '2027-12-25', '2027-12-26',
+      '2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-08-01', '2027-12-25', '2027-12-26',
     ]);
   });
   it('ohne Einstellung keine Feiertage (Domäne-Standard)', () => {

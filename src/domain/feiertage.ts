@@ -29,12 +29,15 @@ export const FEIERTAG_REGELN: readonly FeiertagRegel[] = [
   { id: 'stephanstag', text: 'Stephanstag (26.12.)', fest: [12, 26] },
 ];
 
-/** Standard [ANNAHME]: verbreitete Deutschschweizer Feiertage; im Einstellungs-Register anpassbar. */
+/**
+ * Standard (Entscheid R1): gesetzliche Feiertage Kanton Basel-Landschaft [ANNAHME: ohne Berchtoldstag, da in BL kein
+ * gesetzlicher Feiertag – mit dem Firmenkalender abgleichen]. Im Einstellungs-Register anpassbar.
+ */
 export const STANDARD_FEIERTAGE: readonly string[] = [
   'neujahr',
-  'berchtoldstag',
   'karfreitag',
   'ostermontag',
+  'tagDerArbeit',
   'auffahrt',
   'pfingstmontag',
   'bundesfeier',
@@ -134,7 +137,7 @@ export function pruefeFeiertage(e: unknown): string[] {
 
 /**
  * QA P4 B2/B4: behält gültige Regeln und Zusatztage, verwirft nur Ungültiges (mit Fehlertext).
- * Fehlt die Einstellung ganz oder ist sie kein Objekt → Standard CH.
+ * Fehlt die Einstellung ganz oder ist sie kein Objekt → Standard (Basel-Landschaft).
  */
 export function bereinigeFeiertage(e: unknown): { einstellung: FeiertagEinstellung; fehler: string[] } {
   const fehler: string[] = [];
