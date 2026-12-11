@@ -133,3 +133,4 @@ npm run lint
 | 11.12.2026 | N3: Meilenstein «gefährdet» bei Vorgänger im Verzug, mit eigener Farbe (orange) + Icon/Text | Nils |
 | 11.12.2026 | N4: Nachfolger im Verschiebe-Vorschlag einzeln abwählbar (Standard alle) | Nils |
 | 11.12.2026 | N5: Board Erledigte letzte 30 Tage; Verzug in Kalendertagen angezeigt [ANNAHME aus «einfach Tag»], Dauern weiter in AT (M5); «Wartet auf» Pflichtfeld | Nils |
+| 11.12.2026 | O1: Planung P2 abgenommen (QA B1–B7 behoben); O3: Taste N = neue Pendenz bestätigt | Nils |
