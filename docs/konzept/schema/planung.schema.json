@@ -4,45 +4,335 @@
   "title": "planung.json",
   "description": "Planung je Projekt (Modul 2, M1–M5). Dauer, Phasen-Start/-Ende, Verzug und KW werden nie gespeichert. Siehe docs/konzept/05-planung.md",
   "type": "object",
-  "required": ["schemaVersion", "aufgaben"],
+  "required": [
+    "schemaVersion",
+    "aufgaben"
+  ],
   "additionalProperties": false,
   "properties": {
-    "schemaVersion": { "const": 1 },
-    "aufgaben": { "type": "array", "items": { "$ref": "#/$defs/aufgabe" } }
+    "schemaVersion": {
+      "const": 1
+    },
+    "aufgaben": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/aufgabe"
+      }
+    }
   },
   "$defs": {
-    "datum": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "datum": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
     "aufgabe": {
       "type": "object",
-      "required": ["id", "nr", "titel", "art", "parentId", "sort", "status", "erstellt", "geaendert"],
+      "required": [
+        "id",
+        "nr",
+        "titel",
+        "art",
+        "parentId",
+        "sort",
+        "status",
+        "erstellt",
+        "geaendert"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "minLength": 1 },
-        "nr": { "type": "string" },
-        "titel": { "type": "string", "minLength": 1 },
-        "art": { "enum": ["phase", "vorgang", "meilenstein", "pendenz"] },
-        "parentId": { "type": ["string", "null"] },
-        "sort": { "type": "integer" },
-        "start": { "$ref": "#/$defs/datum" },
-        "ende": { "$ref": "#/$defs/datum" },
-        "datum": { "$ref": "#/$defs/datum" },
-        "faelligAm": { "$ref": "#/$defs/datum" },
-        "vorgaenger": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-        "verantwortlich": { "type": ["string", "null"] },
-        "status": { "enum": ["offen", "inArbeit", "wartet", "erledigt"] },
-        "wartetAuf": { "type": "string" },
-        "fortschrittBp": { "type": "integer", "minimum": 0, "maximum": 10000 },
-        "elementId": { "type": ["string", "null"] },
-        "quelle": { "type": "string" },
-        "notiz": { "type": "string" },
-        "erledigtAm": { "oneOf": [{ "$ref": "#/$defs/datum" }, { "type": "null" }] },
-        "erstellt": { "type": "string" },
-        "geaendert": { "type": "string" },
-        "testdaten": { "type": "boolean" }
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nr": {
+          "type": "string"
+        },
+        "titel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "art": {
+          "enum": [
+            "phase",
+            "vorgang",
+            "meilenstein",
+            "pendenz"
+          ]
+        },
+        "parentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sort": {
+          "type": "integer"
+        },
+        "start": {
+          "$ref": "#/$defs/datum"
+        },
+        "ende": {
+          "$ref": "#/$defs/datum"
+        },
+        "datum": {
+          "$ref": "#/$defs/datum"
+        },
+        "faelligAm": {
+          "$ref": "#/$defs/datum"
+        },
+        "vorgaenger": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "verantwortlich": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "offen",
+            "inArbeit",
+            "wartet",
+            "erledigt"
+          ]
+        },
+        "wartetAuf": {
+          "type": "string"
+        },
+        "fortschrittBp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "elementId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quelle": {
+          "type": "string"
+        },
+        "notiz": {
+          "type": "string"
+        },
+        "erledigtAm": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/datum"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "erstellt": {
+          "type": "string"
+        },
+        "geaendert": {
+          "type": "string"
+        },
+        "testdaten": {
+          "type": "boolean"
+        },
+        "bezugAufgabeId": {
+          "type": "string"
+        }
       },
       "allOf": [
-        { "if": { "properties": { "art": { "const": "vorgang" } } }, "then": { "required": ["start", "ende"] } },
-        { "if": { "properties": { "art": { "const": "meilenstein" } } }, "then": { "required": ["datum"] } }
+        {
+          "if": {
+            "properties": {
+              "art": {
+                "const": "phase"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "parentId": {
+                "const": null
+              }
+            },
+            "allOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "start"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "ende"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "datum"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "faelligAm"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "vorgaenger"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "fortschrittBp"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "bezugAufgabeId"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "art": {
+                "const": "vorgang"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "start",
+              "ende"
+            ],
+            "allOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "datum"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "faelligAm"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "bezugAufgabeId"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "art": {
+                "const": "meilenstein"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "datum"
+            ],
+            "allOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "start"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "ende"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "faelligAm"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "fortschrittBp"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "bezugAufgabeId"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "art": {
+                "const": "pendenz"
+              }
+            }
+          },
+          "then": {
+            "allOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "start"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "ende"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "datum"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "vorgaenger"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "fortschrittBp"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
       ]
     }
   }
