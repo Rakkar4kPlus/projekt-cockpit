@@ -384,3 +384,9 @@ export function migriereStatus(s: string): Status {
   if (s === 'geplant') return 'eroeffnet';
   return s === 'eroeffnet' || s === 'freigegeben' || s === 'teco' || s === 'abgeschlossen' ? s : 'eroeffnet';
 }
+
+/** QA B1 (K5): Status eines Elements inkl. aller Unterelemente setzen (wie Freigabe in SAP, nach unten vererbt). */
+export function statusVererben(elemente: readonly Element[], id: string, status: Status): Element[] {
+  const ids = new Set(baueIndex(elemente).teilbaum(id).map((e) => e.id));
+  return elemente.map((e) => (ids.has(e.id) && e.status !== status ? { ...e, status } : e));
+}

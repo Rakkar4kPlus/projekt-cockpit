@@ -6,12 +6,15 @@
   import Icon from '../components/Icon.svelte';
   import { app, routeZuHash } from '../app.svelte';
   import { formatBetrag, formatQuote, STATUS_TEXT } from '../format';
+  import { baueIndex, effektiverStatus } from '../../domain/struktur';
 
   const kacheln = $derived(
     (app.stand?.projekte ?? []).map((pd) => {
       const wurzel = pd.projekt.elemente.find((e) => e.parentId === null);
       const k = wurzel ? app.kennzahlen(pd).get(wurzel.id) : undefined;
-      return { pd, k };
+      // QA B7: Status der Projektwurzel (im Detail-Panel pflegbar), nicht das nie bearbeitete projekt.status
+      const st = wurzel ? effektiverStatus(baueIndex(pd.projekt.elemente), wurzel.id) : pd.projekt.status;
+      return { pd, k, st };
     }),
   );
   const total = $derived(
@@ -87,7 +90,7 @@
         </tr>
       </thead>
       <tbody>
-        {#each kacheln as { pd, k } (pd.ordner)}
+        {#each kacheln as { pd, k, st } (pd.ordner)}
           <tr>
             <td>
               <a class="projekt" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'cockpit' })}>
@@ -96,7 +99,7 @@
               </a>
               {#if pd.projekt.testdaten}<span class="pille pille-test">Testdaten</span>{/if}
             </td>
-            <td><span class="pille pille-{pd.projekt.status}">{STATUS_TEXT[pd.projekt.status]}</span></td>
+            <td><span class="pille pille-{st}">{STATUS_TEXT[st]}</span></td>
             {#if k}
               <td class="num">{formatBetrag(k.budget)}</td>
               <td class="num">{formatBetrag(k.obligo)}</td>

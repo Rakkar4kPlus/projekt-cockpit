@@ -87,6 +87,8 @@
     if (!idx.istBlatt(id)) return;
     const e = idx.byId.get(id);
     if (!e) return;
+    // QA B3: mit Nachträgen zeigt die Zelle Original + Nachträge – dort im Detail-Panel bearbeiten
+    if (e.nachtraege?.length) return waehle(id);
     edit = { id, text: formatBetrag(e.budgetOriginalRp ?? 0) };
     queueMicrotask(() => {
       editFeld?.focus();
@@ -94,13 +96,19 @@
     });
   }
 
-  async function budgetUebernehmen(richtung: -1 | 0 | 1) {
+  async function budgetUebernehmen(richtung: -1 | 0 | 1, verlassen = false) {
     const ed = edit;
     if (!ed) return;
     const rp = parseBetrag(ed.text);
     if (rp === null || rp < 0) {
-      app.melde('fehler', `Budget: ungültiger Betrag «${ed.text}» (z. B. 145'000.00)`);
-      editFeld?.focus();
+      // QA B6: beim Verlassen des Feldes verwerfen statt den Fokus festzuhalten
+      if (verlassen) {
+        edit = null;
+        app.melde('fehler', `Budget nicht geändert: ungültiger Betrag «${ed.text}»`);
+      } else {
+        app.melde('fehler', `Budget: ungültiger Betrag «${ed.text}» (z. B. 145'000.00)`);
+        editFeld?.focus();
+      }
       return;
     }
     const e = idx.byId.get(ed.id);
@@ -113,7 +121,11 @@
       );
       if (!ok) return;
     }
-    if (richtung === 0) return fokussiere(ed.id);
+    if (richtung === 0) {
+      // QA B4: wurde inzwischen ein anderes Feld geöffnet, den Fokus nicht wegnehmen
+      if (edit === null && !verlassen) fokussiere(ed.id);
+      return;
+    }
     const blaetter = zeilen.filter((z) => z.blatt);
     const i = blaetter.findIndex((z) => z.id === ed.id);
     const naechstes = blaetter[i + richtung];
@@ -270,7 +282,7 @@
                 ev.stopPropagation(); // Klick auf den Betrag eines Blatts = direkt erfassen (Panel bleibt zu)
                 budgetStart(z.id);
               }}
-              title={z.blatt ? 'Klick oder F2: Budget direkt erfassen' : undefined}
+              title={z.blatt ? (e.nachtraege?.length ? 'Budget mit Nachträgen – Klick öffnet das Detail-Panel' : 'Klick oder F2: Budget direkt erfassen') : undefined}
             >
               {#if edit && edit.id === z.id}
                 <input
@@ -282,7 +294,7 @@
                   title={e.nachtraege?.length ? 'Originalbudget; Nachträge im Detail-Panel' : undefined}
                   onkeydown={budgetTaste}
                   onclick={(ev) => ev.stopPropagation()}
-                  onblur={() => edit?.id === z.id && budgetUebernehmen(0)}
+                  onblur={() => edit?.id === z.id && budgetUebernehmen(0, true)}
                 />
               {:else}{formatBetrag(k.budget)}{/if}
             </td>

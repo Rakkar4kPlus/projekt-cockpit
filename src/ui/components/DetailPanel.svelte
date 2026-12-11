@@ -10,6 +10,7 @@
     baueIndex,
     budgetAktuell,
     elementAendern,
+    statusVererben,
     elementHinzufuegen,
     elementLoeschen,
     elementVerschieben,
@@ -82,7 +83,11 @@
     const budgetGeaendert = blatt ? budgetRp !== e.budgetOriginalRp : vorgabeRp !== (e.budgetVorgabeRp ?? null);
     await app.aendereProjekt(
       pd.ordner,
-      (p) => ({ ...p, elemente: elementAendern(p.elemente, elementId, aenderung) }),
+      (p) => {
+        const el = elementAendern(p.elemente, elementId, aenderung);
+        // QA B1: Statuswechsel oben gilt für den ganzen Teilbaum
+        return { ...p, elemente: !blatt && status !== e.status ? statusVererben(el, elementId, status) : el };
+      },
       [{ objekt: budgetGeaendert ? 'budget' : 'element', objektId: elementId, aktion: budgetGeaendert ? 'budget-geaendert' : 'geaendert', alt, neu: aenderung }],
       'Gespeichert',
     );
@@ -256,6 +261,7 @@
           <select id="dp-status" bind:value={status}>
             {#each Object.entries(STATUS_TEXT) as [wert, text] (wert)}<option value={wert}>{text}</option>{/each}
           </select>
+          {#if !blatt}<span class="hinweis">gilt für alle Unterelemente</span>{/if}
         </div>
       </div>
       <div class="feld"><label for="dp-bez">Bezeichnung</label><input id="dp-bez" bind:value={bezeichnung} /></div>

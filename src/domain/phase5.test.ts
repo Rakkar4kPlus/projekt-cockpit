@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { berechneKennzahlen, obligoJeElement } from './kennzahlen';
 import { positionenNachAnteilen, pruefeBeleg, type BelegKontext } from './beleg';
 import { pruefeBuchung } from './personal';
-import { effektiverStatus, migriereStatus, baueIndex } from './struktur';
+import { effektiverStatus, migriereStatus, baueIndex, statusVererben } from './struktur';
 import type { Beleg, Element, Personalbuchung } from './types';
 
 const cfg = { vergleichsbasis: 'netto' as const, ampel: { orangeAbBp: 8000, rotUeberBp: 10000 } };
@@ -118,6 +118,20 @@ describe('P5 – Hinweise (A1, K4)', () => {
     expect(r.fehler).toEqual([]);
     expect(r.warnungen).toEqual(["Budget «P.A» überschritten: Obligo + Ist 11'580.00 von Budget 10'000.00 (+1'580.00)"]);
   });
+  it('P5-K4c (QA B5) Senkung eines bestehenden Belegs bzw. Textänderung einer Buchung warnt nicht', () => {
+    const alt = beleg({ id: 'R', nettoRp: 1_500_000, bruttoRp: 1_500_000, positionen: [pos('a', 1_500_000)] });
+    const neu = beleg({ id: 'R', nettoRp: 1_200_000, bruttoRp: 1_200_000, positionen: [pos('a', 1_200_000)] });
+    expect(pruefeBeleg(neu, ktx([alt], { config: cfg })).warnungen).toEqual([]);
+    const b: Personalbuchung = {
+      id: 'pk', personId: 'p', monat: '2026-11', elementId: 'a', pensumBp: 1000, sollstundenMonat: 16800,
+      satzRp: 10000, betragRp: 168000, erfasst: '', geaendert: '',
+    };
+    const r = pruefeBuchung({ ...b, bemerkung: 'neu' } as Personalbuchung, {
+      elemente: E, buchungen: [b], alleBuchungen: [], heuteMonat: '2026-12', config: cfg, belege: [alt],
+      personen: [{ id: 'p', kuerzel: 'P', name: 'Person', aktiv: true, sollstundenMonat: 16800, stundensaetze: [{ abMonat: '2026-01', satzRp: 10000 }] }],
+    });
+    expect(r.warnungen).toEqual([]);
+  });
 });
 
 describe('P5 – Kennzahlen (A7)', () => {
@@ -125,5 +139,15 @@ describe('P5 – Kennzahlen (A7)', () => {
     const R = beleg({ id: 'R', nettoRp: 1_500_000, bruttoRp: 1_500_000, positionen: [pos('a', 1_500_000)] });
     const k = berechneKennzahlen(E, [R], cfg);
     expect([k.get('a')!.ampel, k.get('r')!.ampel, k.get('r')!.roteBlaetter, k.get('b')!.roteBlaetter]).toEqual(['rot', 'gruen', 1, 0]);
+  });
+});
+
+describe('P5 – Status vererben (QA B1)', () => {
+  it('P5-K5d Freigabe oben setzt alle Unterelemente', () => {
+    const roh = E.map((e) => ({ ...e, status: 'eroeffnet' as const }));
+    const neu = statusVererben(roh, 'r', 'freigegeben');
+    const idx = baueIndex(neu);
+    expect(neu.every((e) => effektiverStatus(idx, e.id) === 'freigegeben')).toBe(true);
+    expect(statusVererben(neu, 'a', 'abgeschlossen').filter((e) => e.status === 'abgeschlossen').map((e) => e.id)).toEqual(['a']);
   });
 });

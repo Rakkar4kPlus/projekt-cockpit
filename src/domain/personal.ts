@@ -208,7 +208,8 @@ export function pruefeBuchung(b: Personalbuchung, k: BuchungKontext): PersonPrue
   // K4: Budgetprüfung je Blatt (Warnung), wenn die Buchung den Verbrauch erhöht
   if (k.config && k.belege && fehler.length === 0 && e && idx.istBlatt(b.elementId)) {
     const ohne = k.buchungen.filter((x) => x.id !== b.id);
-    const kv = berechneKennzahlen(k.elemente, k.belege, k.config, ohne).get(b.elementId);
+    // QA B5: «vorher» inkl. bisheriger Fassung der Buchung – Senkungen/reine Textänderungen warnen nicht
+    const kv = berechneKennzahlen(k.elemente, k.belege, k.config, k.buchungen).get(b.elementId);
     const kn = berechneKennzahlen(k.elemente, k.belege, k.config, [...ohne, b]).get(b.elementId);
     if (kv && kn && kn.obligo + kn.ist > kn.budget && kn.obligo + kn.ist > kv.obligo + kv.ist)
       warnungen.push(

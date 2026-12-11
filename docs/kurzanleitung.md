@@ -13,7 +13,7 @@ Die App läuft im Browser; **alle Daten bleiben in einem Ordner auf Ihrem Gerät
 
 Links in der Seitenleiste:
 
-- **Projekte → Alle Projekte**: Liste aller Projekte mit Budget, Obligo, Ist, Rest und Ausschöpfung, unten die Totalzeile. Ein Klick auf ein Projekt öffnet sein **Cockpit**.
+- **Projekte → Alle Projekte**: Liste aller Projekte mit Budget, Obligo, Ist, Rest und Ausschöpfung, ab zwei Projekten mit Totalzeile. Ein Klick auf ein Projekt öffnet sein **Cockpit**.
 - Unter dem gewählten Projekt:
   - **Cockpit**: Kennzahlen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
   - **Kosten**: drei Register, **Struktur** (Kostenstruktur mit Budgets), **Belege** und **Personalkosten**, mit gemeinsamer Kennzahlenzeile.
@@ -45,7 +45,7 @@ Zum Kennenlernen: **Alle Projekte → Testprojekt laden** (fiktive Daten, als «
 
 - **Alle Projekte → Neues Projekt**: Projektnummer, Bezeichnung und Vorlage wählen. Die Elementnummern werden vorgeschlagen und sind danach frei änderbar.
 - **Kosten → Struktur**: Element anklicken öffnet rechts das Detail-Panel.
-  - **Budget schnell erfassen**: Klick auf den Betrag eines Blatts (oder **F2**), Betrag eingeben, **Enter** oder **Tab** speichert und springt zum nächsten Blatt, **Esc** bricht ab.
+  - **Budget schnell erfassen**: Klick auf den Betrag eines Blatts (oder **F2**), Originalbudget eingeben, **Enter** oder **Tab** speichert und springt zum nächsten Blatt, **Esc** bricht ab. Blätter mit Nachträgen öffnen stattdessen das Detail-Panel (die Zelle zeigt dort Original + Nachträge).
   - **Suchfeld** über der Tabelle: findet Elemente nach Nummer (auch Kurznummer wie `789.10`) oder Bezeichnung.
   - **Budgets nur auf Blattelementen** (unterste Ebene). Obere Ebenen zeigen die Summe; ein eigener Wert oben dient nur als Vorgabe zur Abweichungsprüfung.
   - **Budget & Nachträge**: Originalbudget plus Nachträge mit Datum und Begründung. Budget aktuell = Original + Summe Nachträge.
@@ -53,7 +53,7 @@ Zum Kennenlernen: **Alle Projekte → Testprojekt laden** (fiktive Daten, als «
   - **«n× rot»** neben der Ampel einer oberen Ebene: so viele Elemente darunter liegen über Budget, auch wenn die Summe noch grün ist.
 - Die Vorlagen für neue Projekte stehen unter **Einstellungen → Vorlagen**. Dort lässt sich auch ein bestehendes Projekt als Vorlage speichern.
 
-**Status** eines Elements (wie SAP; gilt auch für alle Elemente darunter):
+**Status** eines Elements (wie SAP). Ein Statuswechsel auf einer oberen Ebene setzt alle Elemente darunter mit (z. B. Wurzel freigeben = ganzes Projekt freigeben):
 
 | Status | Wirkung |
 |---|---|

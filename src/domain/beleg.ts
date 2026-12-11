@@ -230,7 +230,8 @@ export function pruefeBeleg(b: Beleg, k: BelegKontext): Pruefergebnis {
 
   // K4: Budgetprüfung je Blatt (Warnung, keine Sperre) – nur wenn die Buchung den Verbrauch erhöht
   if (k.config && kontierungNeu && b.typ !== 'offerte' && fehler.length === 0) {
-    const vor = berechneKennzahlen(k.elemente, andere, k.config, k.personal ?? []);
+    // QA B5: «vorher» inkl. bisheriger Fassung des Belegs – Senkungen warnen nicht
+    const vor = berechneKennzahlen(k.elemente, alt ? [...andere, alt] : andere, k.config, k.personal ?? []);
     const nach = berechneKennzahlen(k.elemente, [...andere, b], k.config, k.personal ?? []);
     for (const id of new Set(b.positionen.map((p) => p.elementId))) {
       const kv = vor.get(id);

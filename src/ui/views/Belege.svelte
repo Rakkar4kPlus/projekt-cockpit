@@ -40,6 +40,16 @@
     queueMicrotask(() => document.getElementById('sb-el')?.focus());
   });
 
+  // QA B8: Route von aussen geändert (z. B. Register «Belege») → Filter übernehmen statt Adresse zurückschreiben
+  // svelte-ignore state_referenced_locally
+  let letztesProp = element;
+  $effect.pre(() => {
+    if (element !== letztesProp) {
+      letztesProp = element;
+      fElement = element ?? '';
+    }
+  });
+
   // Elementfilter in der Adresse nachführen (Link teilbar, «Zurück» behält den Filter)
   $effect(() => {
     const el = fElement || undefined;

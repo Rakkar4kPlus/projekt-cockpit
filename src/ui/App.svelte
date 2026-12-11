@@ -35,6 +35,9 @@
     const t = e.target as HTMLElement | null;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
     if (document.querySelector('dialog[open]')) return;
+    // QA B2: nie aus einem Formular heraus (z. B. Typ-Knopf im Belegformular) und nicht im offenen Beleg – sonst gehen Eingaben verloren
+    if (t?.closest('form, [role="radiogroup"]')) return;
+    if (r.seite === 'projekt' && r.beleg && e.key !== '/' && e.key !== '?') return;
     const o = r.seite === 'projekt' ? r.ordner : app.letzterOrdner;
     const projekt = (ansicht: 'cockpit' | 'baum') => o && app.gehe({ seite: 'projekt', ordner: o, ansicht });
     switch (e.key) {
