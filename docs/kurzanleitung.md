@@ -15,13 +15,14 @@ Links in der Seitenleiste:
 
 - **Projekte → Alle Projekte**: Liste aller Projekte mit Budget, Obligo, Ist, Rest und Ausschöpfung, ab zwei Projekten mit Totalzeile. Ein Klick auf ein Projekt öffnet sein **Cockpit**.
 - Unter dem gewählten Projekt:
-  - **Cockpit**: Kennzahlen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
+  - **Cockpit**: Kennzahlen, nächste Meilensteine, überfällige Pendenzen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
   - **Kosten**: drei Register, **Struktur** (Kostenstruktur mit Budgets), **Belege** und **Personalkosten**, mit gemeinsamer Kennzahlenzeile.
-  - **Planung** (geplant) und **Protokoll**.
+  - **Planung**: Register **Zeitplan** (folgt), **Aufgaben** und **Board**. Die Zahl neben «Planung» zeigt Aufgaben im Verzug.
+  - **Protokoll**.
 - **Stammdaten**: Personen und Lieferanten (für alle Projekte).
 - Unten: **Einstellungen** (Register Allgemein, Vorlagen, Datenordner & Sicherung) und diese **Kurzanleitung**.
 
-Die Suche oben findet Projekte, Elemente (auch Kurznummern wie `699.01`), Belege und Lieferanten. Ein Beleg-Treffer öffnet den Beleg direkt.
+Die Suche oben findet Projekte, Elemente (auch Kurznummern wie `699.01`), Belege, Aufgaben und Lieferanten. Ein Beleg-Treffer öffnet den Beleg direkt.
 
 **Tastenkürzel** (ausserhalb von Eingabefeldern):
 
@@ -30,7 +31,8 @@ Die Suche oben findet Projekte, Elemente (auch Kurznummern wie `699.01`), Belege
 | `/` | Suche |
 | `B` | Beleg erfassen (aktuelles Projekt) |
 | `S` | Schnellerfassung |
-| `C` / `K` | Cockpit / Kosten |
+| `C` / `K` / `P` | Cockpit / Kosten / Planung |
+| `N` | Neue Pendenz (Schnellerfassung in der Aufgabenliste) |
 | `?` | Kurzanleitung |
 
 ## 3. Erster Start und Neustart
@@ -89,7 +91,29 @@ Negative Positionen sind nur bei Rechnungen erlaubt; ein Rabatt in Offerte oder 
   Betrag = Pensum % × Sollstunden/Monat × Stundensatz des Monats. Satz und Sollstunden werden beim Buchen festgehalten.
 - **Vormonat übernehmen** kopiert die Buchungen des Vormonats (Sollstunden aus der Person).
 
-## 7. Cockpit, Auswertung und Export
+## 7. Planung: Aufgaben und Pendenzen
+
+Es gibt nur **Aufgaben**, in drei Arten:
+
+| Art | Termin | Wofür |
+|---|---|---|
+| **Pendenz** | «fällig am» (optional) | To-do ohne Dauer, z. B. aus einer Sitzung (Feld **Quelle**) |
+| **Vorgang** | Start und Ende, % erledigt | Arbeit mit Dauer, z. B. «IQ Durchführung» |
+| **Meilenstein** | ein Datum | Freigabe, Abnahme, Übergabe |
+
+- **Schnellerfassung** (Register Aufgaben): Titel eintippen, Enter speichert. Der Fokus bleibt im Titel; Person, Fälligkeit, Bezug und Quelle bleiben stehen. So erfassen Sie die Pendenzen einer Sitzung in einem Zug.
+- **Nummern** schlägt die App vor (Pendenz `P-01`, `P-02` …; in einer Phase `1.1`, `1.2` …). Sie sind jederzeit änderbar.
+- **Board**: feste Spalten **Offen / In Arbeit / Wartet auf / Erledigt**. «Erledigt» zeigt die letzten 30 Tage, ältere stehen in der Liste.
+  Status ändern: Karte ziehen oder Menü **…**. Mit der Tastatur: Karte mit Tab wählen, **Umschalt+F10** öffnet das Menü, Pfeiltasten und Enter wählen den Status.
+- **Wartet auf** ist Pflicht: Beim Wechsel nach «Wartet auf» fragt die App, auf wen gewartet wird (Person oder Lieferant).
+- **Erledigt** setzt «erledigt am» auf heute (änderbar) und einen Vorgang auf 100 %.
+- **Verzug**: überfällig = Fälligkeit vor heute und nicht erledigt; angezeigt in Kalendertagen («3 Tage überfällig»). Bei einem offenen Vorgang mit Start vor heute heisst es «Start verpasst». Dauern rechnet die App in Arbeitstagen (Mo–Fr, ohne Feiertage).
+- **Meilenstein gefährdet** (orange): Ein Vorgänger ist im Verzug.
+- **Vorgänger** (Detail-Panel): Ende → Start. Beginnt ein Vorgang vor dem Ende seines Vorgängers, warnt die App (keine Sperre).
+- **Bezug Kostenelement**: verbindet eine Aufgabe mit der Kostenstruktur. Löschen Sie ein solches Element, fragt die App nach und entfernt den Bezug.
+- Jede Änderung steht im **Protokoll** des Projekts.
+
+## 8. Cockpit, Auswertung und Export
 
 - **Cockpit**: Kennzahlen des Projekts, Kostenverlauf je Monat (Rechnungen nach Belegdatum, Personalkosten nach Monat), kumuliertes Ist gegen Budget, Top-Lieferanten und offene/überfällige Rechnungen.
   Liegen Elemente über Budget, weist ein Hinweis oben darauf hin.
@@ -111,7 +135,7 @@ Negative Positionen sind nur bei Rechnungen erlaubt; ein Rabatt in Offerte oder 
 Beträge werden standardmässig **netto** (exkl. MWST) verglichen; umschaltbar unter **Einstellungen → Allgemein**.
 Offene Rechnungen sind immer brutto (Zahlungssicht).
 
-## 8. Sicherung
+## 9. Sicherung
 
 - **Einstellungen → Datenordner & Sicherung**: **Export** speichert den ganzen Datenordner als ZIP-Datei.
 - **Import** stellt einen ZIP-Stand vollständig wieder her. Vorher legt die App eine Sicherung des aktuellen Stands in `.backup/` ab.
@@ -119,7 +143,7 @@ Offene Rechnungen sind immer brutto (Zahlungssicht).
 - Zusätzlich legt die App **einmal pro Tag und Datei** vor der ersten Änderung eine Kopie in `.backup/` ab (`<Datei>.<Datum>.bak`). Die letzten 30 Tageskopien bleiben erhalten.
 - Lange Listen (Belege, Protokoll) zeigen zuerst 200 Zeilen; **Weitere anzeigen** oder **Alle anzeigen** lädt den Rest.
 
-## 9. Wenn etwas nicht klappt
+## 10. Wenn etwas nicht klappt
 
 | Meldung | Vorgehen |
 |---|---|

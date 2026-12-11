@@ -18,7 +18,8 @@
     nachtragHinzufuegen,
     neueId,
   } from '../../domain/struktur';
-  import { formatBetrag, parseBetrag, parseDatum, formatDatum, heuteIso, formatProzentBp } from '../../domain/money';
+  import { formatBetrag, parseBetrag, parseDatum, formatDatum, heuteIso, formatProzentBp, zeitstempel } from '../../domain/money';
+  import { aufgabenAufElementen, elementBezugEntfernen } from '../../domain/planung';
   import { formatQuote, STATUS_TEXT } from '../format';
   import type { Status } from '../../domain/types';
 
@@ -195,8 +196,13 @@
     const wirdBlatt = e.parentId !== null && (idx.kinder.get(e.parentId)?.length ?? 0) === 1;
     const text =
       (tb.length > 1 ? `«${e.nummer}» und ${tb.length - 1} Unterelement(e) löschen?` : `«${e.nummer} ${e.bezeichnung}» löschen?`) +
-      (wirdBlatt ? `\n\nDas übergeordnete Element wird dadurch zum Blatt mit Budget 0.00.` : '');
+      (wirdBlatt ? `\n\nDas übergeordnete Element wird dadurch zum Blatt mit Budget 0.00.` : '') +
+      (aufgabenBezug.length
+        ? `\n\n${aufgabenBezug.length} Aufgabe(n) der Planung verweisen darauf (${aufgabenBezug.map((a) => a.nr).join(', ')}). Der Bezug wird entfernt.`
+        : '');
     if (!confirm(text)) return;
+    const bezug = aufgabenBezug;
+    const tbIds = tb.map((x) => x.id);
     let geloescht: unknown[] = [];
     const parent = e.parentId;
     const ok = await app.aendereProjekt(
@@ -209,6 +215,16 @@
       () => [{ objekt: 'element', objektId: elementId, aktion: 'geloescht', alt: geloescht }],
       'Element gelöscht',
     );
+    if (ok && bezug.length) {
+      // Löschschutz über Module (05-planung.md §2): Bezug entfernen und protokollieren
+      const jetzt = zeitstempel();
+      const neu = elementBezugEntfernen(tbIds, app.stand?.projekte.find((p) => p.ordner === pd.ordner)?.planung.aufgaben ?? [], jetzt);
+      await app.planungSchreiben(
+        pd.ordner,
+        neu,
+        bezug.map((a) => ({ objekt: 'aufgabe' as const, objektId: a.id, aktion: 'geaendert' as const, alt: { elementId: a.elementId }, neu: { elementId: null } })),
+      );
+    }
     if (ok) {
       const parentWirdBlatt = parent !== null && (idx.kinder.get(parent)?.length ?? 0) === 1;
       if (parentWirdBlatt)
@@ -217,6 +233,7 @@
     }
   }
 
+  const aufgabenBezug = $derived(aufgabenAufElementen(idx.teilbaum(elementId).map((x) => x.id), pd.planung.aufgaben));
   const tbBelege = $derived(idx.teilbaum(elementId).reduce((s, x) => s + belegeAuf(x.id), 0));
 </script>
 

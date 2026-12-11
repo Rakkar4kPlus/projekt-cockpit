@@ -180,7 +180,53 @@ export interface Personalkosten {
   buchungen: Personalbuchung[];
 }
 
-export type ProtokollObjekt = 'beleg' | 'element' | 'budget' | 'projekt' | 'personalkosten' | 'person' | 'lieferant';
+// ------------------------------------------------------------------ Planung (Modul 2, docs/konzept/05-planung.md)
+
+export type AufgabeArt = 'phase' | 'vorgang' | 'meilenstein' | 'pendenz';
+export type AufgabeStatus = 'offen' | 'inArbeit' | 'wartet' | 'erledigt';
+
+/** Aufgabe (M2): Phase, Vorgang (mit Dauer), Meilenstein (Datum) oder Pendenz (ohne Dauer, nur Fälligkeit). */
+export interface Aufgabe {
+  id: string;
+  nr: string;
+  titel: string;
+  art: AufgabeArt;
+  /** nur eine Ebene: Phase oder null */
+  parentId: string | null;
+  sort?: number;
+  /** nur vorgang (ISO, inklusive) */
+  start?: string;
+  ende?: string;
+  /** nur meilenstein */
+  datum?: string;
+  /** nur pendenz (optional) */
+  faelligAm?: string;
+  /** Ende → Start (M1), nur vorgang/meilenstein */
+  vorgaenger?: string[];
+  /** Person-ID aus personen.json (D5) */
+  verantwortlich?: string;
+  status: AufgabeStatus;
+  /** nur bei status = wartet (N5: Pflicht) */
+  wartetAuf?: string;
+  /** 0–10000, nur vorgang */
+  fortschrittBp?: number;
+  elementId?: string;
+  /** nur pendenz */
+  bezugAufgabeId?: string;
+  quelle?: string;
+  notiz?: string;
+  erledigtAm?: string | null;
+  erstellt: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
+export interface Planung {
+  schemaVersion: 1;
+  aufgaben: Aufgabe[];
+}
+
+export type ProtokollObjekt = 'beleg' | 'element' | 'budget' | 'projekt' | 'personalkosten' | 'person' | 'lieferant' | 'aufgabe';
 export type ProtokollAktion =
   | 'erstellt'
   | 'geaendert'

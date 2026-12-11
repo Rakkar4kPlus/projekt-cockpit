@@ -9,7 +9,7 @@ import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repo
 import type { ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
-import type { Beleg, Config, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import type { Aufgabe, Beleg, Config, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { heuteIso, zeitstempel } from '../domain/money';
@@ -67,6 +67,8 @@ class AppZustand {
   letzterOrdner = $state<string | null>(null);
   /** Belegliste soll beim Öffnen die Schnellerfassung fokussieren */
   fokusSchnell = $state(false);
+  /** Aufgabenliste soll beim Öffnen die Schnellerfassung Pendenz fokussieren */
+  fokusSchnellPlanung = $state(false);
   private handle: FileSystemDirectoryHandle | null = null;
   private meldungNr = 0;
 
@@ -439,6 +441,34 @@ class AppZustand {
     return true;
   }
 
+  // ---------------------------------------------------------- Planung (Modul 2)
+
+  /**
+   * Aufgaben eines Projekts schreiben: aufgaben = vollständige Liste nachher.
+   * Reihenfolge: planung.json → Protokoll (T15) → UI-Zustand.
+   */
+  async planungSchreiben(
+    ordner: string,
+    aufgaben: Aufgabe[],
+    eintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[],
+    erfolg?: string,
+  ): Promise<boolean> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    if (!pd || !this.repo || !this.stand) return false;
+    const neuPd: ProjektDaten = { ...pd, planung: { ...pd.planung, aufgaben } };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePlanung(neuPd, { erzwingen }));
+    if (!ok) return false;
+    this.speichertGerade = true;
+    try {
+      await this.protokolliere(ordner, eintraege);
+    } finally {
+      this.speichertGerade = false;
+    }
+    this.ersetzeProjekt(neuPd);
+    if (erfolg) this.melde('ok', erfolg);
+    return true;
+  }
+
   // ---------------------------------------------------------- Belege
 
   /** Alle Belege aller Projekte (für die projektübergreifende Duplikatprüfung). */
@@ -601,7 +631,7 @@ class AppZustand {
         this.stand = { ...this.stand, lieferanten };
         await this.protokolliereStamm(neueLief.map((l) => ({ objekt: 'lieferant' as const, objektId: l.id, aktion: 'erstellt' as const, neu: { ...l } })));
       }
-      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal);
+      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal, t.planung);
       this.stand = { ...this.stand!, projekte: [...this.stand!.projekte, pd] };
       this.zuletztGespeichert = new Date();
       await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);

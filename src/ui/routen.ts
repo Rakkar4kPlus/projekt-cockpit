@@ -1,6 +1,7 @@
 // Hash-Routing (K1). Rein, ohne Browser-APIs – getestet in routen.test.ts.
 
 export type EinstellungenTab = 'allgemein' | 'vorlagen' | 'datenordner';
+export type PlanungTab = 'zeitplan' | 'aufgaben' | 'board';
 export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung';
 
 /** K1: «uebersicht» = Projektliste (#/projekte); Ansicht baum/belege/personal = Register im Bereich «Kosten». */
@@ -21,6 +22,10 @@ export type Route =
       monat?: string;
       /** belege/neu: Rechnung zu dieser Bestellung vorbelegen */
       bestellung?: string;
+      /** planung: Register (ohne = Standard) */
+      planTab?: PlanungTab;
+      /** planung: gewählte Aufgabe (Detail-Panel) oder «neu» */
+      aufgabe?: string;
     };
 
 /** Liest einen Hash; alte Adressen (Phase 1–4: #/uebersicht, #/vorlagen, #/p/x/baum|belege|personal) werden umgedeutet. */
@@ -72,8 +77,11 @@ export function parseHash(h: string): Route {
         case 'belege':
         case 'personal':
           return p(o, t[2], t[3]);
+        case 'planung': {
+          const tab = t[3] === 'zeitplan' || t[3] === 'aufgaben' || t[3] === 'board' ? t[3] : undefined;
+          return { seite: 'projekt', ordner: o, ansicht: 'planung', ...(tab ? { planTab: tab } : {}), ...(tab && t[4] ? { aufgabe: t[4] } : {}) };
+        }
         case 'protokoll':
-        case 'planung':
           return p(o, t[2]);
         default:
           return p(o, 'cockpit');
@@ -103,6 +111,8 @@ export function routeZuHash(r: Route): string {
         }
         case 'personal':
           return `${basis}/kosten/personal${r.monat ? '/' + e(r.monat) : ''}`;
+        case 'planung':
+          return `${basis}/planung${r.planTab ? '/' + r.planTab + (r.aufgabe ? '/' + e(r.aufgabe) : '') : ''}`;
         default:
           return `${basis}/${r.ansicht}`;
       }

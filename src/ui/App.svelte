@@ -17,8 +17,9 @@
   import Cockpit from './views/Cockpit.svelte';
   import Hilfe from './views/Hilfe.svelte';
   import ProtokollAnsicht from './views/Protokoll.svelte';
+  import Planung from './views/Planung.svelte';
   import { app } from './app.svelte';
-  import { KRUME_PROJEKTE, projektPfad } from './navigation';
+  import { KRUME_PROJEKTE } from './navigation';
 
   onMount(() => {
     void app.start();
@@ -64,6 +65,18 @@
         if (!o) return;
         projekt('baum');
         break;
+      case 'p':
+      case 'P':
+        if (!o) return;
+        app.gehe({ seite: 'projekt', ordner: o, ansicht: 'planung' });
+        break;
+      case 'n':
+      case 'N':
+        // Neue Pendenz: Schnellerfassung in der Aufgabenliste
+        if (!o) return;
+        app.fokusSchnellPlanung = true;
+        app.gehe({ seite: 'projekt', ordner: o, ansicht: 'planung', planTab: 'aufgaben' });
+        break;
       case '?':
         app.gehe({ seite: 'hilfe' });
         break;
@@ -105,11 +118,7 @@
         {:else if r.ansicht === 'cockpit'}
           <Cockpit {pd} />
         {:else if r.ansicht === 'planung'}
-          <Platzhalter
-            titel="Planung"
-            pfad={projektPfad({ ordner: pd.ordner, projektNr: pd.projekt.projektNr })}
-            text="Modul 2 «Termine & Aufgaben» (Gantt, Board, Pendenzen) ist geplant und folgt nach Phase 5 (Entscheid D4)."
-          />
+          <Planung {pd} tab={r.planTab} aufgabe={r.aufgabe} />
         {:else if r.ansicht === 'protokoll'}
           {#key pd.ordner}<ProtokollAnsicht {pd} />{/key}
         {:else if r.ansicht === 'personal'}

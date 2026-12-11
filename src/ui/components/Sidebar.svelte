@@ -3,6 +3,8 @@
   import Icon from './Icon.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
   import { vorMinuten } from '../format';
+  import { heuteIso } from '../../domain/money';
+  import { anzahlUeberfaellig } from '../../domain/planung';
 
   /** Ab dieser Anzahl werden in der Leiste nur noch das gewählte Projekt und «Alle Projekte» gezeigt. */
   const MAX_IN_LEISTE = 6;
@@ -18,16 +20,22 @@
     icon: string;
     route: Route;
     badge?: number;
+    /** Warn-Badge (rot, mit Text für Screenreader) */
+    alarm?: { anzahl: number; text: string };
     aktiv: boolean;
     geplant?: boolean;
   }
 
+  const heute = $derived(heuteIso(app.jetzt));
+
   const projektPunkte = (o: string): Punkt[] => {
     const hier = r.seite === 'projekt' && r.ordner === o;
+    const pd = projekte.find((p) => p.ordner === o);
+    const verzug = pd ? anzahlUeberfaellig(pd.planung.aufgaben, heute) : 0;
     return [
       { text: 'Cockpit', icon: 'gauge', route: { seite: 'projekt', ordner: o, ansicht: 'cockpit' }, aktiv: hier && ansicht === 'cockpit' },
       { text: 'Kosten', icon: 'tree', route: { seite: 'projekt', ordner: o, ansicht: 'baum' }, aktiv: hier && (ansicht === 'baum' || ansicht === 'belege' || ansicht === 'personal') },
-      { text: 'Planung', icon: 'calendar', route: { seite: 'projekt', ordner: o, ansicht: 'planung' }, aktiv: hier && ansicht === 'planung', geplant: true },
+      { text: 'Planung', icon: 'calendar', route: { seite: 'projekt', ordner: o, ansicht: 'planung' }, aktiv: hier && ansicht === 'planung', ...(verzug ? { alarm: { anzahl: verzug, text: `${verzug} im Verzug` } } : {}) },
       { text: 'Protokoll', icon: 'shield', route: { seite: 'projekt', ordner: o, ansicht: 'protokoll' }, aktiv: hier && ansicht === 'protokoll' },
     ];
   };
@@ -55,6 +63,7 @@
       <Icon name={p.icon} />
       <span class="t">{p.text}</span>
       {#if p.badge !== undefined}<span class="badge">{p.badge}</span>{/if}
+      {#if p.alarm}<span class="badge alarm" title={p.alarm.text}>{p.alarm.anzahl}<span aria-hidden="true">!</span><span class="sr-only"> {p.alarm.text}</span></span>{/if}
       {#if p.geplant}<span class="pille-geplant-nav">geplant</span>{/if}
     </a>
   </li>
@@ -63,7 +72,7 @@
 <nav class="leiste" aria-label="Hauptnavigation">
   <div class="app">
     <div class="app-titel">Projekt-Cockpit</div>
-    <div class="app-sub">Budget · Kosten · Belege</div>
+    <div class="app-sub">Budget · Kosten · Planung</div>
   </div>
 
   <div class="gruppe">PROJEKTE</div>
@@ -200,6 +209,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .badge.alarm {
+    background: #f2b8b5;
+    color: #5c0f0a;
+    font-weight: 700;
   }
   .badge {
     background: var(--c-sidebar-active);

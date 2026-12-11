@@ -40,6 +40,14 @@
             route: { seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: b.id },
           });
       }
+      for (const a of pd.planung.aufgaben)
+        if (a.art !== 'phase' && `${a.nr} ${a.titel} ${a.quelle ?? ''}`.toLowerCase().includes(q))
+          out.push({
+            art: 'Aufgabe',
+            text: `${a.nr} · ${a.titel}`,
+            zusatz: p.projektNr,
+            route: { seite: 'projekt', ordner: pd.ordner, ansicht: 'planung', planTab: 'aufgaben', aufgabe: a.id },
+          });
     }
     for (const l of app.stand.lieferanten.lieferanten)
       if (l.name.toLowerCase().includes(q)) out.push({ art: 'Lieferant', text: l.name, zusatz: l.uid ?? '', route: { seite: 'lieferanten' } });
@@ -83,7 +91,7 @@
       <Icon name="search" />
       <input
         type="search"
-        placeholder="Projekt, Beleg-Nr., Lieferant, Element …"
+        placeholder="Projekt, Beleg-Nr., Lieferant, Element, Aufgabe …"
         aria-label="Globale Suche"
         aria-autocomplete="list"
         bind:value={suche}

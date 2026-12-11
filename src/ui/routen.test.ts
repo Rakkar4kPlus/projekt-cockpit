@@ -14,6 +14,9 @@ describe('Routing K1', () => {
       ['#/p/I.1/kosten/belege/neu?element=e7&bestellung=b2', { seite: 'projekt', ordner: 'I.1', ansicht: 'belege', beleg: 'neu', element: 'e7', bestellung: 'b2' }],
       ['#/p/I.1/kosten/personal/2026-12', { seite: 'projekt', ordner: 'I.1', ansicht: 'personal', monat: '2026-12' }],
       ['#/p/I.1/planung', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung' }],
+      ['#/p/I.1/planung/board', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'board' }],
+      ['#/p/I.1/planung/aufgaben/a-p01', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'aufgaben', aufgabe: 'a-p01' }],
+      ['#/p/I.1/planung/aufgaben/neu', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'aufgaben', aufgabe: 'neu' }],
       ['#/p/I.1/protokoll', { seite: 'projekt', ordner: 'I.1', ansicht: 'protokoll' }],
       ['#/einstellungen', { seite: 'einstellungen', tab: 'allgemein' }],
       ['#/einstellungen/vorlagen', { seite: 'einstellungen', tab: 'vorlagen' }],
@@ -35,6 +38,7 @@ describe('Routing K1', () => {
       ['#/p/I.1/belege/b3', '#/p/I.1/kosten/belege/b3'],
       ['#/p/I.1/personal/2026-11', '#/p/I.1/kosten/personal/2026-11'],
       ['#/irgendwas', '#/projekte'],
+      ['#/p/I.1/planung/xyz/a1', '#/p/I.1/planung'],
     ];
     for (const [h, ziel] of alt) expect(routeZuHash(parseHash(h)), h).toBe(ziel);
   });

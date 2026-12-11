@@ -27,6 +27,7 @@
     personalkosten: 'Personalkosten',
     person: 'Person',
     lieferant: 'Lieferant',
+    aufgabe: 'Aufgabe',
   };
   const AKTION_TEXT: Record<string, string> = {
     erstellt: 'erstellt',
@@ -78,6 +79,12 @@
       case 'lieferant': {
         const l = app.stand?.lieferanten.lieferanten.find((x) => x.id === e.objektId);
         return { text: l?.name ?? e.objektId };
+      }
+      case 'aufgabe': {
+        const a = pd.planung.aufgaben.find((x) => x.id === e.objektId);
+        if (a) return { text: `${a.nr} ${a.titel}`, href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'planung', planTab: 'aufgaben', aufgabe: a.id }) };
+        const alt = (e.alt ?? e.neu) as { nr?: string; titel?: string } | undefined;
+        return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
       }
       default:
         return { text: e.objektId };

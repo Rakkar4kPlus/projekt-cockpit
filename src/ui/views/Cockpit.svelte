@@ -10,6 +10,9 @@
   import { formatProzentBp, heuteIso, summe } from '../../domain/money';
   import { kostenJeMonat, offenePosten, topLieferanten } from '../../domain/cockpit';
   import type { ProjektDaten } from '../../storage/repository';
+  import Faelligkeit from '../components/Faelligkeit.svelte';
+  import AufgabeStatus from '../components/AufgabeStatus.svelte';
+  import { gefaehrdetDurch, istImVerzug, kalenderwoche, sortiereAufgaben, tageZwischen, verzug } from '../../domain/planung';
 
   let { pd }: { pd: ProjektDaten } = $props();
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
@@ -28,6 +31,16 @@
   const belegLink = (id: string) => routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: id });
   const pct = (wert: number) => `${Math.max(0, Math.min(100, (wert / topMax) * 100))}%`;
 
+  // Planung (Modul 2): nächste Meilensteine, überfällige Pendenzen
+  const aufgaben = $derived(pd.planung.aufgaben);
+  const meilensteine = $derived(sortiereAufgaben(aufgaben.filter((a) => a.art === 'meilenstein' && a.status !== 'erledigt')).slice(0, 5));
+  const pendenzenVerzug = $derived(sortiereAufgaben(aufgaben.filter((a) => a.art === 'pendenz' && istImVerzug(a, heute))));
+  const heuteFaellig = $derived(aufgaben.filter((a) => verzug(a, heute)?.art === 'heute'));
+  const vorgaengeVerzug = $derived(sortiereAufgaben(aufgaben.filter((a) => a.art === 'vorgang' && istImVerzug(a, heute))));
+  const personKz = (id?: string) => (id ? app.stand?.personen.personen.find((p) => p.id === id)?.kuerzel : undefined);
+  const planLink = (tab: 'zeitplan' | 'aufgaben' | 'board', aufgabe?: string) =>
+    routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'planung', planTab: tab, ...(aufgabe ? { aufgabe } : {}) });
+
   const EXPORTE: { art: Exclude<ExportArt, 'alles'>; name: string; text: string }[] = [
     { art: 'struktur', name: 'Strukturbaum', text: 'Elemente mit Budget, Offeriert, Obligo, Ist, Rest, Ausschöpfung' },
     { art: 'belege', name: 'Belege', text: 'eine Zeile je Position, inkl. Fremdwährung und Kurs' },
@@ -45,6 +58,7 @@
 <Seitenkopf pfad={projektPfad(pp)} titel={`${pd.projekt.projektNr} · ${pd.projekt.bezeichnung}`} testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <a class="btn" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' })}><Icon name="tree" /> Kosten</a>
+    <a class="btn" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'planung' })}><Icon name="calendar" /> Planung</a>
     <button class="btn" onclick={() => app.schnellerfassung(pd.ordner)} title="Rechnung ohne PDF, z. B. Spesen">Schnellerfassung</button>
     <a class="btn btn-primary" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: 'neu' })} title="Taste B"><Icon name="plus" /> Beleg erfassen</a>
   {/snippet}
@@ -95,6 +109,73 @@
       <span class="hinweis">Info, keine Kosten</span>
     </li>
   </ul>
+{/if}
+
+{#if aufgaben.length}
+  <div class="raster">
+    <section class="karte" aria-labelledby="ms-titel">
+      <div class="karte-kopf">
+        <h2 id="ms-titel">Nächste Meilensteine</h2>
+        <a class="btn btn-sm" href={planLink('aufgaben')}>Alle Aufgaben</a>
+      </div>
+      {#if meilensteine.length}
+        <table class="daten">
+          <thead><tr><th>Meilenstein</th><th>Datum</th><th class="num">in</th><th>Lage</th></tr></thead>
+          <tbody>
+            {#each meilensteine as m (m.id)}
+              {@const g = gefaehrdetDurch(m, aufgaben, heute)}
+              {@const v = verzug(m, heute)}
+              <tr>
+                <td><a href={planLink('aufgaben', m.id)}><Icon name="diamond" size={11} /> {m.titel}</a> <span class="hinweis">· {m.nr}{personKz(m.verantwortlich) ? ` · ${personKz(m.verantwortlich)}` : ''}</span></td>
+                <td class="nw">{formatDatum(m.datum)} <span class="hinweis">KW {kalenderwoche(m.datum!).woche}</span></td>
+                <td class="num nw">{m.datum! >= heute ? `${tageZwischen(heute, m.datum!)} T.` : '–'}</td>
+                <td>
+                  {#if v && v.art !== 'heute'}<Faelligkeit a={m} alle={aufgaben} {heute} kurz />
+                  {:else if g}<span class="gef"><Icon name="alert" size={13} /> gefährdet</span> <span class="hinweis">Vorgänger {g.nr} im Verzug</span>
+                  {:else}<span class="implan"><Icon name="checkCircle" size={13} /> im Plan</span>{/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {:else}
+        <p class="karte-inhalt muted">Keine offenen Meilensteine.</p>
+      {/if}
+    </section>
+
+    <section class="karte" aria-labelledby="pv-titel">
+      <div class="karte-kopf">
+        <h2 id="pv-titel">Überfällige Pendenzen</h2>
+        <a class="btn btn-sm" href={planLink('board')}>Board</a>
+      </div>
+      {#if pendenzenVerzug.length}
+        <table class="daten">
+          <thead><tr><th>Nr.</th><th>Pendenz</th><th><abbr title="Verantwortlich">Verantw.</abbr></th><th>Fällig</th><th>Status</th></tr></thead>
+          <tbody>
+            {#each pendenzenVerzug.slice(0, 6) as a (a.id)}
+              <tr>
+                <td class="mono nw">{a.nr}</td>
+                <td><a href={planLink('aufgaben', a.id)}>{a.titel}</a>{#if a.quelle}<br /><span class="hinweis">{a.quelle}</span>{/if}</td>
+                <td>{personKz(a.verantwortlich) ?? '–'}</td>
+                <td><Faelligkeit {a} alle={aufgaben} {heute} kurz /></td>
+                <td><AufgabeStatus status={a.status} wartetAuf={a.wartetAuf} /></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        {#if pendenzenVerzug.length > 6}<p class="hinweis mehr">… und {pendenzenVerzug.length - 6} weitere</p>{/if}
+      {:else}
+        <p class="karte-inhalt muted"><Icon name="checkCircle" size={14} /> Keine überfälligen Pendenzen.</p>
+      {/if}
+      {#if heuteFaellig.length || vorgaengeVerzug.length}
+        <p class="hinweis mehr plan-fuss">
+          {#if heuteFaellig.length}<span class="gelb"><Icon name="clock" size={12} /> heute fällig:</span> {#each heuteFaellig as a, i (a.id)}{i ? ', ' : ''}<a href={planLink('aufgaben', a.id)}>{a.nr}</a>{/each}{/if}
+          {#if heuteFaellig.length && vorgaengeVerzug.length} · {/if}
+          {#if vorgaengeVerzug.length}<span class="rot"><Icon name="alert" size={12} /> Vorgang im Verzug:</span> {#each vorgaengeVerzug as a, i (a.id)}{i ? ', ' : ''}<a href={planLink('aufgaben', a.id)}>{a.nr} {a.titel}</a>{/each}{/if}
+        </p>
+      {/if}
+    </section>
+  </div>
 {/if}
 
 <Kostenverlauf daten={monate} budget={k?.budget ?? 0} {basis} />
@@ -334,6 +415,33 @@
   .ex-knoepfe {
     display: flex;
     gap: var(--sp-2);
+  }
+  .nw {
+    white-space: nowrap;
+  }
+  .gef {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-weight: 700;
+    color: var(--c-warn-text);
+  }
+  .implan {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--c-ok-text);
+  }
+  .plan-fuss {
+    border-top: 1px solid var(--c-border);
+  }
+  .rot {
+    color: var(--c-danger-text);
+    font-weight: 600;
+  }
+  .gelb {
+    color: var(--c-warn-text);
+    font-weight: 600;
   }
   .ex-hinweis {
     padding: var(--sp-3) var(--sp-4);
