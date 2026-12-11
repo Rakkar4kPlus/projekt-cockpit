@@ -571,3 +571,122 @@ export function aufgabeDiff(alt: Aufgabe, neu: Aufgabe): { alt: Partial<Aufgabe>
 export function anzahlUeberfaellig(liste: readonly Aufgabe[], heute: string): number {
   return liste.filter((a) => istImVerzug(a, heute)).length;
 }
+
+// ---------------------------------------------------------------- Arbeitstage verschieben
+
+/** n Arbeitstage nach (n > 0) bzw. vor (n < 0) d; n = 0 → d auf Arbeitstag gelegt (vorwärts). */
+export function plusAT(d: string, n: number): string {
+  let x = aufArbeitstag(d);
+  const schritt = n < 0 ? -1 : 1;
+  for (let i = 0; i < Math.abs(n); i++) {
+    do x = plusTage(x, schritt);
+    while (!istArbeitstag(x));
+  }
+  return x;
+}
+
+// ---------------------------------------------------------------- Verschieben (T8, T8a, N4)
+
+export interface Verschiebung {
+  aufgabe: Aufgabe;
+  /** neue Werte (nur bei art «verschieben» / «nurEnde») */
+  neuStart?: string;
+  neuEnde?: string;
+  neuDatum?: string;
+  art: 'verschieben' | 'nurEnde' | 'erledigt';
+  hinweis?: string;
+}
+
+/** Massgebliches Ende für Nachfolger (T5b). */
+export function wirksamesEnde(a: Aufgabe): string | null {
+  if (a.status === 'erledigt' && a.erledigtAm) return a.erledigtAm;
+  return a.art === 'vorgang' ? (a.ende ?? null) : a.art === 'meilenstein' ? (a.datum ?? null) : null;
+}
+
+/**
+ * T8: Vorschlag für alle direkten und indirekten Nachfolger der geänderten Aufgabe, in topologischer Reihenfolge,
+ * jeder genau einmal (Raute). Verschoben wird nur, wenn der heutige Start vor dem frühesten zulässigen liegt
+ * (kein Vorziehen). Dauer in AT bleibt. T8a: erledigt → nie, Hinweis; in Arbeit → nur das Ende.
+ * N4: `fixiert` = abgewählte Nachfolger; sie behalten ihre Daten, ihre Nachfolger rechnen damit weiter.
+ */
+export function verschiebeVorschlag(alle: readonly Aufgabe[], geaendert: Aufgabe, fixiert: ReadonlySet<string> = new Set()): Verschiebung[] {
+  const stand = new Map(alle.map((a) => [a.id, a]));
+  stand.set(geaendert.id, geaendert);
+  // Nachfolger-Liste
+  const nachfolger = new Map<string, string[]>();
+  for (const a of stand.values()) for (const v of a.vorgaenger ?? []) nachfolger.set(v, [...(nachfolger.get(v) ?? []), a.id]);
+  // erreichbare Nachfolger
+  const erreichbar = new Set<string>();
+  const stapel = [...(nachfolger.get(geaendert.id) ?? [])];
+  while (stapel.length) {
+    const id = stapel.pop()!;
+    if (erreichbar.has(id) || id === geaendert.id) continue;
+    erreichbar.add(id);
+    stapel.push(...(nachfolger.get(id) ?? []));
+  }
+  // Kahn über die erreichbaren Knoten (Kanten nur innerhalb + von der geänderten Aufgabe)
+  const grad = new Map<string, number>();
+  for (const id of erreichbar) grad.set(id, (stand.get(id)!.vorgaenger ?? []).filter((v) => erreichbar.has(v)).length);
+  const warteschlange = [...erreichbar].filter((id) => grad.get(id) === 0).sort((x, y) => vergleicheNr(stand.get(x)!.nr, stand.get(y)!.nr));
+  const reihe: string[] = [];
+  while (warteschlange.length) {
+    const id = warteschlange.shift()!;
+    reihe.push(id);
+    for (const n of nachfolger.get(id) ?? []) {
+      if (!erreichbar.has(n)) continue;
+      grad.set(n, grad.get(n)! - 1);
+      if (grad.get(n) === 0) warteschlange.push(n);
+    }
+  }
+  // (Zyklen: Knoten fehlen in «reihe» – werden nicht verschoben; T6 meldet sie als Fehler)
+  const ergebnis: Verschiebung[] = [];
+  for (const id of reihe) {
+    const a = stand.get(id)!;
+    if (a.status === 'erledigt') {
+      ergebnis.push({ aufgabe: a, art: 'erledigt', hinweis: `Nachfolger ${a.nr} bereits erledigt` });
+      continue;
+    }
+    if (fixiert.has(id)) continue;
+    let fruehEnde: string | null = null;
+    for (const v of a.vorgaenger ?? []) {
+      const p = stand.get(v);
+      const e = p ? wirksamesEnde(p) : null;
+      if (e && (!fruehEnde || e > fruehEnde)) fruehEnde = e;
+    }
+    if (!fruehEnde) continue;
+    if (a.art === 'vorgang' && a.start && a.ende) {
+      const frueh = naechsterAT(fruehEnde);
+      if (a.start >= frueh) continue;
+      if (a.status === 'inArbeit') {
+        // Start (Ist) bleibt; Ende um die AT verschieben, um die der Start zu früh liegt
+        const delta = dauerAT(aufArbeitstag(a.start), frueh) - 1;
+        const neuEnde = plusAT(a.ende, delta);
+        const n = { ...a, ende: neuEnde };
+        stand.set(id, n);
+        ergebnis.push({ aufgabe: a, art: 'nurEnde', neuStart: a.start, neuEnde, hinweis: `${a.nr} ist in Arbeit – nur das Ende wird verschoben` });
+      } else {
+        const dauer = Math.max(1, a.ende >= a.start ? dauerAT(a.start, a.ende) : 1);
+        const neuEnde = endeAusDauer(frueh, dauer);
+        stand.set(id, { ...a, start: frueh, ende: neuEnde });
+        ergebnis.push({ aufgabe: a, art: 'verschieben', neuStart: frueh, neuEnde });
+      }
+    } else if (a.art === 'meilenstein' && a.datum) {
+      const frueh = aufArbeitstag(fruehEnde); // T5a, Wochenende → nächster AT (PL-32)
+      if (a.datum >= frueh) continue;
+      stand.set(id, { ...a, datum: frueh });
+      ergebnis.push({ aufgabe: a, art: 'verschieben', neuDatum: frueh });
+    }
+  }
+  return ergebnis;
+}
+
+/** Wendet die Verschiebungen an (nur Arten verschieben/nurEnde). */
+export function verschiebungenAnwenden(alle: readonly Aufgabe[], v: readonly Verschiebung[], jetzt: string): Aufgabe[] {
+  const m = new Map(v.filter((x) => x.art !== 'erledigt').map((x) => [x.aufgabe.id, x]));
+  return alle.map((a) => {
+    const x = m.get(a.id);
+    if (!x) return a;
+    if (a.art === 'meilenstein') return { ...a, datum: x.neuDatum!, geaendert: jetzt };
+    return { ...a, start: x.neuStart!, ende: x.neuEnde!, geaendert: jetzt };
+  });
+}

@@ -126,7 +126,7 @@
               {@const g = gefaehrdetDurch(m, aufgaben, heute)}
               {@const v = verzug(m, heute)}
               <tr>
-                <td><a href={planLink('aufgaben', m.id)}><Icon name="diamond" size={11} /> {m.titel}</a> <span class="hinweis">· {m.nr}{personKz(m.verantwortlich) ? ` · ${personKz(m.verantwortlich)}` : ''}</span></td>
+                <td><a href={planLink('zeitplan', m.id)}><Icon name="diamond" size={11} /> {m.titel}</a> <span class="hinweis">· {m.nr}{personKz(m.verantwortlich) ? ` · ${personKz(m.verantwortlich)}` : ''}</span></td>
                 <td class="nw">{formatDatum(m.datum)} <span class="hinweis">KW {kalenderwoche(m.datum!).woche}</span></td>
                 <td class="num nw">{m.datum! >= heute ? `${tageZwischen(heute, m.datum!)} T.` : '–'}</td>
                 <td>

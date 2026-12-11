@@ -9,6 +9,7 @@ export const IMPORT_STAGING = '.import-staging';
 import { migriereStatus, validiereStruktur } from '../domain/struktur';
 import { STANDARD_VORLAGE, ordnerName } from '../domain/vorlage';
 import { zeitstempel } from '../domain/money';
+import { istPlanungVorlage, pruefePlanungVorlage, type PlanungVorlage } from '../domain/planungVorlage';
 import {
   STANDARD_CONFIG,
   type Belege,
@@ -54,6 +55,8 @@ export interface Gesamtstand {
   lieferanten: Lieferanten;
   personen: Personen;
   vorlagen: Vorlage[];
+  /** eigene Planungsvorlagen (vorlagen/planung-*.json, typ = planung) */
+  planungVorlagen: PlanungVorlage[];
   projekte: ProjektDaten[];
   warnungen: string[];
 }
@@ -95,11 +98,19 @@ export class Repository {
     }
 
     const vorlagen: Vorlage[] = [];
+    const planungVorlagen: PlanungVorlage[] = [];
     for (const name of await this.ordner.dateien(PFAD.vorlagen)) {
       if (!name.endsWith('.json')) continue;
       try {
-        const v = await this.ordner.liesJson<Vorlage>(`${PFAD.vorlagen}/${name}`);
+        const v = await this.ordner.liesJson<Vorlage | PlanungVorlage>(`${PFAD.vorlagen}/${name}`);
         pruefeVersion(v, name);
+        if (istPlanungVorlage(v)) {
+          const f = pruefePlanungVorlage(v);
+          if (f.length) throw new Error(`Planungsvorlage «${name}»: ${f.join('; ')}`);
+          planungVorlagen.push(v);
+          continue;
+        }
+        if (!Array.isArray((v as Vorlage).elemente)) throw new Error(`Vorlage «${name}»: unbekanntes Format`);
         for (const e of v.elemente) e.status = migriereStatus(e.status); // K5 (nur im Speicher; geschrieben beim nächsten Speichern)
         vorlagen.push(v);
       } catch (e) {
@@ -134,7 +145,7 @@ export class Repository {
       const falsch = p.personal.buchungen.filter((b) => !blaetter.has(b.elementId));
       if (falsch.length) warnungen.push(`Projekt «${p.projekt.projektNr}»: ${falsch.length} Personalkosten-Buchung(en) auf Summen- oder unbekannten Elementen – werden nicht gezählt`);
     }
-    return { config, lieferanten, personen, vorlagen, projekte, warnungen };
+    return { config, lieferanten, personen, vorlagen, planungVorlagen, projekte, warnungen };
   }
 
   async ladeProjekt(o: string): Promise<ProjektDaten> {
@@ -229,6 +240,10 @@ export class Repository {
   }
 
   async speichereVorlage(v: Vorlage): Promise<void> {
+    await this.ordner.schreibeJson(`${PFAD.vorlagen}/${ordnerName(v.name)}.json`, v);
+  }
+
+  async speicherePlanungVorlage(v: PlanungVorlage): Promise<void> {
     await this.ordner.schreibeJson(`${PFAD.vorlagen}/${ordnerName(v.name)}.json`, v);
   }
 

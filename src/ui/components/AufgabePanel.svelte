@@ -2,6 +2,7 @@
   // Detail-Panel einer Aufgabe (Planung P2): bearbeiten, neu anlegen, löschen. Gleiches Muster wie das Element-Panel.
   import Icon from './Icon.svelte';
   import AufgabeStatus from './AufgabeStatus.svelte';
+  import Dialog from './Dialog.svelte';
   import { untrack } from 'svelte';
   import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
@@ -21,7 +22,8 @@
     verzugText,
     vergleicheNr,
   } from '../../domain/planung';
-  import { aufgabeLoeschen, aufgabeSpeichern, pruefe, wartetAufVorschlaege } from '../planung';
+  import { aufgabeLoeschen, aufgabeSpeichern, hatVerschiebungen, pruefe, verschiebeVorschlagFuer, wartetAufVorschlaege } from '../planung';
+  import type { Verschiebung } from '../../domain/planung';
 
   let {
     pd,
@@ -255,9 +257,44 @@
       bestaetigt = schluessel;
       return;
     }
+    // T8/N4: Nachfolger betroffen → Verschiebe-Vorschlag (alle gewählt, einzeln abwählbar)
+    if (hatVerschiebungen(verschiebeVorschlagFuer(pd, x))) {
+      vDialog = { x, warnungen: p.warnungen };
+      fixiert = new Set();
+      return;
+    }
+    await ausfuehren(x, p.warnungen, []);
+  }
+
+  // ---- Verschiebe-Dialog (T8, T8a, N4)
+  let vDialog = $state<{ x: Aufgabe; warnungen: string[] } | null>(null);
+  let fixiert = $state<Set<string>>(new Set());
+  const vAlle = $derived(vDialog ? verschiebeVorschlagFuer(pd, vDialog.x) : []);
+  const vAktiv = $derived(vDialog ? verschiebeVorschlagFuer(pd, vDialog.x, fixiert) : []);
+  const vNach = $derived(new Map(vAktiv.map((v) => [v.aufgabe.id, v])));
+  const vAnzahl = $derived(vAktiv.filter((v) => v.art !== 'erledigt').length);
+  function umschalten(id: string) {
+    const n = new Set(fixiert);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    fixiert = n;
+  }
+  function termin(x: Aufgabe, v?: Verschiebung): string {
+    if (x.art === 'meilenstein') return formatDatum(v?.neuDatum ?? x.datum);
+    return `${formatDatum(v?.neuStart ?? x.start)} – ${formatDatum(v?.neuEnde ?? x.ende)}`;
+  }
+  async function verschiebenAbschliessen(mit: boolean) {
+    const d = vDialog;
+    if (!d) return;
+    const auswahl = mit ? vAktiv : []; // vor dem Schliessen lesen (vAktiv hängt an vDialog)
+    vDialog = null;
+    await ausfuehren(d.x, d.warnungen, auswahl);
+  }
+
+  async function ausfuehren(x: Aufgabe, bestaetigt_: string[], verschiebungen: readonly Verschiebung[]) {
     laeuft = true;
     eigeneSpeicherung = true; // eigenes Speichern lädt das Formular vollständig neu (kein Zusammenführen)
-    const ok = await aufgabeSpeichern(pd, x, p.warnungen);
+    const ok = await aufgabeSpeichern(pd, x, bestaetigt_, verschiebungen);
     eigeneSpeicherung = false;
     laeuft = false;
     if (ok) {
@@ -513,7 +550,85 @@
   {/if}
 </aside>
 
+<Dialog offen={!!vDialog} titel="Nachfolger verschieben?" onschliessen={() => (vDialog = null)} breite={640}>
+  {#if vDialog}
+    <p class="v-intro">
+      Das neue {vDialog.x.art === 'meilenstein' ? 'Datum' : 'Ende'} von <strong>{vDialog.x.nr} {vDialog.x.titel}</strong> betrifft
+      {vAlle.filter((v) => v.art !== 'erledigt').length} Nachfolger. Vorschlag: so verschieben, dass jeder frühestens am Arbeitstag nach seinem Vorgänger beginnt (Dauer bleibt). Abgewählte behalten ihre Daten.
+    </p>
+    <ul class="v-liste">
+      {#each vAlle as v (v.aufgabe.id)}
+        {@const akt = vNach.get(v.aufgabe.id)}
+        {#if v.art === 'erledigt'}
+          <li class="v-erledigt"><Icon name="checkCircle" size={14} /> <span>{v.hinweis} – bleibt unverändert</span></li>
+        {:else}
+          {@const ab = fixiert.has(v.aufgabe.id)}
+          <li>
+            <label>
+              <input type="checkbox" checked={!ab} onchange={() => umschalten(v.aufgabe.id)} />
+              <span class="mono">{v.aufgabe.nr}</span> <span class="v-titel">{v.aufgabe.titel}</span>
+            </label>
+            <span class="v-termin">
+              <span class="muted">{termin(v.aufgabe)}</span>
+              {#if ab}
+                <span class="muted">· bleibt</span>
+              {:else if akt && akt.art !== 'erledigt'}
+                → <strong>{termin(v.aufgabe, akt)}</strong>{#if akt.art === 'nurEnde'} <span class="hinweis">(in Arbeit: nur Ende)</span>{/if}
+              {:else}
+                <span class="muted">· keine Verschiebung nötig</span>
+              {/if}
+            </span>
+          </li>
+        {/if}
+      {/each}
+    </ul>
+  {/if}
+  {#snippet fuss()}
+    <button class="btn" onclick={() => (vDialog = null)}>Abbrechen</button>
+    <button class="btn" onclick={() => verschiebenAbschliessen(false)}>Nur diese Aufgabe speichern</button>
+    <button class="btn btn-primary" onclick={() => verschiebenAbschliessen(true)}>Speichern und {vAnzahl} verschieben</button>
+  {/snippet}
+</Dialog>
+
+
 <style>
+  .v-intro {
+    margin: 0 0 var(--sp-3);
+  }
+  .v-liste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+  .v-liste li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px var(--sp-3);
+    padding: var(--sp-2);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-sm);
+  }
+  .v-liste label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-weight: 600;
+  }
+  .v-titel {
+    font-weight: 400;
+  }
+  .v-termin {
+    font-size: var(--fs-sm);
+  }
+  .v-erledigt {
+    color: var(--c-ok-text);
+    justify-content: flex-start !important;
+    align-items: center;
+  }
   .panel {
     position: sticky;
     top: 0;

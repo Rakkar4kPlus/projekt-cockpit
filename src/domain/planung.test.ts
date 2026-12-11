@@ -9,6 +9,7 @@ import {
   endeAusDauer,
   gefaehrdetDurch,
   istArbeitstag,
+  istImVerzug,
   kalenderwoche,
   loeschFolgen,
   naechsterAT,
@@ -283,15 +284,27 @@ describe('Löschen T13, Bezug Kostenelement', () => {
 });
 
 describe('Testdaten Planung', () => {
-  it('fiktive Planung ist fehlerfrei', async () => {
+  // O2: relativ zum Anlagetag – an jedem Wochentag (auch Sa/So) fehlerfrei und mit Verzug/gefährdet/heute
+  it.each(['2026-12-11T09:00:00', '2026-12-12T09:00:00', '2026-12-14T09:00:00', '2027-03-01T09:00:00'])('fiktive Planung ist fehlerfrei (%s)', async (d) => {
     const { erstelleTestdaten } = await import('../seed/testprojekt');
-    const t = erstelleTestdaten(new Date('2026-12-11T09:00:00'));
+    const { gefaehrdetDurch } = await import('./planung');
+    const jetzt = new Date(d);
+    const heute = d.slice(0, 10);
+    const t = erstelleTestdaten(jetzt);
     const alle = t.planung.aufgaben;
     expect(alle.length).toBeGreaterThan(10);
     for (const x of alle) {
       expect(x.testdaten).toBe(true);
-      expect(pruefeAufgabe(x, { alle, personen: t.personen.personen, elemente: t.projekt.elemente }).fehler, x.nr).toEqual([]);
+      const p = pruefeAufgabe(x, { alle, personen: t.personen.personen, elemente: t.projekt.elemente });
+      expect(p.fehler, x.nr).toEqual([]);
+      expect(p.warnungen, x.nr).toEqual([]);
     }
+    const nr = (n: string) => alle.find((x) => x.nr === n)!;
+    expect(istImVerzug(nr('1.3'), heute)).toBe(true);
+    expect(gefaehrdetDurch(nr('1.4'), alle, heute)?.nr).toBe('1.3');
+    expect(nr('P-05').faelligAm).toBe(heute);
+    expect(istImVerzug(nr('P-02'), heute)).toBe(true);
+    expect(istImVerzug(nr('P-06'), heute)).toBe(false);
   });
 });
 
@@ -310,5 +323,89 @@ describe('Artwechsel (QA P2 B3)', () => {
     const r = vorgaengerVerweiseEntfernen('A', [P, A, B], 'T');
     expect(r[2]!.vorgaenger).toEqual([]);
     expect(r[0]).toBe(P);
+  });
+});
+
+describe('Verschieben T8/T8a, N4', () => {
+  const kurz = (v: { aufgabe: Aufgabe; neuStart?: string; neuEnde?: string; neuDatum?: string; art: string }[]) =>
+    v.map((x) => [x.aufgabe.id, x.art, x.neuStart ?? x.neuDatum ?? '', x.neuEnde ?? '']);
+  it('plusAT', async () => {
+    const { plusAT } = await import('./planung');
+    expect(plusAT('2026-12-18', 1)).toBe('2026-12-21');
+    expect(plusAT('2026-12-21', -1)).toBe('2026-12-18');
+    expect(plusAT('2026-12-12', 0)).toBe('2026-12-14');
+    expect(plusAT('2026-12-14', 5)).toBe('2026-12-21');
+  });
+  it('PL-10 Kette', async () => {
+    const { verschiebeVorschlag } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'] });
+    const C = vg('C', '2026-12-23', '2026-12-24', { vorgaenger: ['B'] });
+    expect(kurz(verschiebeVorschlag([A, B, C], { ...A, ende: '2026-12-23' }))).toEqual([
+      ['B', 'verschieben', '2026-12-24', '2026-12-25'],
+      ['C', 'verschieben', '2026-12-28', '2026-12-29'],
+    ]);
+  });
+  it('PL-11 Puffer, PL-12 vorgezogen → kein Vorschlag', async () => {
+    const { verschiebeVorschlag } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2027-01-05', '2027-01-06', { vorgaenger: ['A'] });
+    expect(verschiebeVorschlag([A, B], { ...A, ende: '2026-12-21' })).toEqual([]);
+    const B2 = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'] });
+    expect(verschiebeVorschlag([A, B2], { ...A, ende: '2026-12-16' })).toEqual([]);
+  });
+  it('PL-22 Raute (korrigiert: D frühestens Fr 25.12.)', async () => {
+    const { verschiebeVorschlag } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'] });
+    const C = vg('C', '2026-12-21', '2026-12-21', { vorgaenger: ['A'] });
+    const D = vg('D', '2026-12-23', '2026-12-24', { vorgaenger: ['B', 'C'] });
+    const v = verschiebeVorschlag([A, B, C, D], { ...A, ende: '2026-12-22' });
+    expect(kurz(v)).toEqual([
+      ['B', 'verschieben', '2026-12-23', '2026-12-24'],
+      ['C', 'verschieben', '2026-12-23', '2026-12-23'],
+      ['D', 'verschieben', '2026-12-25', '2026-12-28'],
+    ]);
+  });
+  it('PL-23 D mit Puffer bleibt', async () => {
+    const { verschiebeVorschlag } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'] });
+    const C = vg('C', '2026-12-21', '2026-12-21', { vorgaenger: ['A'] });
+    const D = vg('D', '2027-01-04', '2027-01-05', { vorgaenger: ['B', 'C'] });
+    expect(kurz(verschiebeVorschlag([A, B, C, D], { ...A, ende: '2026-12-22' })).map((x) => x[0])).toEqual(['B', 'C']);
+  });
+  it('PL-24 erledigter Nachfolger bleibt, Hinweis', async () => {
+    const { verschiebeVorschlag } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'], status: 'erledigt', erledigtAm: '2026-12-22', nr: 'B' });
+    const v = verschiebeVorschlag([A, B], { ...A, ende: '2026-12-23' });
+    expect(v).toHaveLength(1);
+    expect(v[0]!.art).toBe('erledigt');
+    expect(v[0]!.hinweis).toBe('Nachfolger B bereits erledigt');
+  });
+  it('T8a in Arbeit: Start bleibt, Ende verschoben', async () => {
+    const { verschiebeVorschlag } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'], status: 'inArbeit' });
+    // A endet neu Mi 23.12. → B frühestens Do 24.12. = 3 AT später als 21.12. → Ende 22.12. + 3 AT = 25.12.
+    expect(kurz(verschiebeVorschlag([A, B], { ...A, ende: '2026-12-23' }))).toEqual([['B', 'nurEnde', '2026-12-21', '2026-12-25']]);
+  });
+  it('Meilenstein T5a/PL-32: Wochenende → nächster AT', async () => {
+    const { verschiebeVorschlag } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const M = ms('M', '2026-12-18', { vorgaenger: ['A'] });
+    expect(kurz(verschiebeVorschlag([A, M], { ...A, ende: '2026-12-19' }))).toEqual([['M', 'verschieben', '2026-12-21', '']]);
+    expect(kurz(verschiebeVorschlag([A, M], { ...A, ende: '2026-12-22' }))).toEqual([['M', 'verschieben', '2026-12-22', '']]);
+  });
+  it('N4 abgewählter Nachfolger bleibt, seine Nachfolger rechnen mit alten Daten', async () => {
+    const { verschiebeVorschlag, verschiebungenAnwenden } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'] });
+    const C = vg('C', '2026-12-23', '2026-12-24', { vorgaenger: ['B'] });
+    expect(verschiebeVorschlag([A, B, C], { ...A, ende: '2026-12-23' }, new Set(['B']))).toEqual([]);
+    const v = verschiebeVorschlag([A, B, C], { ...A, ende: '2026-12-23' });
+    const r = verschiebungenAnwenden([A, B, C], v, 'T');
+    expect(r.map((x) => [x.start, x.ende])).toEqual([['2026-12-14', '2026-12-18'], ['2026-12-24', '2026-12-25'], ['2026-12-28', '2026-12-29']]);
   });
 });

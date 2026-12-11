@@ -2,6 +2,7 @@
 import { app } from './app.svelte';
 import type { ProjektDaten } from '../storage/repository';
 import type { Aufgabe, AufgabeStatus, ProtokollEintrag } from '../domain/types';
+import { verschiebeVorschlag, verschiebungenAnwenden, type Verschiebung } from '../domain/planung';
 import { artwechselFolgen, aufgabeDiff, aufgabeEntfernen, bereinige, vorgaengerVerweiseEntfernen, loeschFolgen, pruefeAufgabe, ART_TEXT, STATUS_TEXT, statusSetzen, type AufgabePruefung } from '../domain/planung';
 import { heuteIso, zeitstempel } from '../domain/money';
 
@@ -20,10 +21,33 @@ export function pruefe(pd: ProjektDaten, roh: Aufgabe): AufgabePruefung {
 }
 
 /**
+ * T8/N4: Verschiebe-Vorschlag für die Nachfolger einer geänderten Aufgabe (nur bestehende Vorgänge/Meilensteine).
+ * Leer, wenn nichts zu verschieben ist (reine «erledigt»-Hinweise zählen nicht).
+ */
+export function verschiebeVorschlagFuer(pd: ProjektDaten, roh: Aufgabe, fixiert: ReadonlySet<string> = new Set()): Verschiebung[] {
+  const a = bereinige(roh);
+  const alt = pd.planung.aufgaben.find((x) => x.id === a.id);
+  if (!alt || (a.art !== 'vorgang' && a.art !== 'meilenstein')) return [];
+  const basis = alt.art !== a.art ? vorgaengerVerweiseEntfernen(a.id, pd.planung.aufgaben, '') : pd.planung.aufgaben;
+  const v = verschiebeVorschlag(basis, a, fixiert);
+  return v;
+}
+
+/** true, wenn der Vorschlag (ohne Abwahl) etwas zu verschieben hätte. */
+export function hatVerschiebungen(v: readonly Verschiebung[]): boolean {
+  return v.some((x) => x.art !== 'erledigt');
+}
+
+/**
  * Neu oder geändert. Fehler blockieren; Warnungen muss der Aufrufer vorher bestätigt haben (G1).
  * Artwechsel (QA P2 B3): Sperre bzw. Rückfrage; Vorgänger-Verweise der Nachfolger werden entfernt und protokolliert.
  */
-export async function aufgabeSpeichern(pd: ProjektDaten, roh: Aufgabe, bestaetigteWarnungen: string[] = []): Promise<boolean> {
+export async function aufgabeSpeichern(
+  pd: ProjektDaten,
+  roh: Aufgabe,
+  bestaetigteWarnungen: string[] = [],
+  verschiebungen: readonly Verschiebung[] = [],
+): Promise<boolean> {
   const jetzt = zeitstempel();
   const alt = pd.planung.aufgaben.find((x) => x.id === roh.id);
   const a = bereinige({ ...roh, geaendert: jetzt, ...(alt ? { erstellt: alt.erstellt } : {}) });
@@ -51,13 +75,23 @@ export async function aufgabeSpeichern(pd: ProjektDaten, roh: Aufgabe, bestaetig
     app.melde('fehler', p.fehler.join(' · '));
     return false;
   }
-  if (alt && !folgeEintraege.length && JSON.stringify(aufgabeDiff(alt, a).neu) === '{}') return true; // nichts geändert
-  const liste = alt ? basis.map((x) => (x.id === a.id ? a : x)) : [...basis, a];
+  const schieben = verschiebungen.filter((x) => x.art !== 'erledigt' && x.aufgabe.id !== a.id);
+  if (alt && !folgeEintraege.length && !schieben.length && JSON.stringify(aufgabeDiff(alt, a).neu) === '{}') return true; // nichts geändert
+  let liste = alt ? basis.map((x) => (x.id === a.id ? a : x)) : [...basis, a];
+  if (schieben.length) {
+    // T8: Nachfolger in derselben Schreiboperation verschieben; je Nachfolger ein Protokolleintrag «verschoben»
+    const vorher = new Map(liste.map((x) => [x.id, x]));
+    liste = verschiebungenAnwenden(liste, schieben, jetzt);
+    for (const n of liste) {
+      const v = vorher.get(n.id)!;
+      if (v !== n) folgeEintraege.push({ objekt: 'aufgabe', objektId: n.id, aktion: 'verschoben', ...aufgabeDiff(v, n) });
+    }
+  }
   const warn = bestaetigteWarnungen.length ? { bestaetigteWarnungen } : {};
   const eintrag = alt
     ? { objekt: 'aufgabe' as const, objektId: a.id, aktion: 'geaendert' as const, ...aufgabeDiff(alt, a), ...warn }
     : { objekt: 'aufgabe' as const, objektId: a.id, aktion: 'erstellt' as const, neu: a, ...warn };
-  return app.planungSchreiben(pd.ordner, liste, [eintrag, ...folgeEintraege], `${alt ? 'Gespeichert' : 'Angelegt'}: ${a.nr} ${a.titel}`);
+  return app.planungSchreiben(pd.ordner, liste, [eintrag, ...folgeEintraege], `${alt ? 'Gespeichert' : 'Angelegt'}: ${a.nr} ${a.titel}${schieben.length ? ` · ${schieben.length} Nachfolger verschoben` : ''}`);
 }
 
 /** Statuswechsel (T9). «Wartet auf» ist Pflicht (N5) – der Aufrufer fragt es vorher ab. */

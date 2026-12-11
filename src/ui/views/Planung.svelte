@@ -5,6 +5,8 @@
   import AufgabePanel from '../components/AufgabePanel.svelte';
   import PlanungListe from './PlanungListe.svelte';
   import PlanungBoard from './PlanungBoard.svelte';
+  import PlanungZeitplan from './PlanungZeitplan.svelte';
+  import PlanungVorlageDialog from '../components/PlanungVorlageDialog.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
   import { projektPfad } from '../navigation';
   import type { ProjektDaten } from '../../storage/repository';
@@ -16,8 +18,8 @@
 
   let { pd, tab, aufgabe }: { pd: ProjektDaten; tab?: PlanungTab; aufgabe?: string } = $props();
 
-  // P2: Zeitplan folgt in P3 – bis dahin öffnet «Planung» die Aufgabenliste.
-  const aktiv = $derived<PlanungTab>(tab ?? 'aufgaben');
+  const aktiv = $derived<PlanungTab>(tab ?? 'zeitplan');
+  let vorlageModus = $state<'anwenden' | 'speichern' | null>(null);
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
   const heute = $derived(heuteIso(app.jetzt));
   const aufgaben = $derived(pd.planung.aufgaben.filter((a) => a.art !== 'phase'));
@@ -101,11 +103,7 @@
 <div class="flaeche" class:mit-panel={!!aufgabe}>
   <div class="haupt">
     {#if aktiv === 'zeitplan'}
-      <div class="karte box">
-        <span class="pille pille-geplant">folgt</span>
-        <p>Der Zeitplan (Balken nach Kalenderwochen, Abhängigkeiten, Verschiebe-Vorschlag, Vorlage C&amp;Q) folgt im nächsten Schritt (P3).</p>
-        <p>Vorgänge und Meilensteine lassen sich bereits jetzt unter <a href={routeZuHash(route('aufgaben'))}>Aufgaben</a> erfassen.</p>
-      </div>
+      {#key pd.ordner}<PlanungZeitplan {pd} gewaehlt={aufgabe} onoeffne={oeffne} onvorlage={(m) => (vorlageModus = m)} onneu={() => neu('vorgang')} />{/key}
     {:else if aktiv === 'aufgaben'}
       {#key pd.ordner}<PlanungListe {pd} gewaehlt={aufgabe} onoeffne={oeffne} />{/key}
     {:else}
@@ -118,6 +116,8 @@
     {/key}
   {/if}
 </div>
+
+<PlanungVorlageDialog {pd} modus={vorlageModus} onschliessen={() => (vorlageModus = null)} />
 
 <style>
   .planungskopf {
@@ -193,17 +193,5 @@
     .flaeche.mit-panel {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .box {
-    padding: var(--sp-8);
-    max-width: 640px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-3);
-    align-items: flex-start;
-  }
-  .box p {
-    margin: 0;
-    color: var(--c-text-muted);
   }
 </style>

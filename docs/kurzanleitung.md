@@ -91,7 +91,7 @@ Negative Positionen sind nur bei Rechnungen erlaubt; ein Rabatt in Offerte oder 
   Betrag = Pensum % × Sollstunden/Monat × Stundensatz des Monats. Satz und Sollstunden werden beim Buchen festgehalten.
 - **Vormonat übernehmen** kopiert die Buchungen des Vormonats (Sollstunden aus der Person).
 
-## 7. Planung: Aufgaben und Pendenzen
+## 7. Planung: Zeitplan, Aufgaben und Pendenzen
 
 Es gibt nur **Aufgaben**, in drei Arten:
 
@@ -112,6 +112,15 @@ Es gibt nur **Aufgaben**, in drei Arten:
 - **Vorgänger** (Detail-Panel): Ende → Start. Beginnt ein Vorgang vor dem Ende seines Vorgängers, warnt die App (keine Sperre).
 - **Bezug Kostenelement**: verbindet eine Aufgabe mit der Kostenstruktur. Löschen Sie ein solches Element, fragt die App nach und entfernt den Bezug.
 - Jede Änderung steht im **Protokoll** des Projekts.
+
+### Zeitplan
+
+- **Planung** öffnet den Zeitplan: links die Tabelle (Nr., Titel, Start, Ende, Dauer in AT, %), rechts die Balken nach Kalenderwochen. **Monate** zeigt einen längeren Zeitraum. Die rote Linie ist **heute**; Wochenenden sind grau hinterlegt.
+- Darstellung: Vorgang = Balken (Füllung = % erledigt), Meilenstein = Raute, Phase = dunkler Sammelbalken. Rot umrandet = im Verzug, orange Raute = gefährdet, grün = erledigt. In der Tabelle steht dazu ein Symbol, damit Farbe nie allein entscheidet. Linien mit Pfeil zeigen die Abhängigkeiten (Ende → Start).
+- Klick auf Titel oder Balken öffnet die Details. Tastatur: **↑/↓** wechselt die Zeile, **←/→** klappt eine Phase zu bzw. auf, **Enter** öffnet. «Nur Titel» blendet die Datumsspalten aus (mehr Platz für die Balken).
+- **Vorlage anwenden** (bei leerem Zeitplan): Vorlage wählen (Standard **C&Q erweitert**, ausserdem **C&Q Basis** und eigene), Projektstart eingeben. Die Vorschau zeigt jede Phase und das Ende. Ein Start am Wochenende rückt auf den Montag. Bestehende Pendenzen bleiben.
+- **Als Vorlage speichern**: Die aktuelle Struktur (Phasen, Vorgänge mit Dauer, Meilensteine, Abhängigkeiten) wird als `vorlagen/planung-<name>.json` gespeichert. Daten, Personen, Status und Pendenzen werden nicht übernommen.
+- **Nachfolger verschieben**: Ändern Sie das Ende eines Vorgangs (oder das Datum eines Meilensteins) so, dass Nachfolger zu früh beginnen würden, schlägt die App vor, sie zu verschieben: frühestens am Arbeitstag nach dem Vorgänger, Dauer bleibt, nie nach vorne. Jeder Nachfolger ist einzeln abwählbar; standardmässig sind alle gewählt. Ein Vorgang **in Arbeit** behält seinen Start, nur das Ende rückt. **Erledigte** werden nie verschoben (nur ein Hinweis). «Nur diese Aufgabe speichern» lässt die Nachfolger unverändert.
 
 ## 8. Cockpit, Auswertung und Export
 

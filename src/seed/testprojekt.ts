@@ -2,10 +2,11 @@
  * TESTDATEN – fiktiv. Keine echten Firmen, Lieferanten oder Beträge.
  * Testprojekt nach der Beispielstruktur (I.12578) mit 10 Belegen.
  */
-import { inChf, mwstAusNetto, verteileNachAnteilen, verteileProportional, zeitstempel } from '../domain/money';
+import { inChf, mwstAusNetto, verteileNachAnteilen, verteileProportional, zeitstempel, heuteIso } from '../domain/money';
 import { elementAendern } from '../domain/struktur';
 import { STANDARD_VORLAGE, projektAusVorlage } from '../domain/vorlage';
 import { buchungFuer } from '../domain/personal';
+import { plusAT, plusTage } from '../domain/planung';
 import type { Aufgabe, Beleg, BelegTyp, Belege, Lieferant, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
 
 export const TEST_PROJEKT_NR = 'I.12578';
@@ -115,12 +116,18 @@ export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; beleg
     lieferanten: { schemaVersion: 1, lieferanten: LIEFERANTEN },
     personen: { schemaVersion: 1, personen: PERSONEN },
     personal: { schemaVersion: 1, buchungen },
-    planung: { schemaVersion: 1, aufgaben: testPlanung(ts, id) },
+    planung: { schemaVersion: 1, aufgaben: testPlanung(ts, heuteIso(jetzt), id) },
   };
 }
 
-/** Fiktive Planung (Modul 2): Phasen, Vorgänge, Meilensteine, Pendenzen – feste Daten um den 11.12.2026. */
-function testPlanung(ts: string, el: (suffix: string) => string): Aufgabe[] {
+/**
+ * Fiktive Planung (Modul 2), relativ zum Anlagetag datiert (O2): so zeigt sie immer Verzug, «gefährdet»,
+ * «heute fällig» und Erledigte. T(n) = n Arbeitstage ab heute, K(n) = n Kalendertage ab heute.
+ */
+function testPlanung(ts: string, heute: string, el: (suffix: string) => string): Aufgabe[] {
+  const T = (n: number) => plusAT(heute, n);
+  const K = (n: number) => plusTage(heute, n);
+  const ch = (iso: string) => iso.split('-').reverse().join('.');
   const x = (id: string, f: Partial<Aufgabe> & Pick<Aufgabe, 'nr' | 'titel' | 'art'>): Aufgabe => ({
     id: `a-${id}`,
     parentId: null,
@@ -131,23 +138,25 @@ function testPlanung(ts: string, el: (suffix: string) => string): Aufgabe[] {
     testdaten: true,
     ...f,
   });
+  const sitzung1 = `Sitzung ${ch(K(-15))}`;
+  const sitzung2 = `Sitzung ${ch(K(-8))}`;
   return [
     x('ph1', { nr: '1', titel: 'Engineering', art: 'phase' }),
-    x('11', { nr: '1.1', titel: 'URS finalisieren', art: 'vorgang', parentId: 'a-ph1', start: '2026-11-02', ende: '2026-11-13', status: 'erledigt', erledigtAm: '2026-11-13', fortschrittBp: 10000, verantwortlich: 'p-muster', elementId: el('.01.789.10') }),
-    x('12', { nr: '1.2', titel: 'Detail-Engineering & DQ', art: 'vorgang', parentId: 'a-ph1', start: '2026-11-16', ende: '2026-12-04', vorgaenger: ['a-11'], status: 'erledigt', erledigtAm: '2026-12-04', fortschrittBp: 10000, verantwortlich: 'p-beispiel', elementId: el('.01.789.10') }),
-    x('13', { nr: '1.3', titel: 'FAT-Protokoll vorbereiten', art: 'vorgang', parentId: 'a-ph1', start: '2026-12-07', ende: '2026-12-10', vorgaenger: ['a-12'], status: 'inArbeit', fortschrittBp: 5000, verantwortlich: 'p-muster', elementId: el('.01.789.10'), notiz: 'Vorlage vom Lieferanten erhalten, Prüfpunkte ergänzen.' }),
-    x('14', { nr: '1.4', titel: 'FAT bestanden', art: 'meilenstein', parentId: 'a-ph1', datum: '2026-12-16', vorgaenger: ['a-13'], verantwortlich: 'p-muster' }),
+    x('11', { nr: '1.1', titel: 'URS finalisieren', art: 'vorgang', parentId: 'a-ph1', start: T(-28), ende: T(-19), status: 'erledigt', erledigtAm: T(-19), fortschrittBp: 10000, verantwortlich: 'p-muster', elementId: el('.01.789.10') }),
+    x('12', { nr: '1.2', titel: 'Detail-Engineering & DQ', art: 'vorgang', parentId: 'a-ph1', start: T(-18), ende: T(-5), vorgaenger: ['a-11'], status: 'erledigt', erledigtAm: T(-5), fortschrittBp: 10000, verantwortlich: 'p-beispiel', elementId: el('.01.789.10') }),
+    x('13', { nr: '1.3', titel: 'FAT-Protokoll vorbereiten', art: 'vorgang', parentId: 'a-ph1', start: T(-4), ende: T(-1), vorgaenger: ['a-12'], status: 'inArbeit', fortschrittBp: 5000, verantwortlich: 'p-muster', elementId: el('.01.789.10'), notiz: 'Vorlage vom Lieferanten erhalten, Prüfpunkte ergänzen.' }),
+    x('14', { nr: '1.4', titel: 'FAT bestanden', art: 'meilenstein', parentId: 'a-ph1', datum: T(3), vorgaenger: ['a-13'], verantwortlich: 'p-muster' }),
     x('ph2', { nr: '2', titel: 'Lieferung', art: 'phase' }),
-    x('21', { nr: '2.1', titel: 'Transport und Aufstellung', art: 'vorgang', parentId: 'a-ph2', start: '2027-01-11', ende: '2027-01-15', vorgaenger: ['a-14'], fortschrittBp: 0, verantwortlich: 'p-muster', elementId: el('.01.699.01') }),
+    x('21', { nr: '2.1', titel: 'Transport und Aufstellung', art: 'vorgang', parentId: 'a-ph2', start: T(20), ende: T(24), vorgaenger: ['a-14'], fortschrittBp: 0, verantwortlich: 'p-muster', elementId: el('.01.699.01') }),
     x('ph3', { nr: '3', titel: 'Qualifizierung', art: 'phase' }),
-    x('31', { nr: '3.1', titel: 'IQ-Plan erstellen und freigeben', art: 'vorgang', parentId: 'a-ph3', start: '2026-12-14', ende: '2026-12-18', status: 'inArbeit', fortschrittBp: 4000, verantwortlich: 'p-beispiel', elementId: el('.01.789.11') }),
-    x('32', { nr: '3.2', titel: 'OQ-Plan erstellen', art: 'vorgang', parentId: 'a-ph3', start: '2027-01-11', ende: '2027-01-15', vorgaenger: ['a-31'], fortschrittBp: 0, verantwortlich: 'p-beispiel', elementId: el('.01.789.11') }),
-    x('p01', { nr: 'P-01', titel: 'Revidierte Offerte Rührwerk einholen', art: 'pendenz', faelligAm: '2026-12-04', status: 'wartet', wartetAuf: 'Muster Apparatebau AG', verantwortlich: 'p-muster', elementId: el('.01.699.01'), quelle: 'Sitzung 26.11.2026' }),
-    x('p02', { nr: 'P-02', titel: 'Zutritt Reinraum für Monteure klären', art: 'pendenz', faelligAm: '2026-12-09', verantwortlich: 'p-beispiel', quelle: 'Sitzung 03.12.2026' }),
-    x('p03', { nr: 'P-03', titel: 'FAT-Termin mit Lieferant bestätigen', art: 'pendenz', faelligAm: '2026-12-14', status: 'inArbeit', verantwortlich: 'p-muster', elementId: el('.01.699.01'), quelle: 'Sitzung 03.12.2026', bezugAufgabeId: 'a-14' }),
-    x('p04', { nr: 'P-04', titel: 'Kalibrierzertifikate Messmittel anfordern', art: 'pendenz', faelligAm: '2026-12-18', status: 'wartet', wartetAuf: 'Muster Apparatebau AG', verantwortlich: 'p-beispiel', elementId: el('.01.789.11'), quelle: 'E-Mail 08.12.2026' }),
-    x('p05', { nr: 'P-05', titel: 'Zahlung R-4711 freigeben', art: 'pendenz', faelligAm: '2026-12-14', verantwortlich: 'p-muster', elementId: el('.01.699.01'), quelle: 'Beleg R-4711' }),
-    x('p06', { nr: 'P-06', titel: 'Schulung Bedienpersonal planen', art: 'pendenz', faelligAm: '2027-01-15', verantwortlich: 'p-beispiel', elementId: el('.01.789.12'), quelle: 'Sitzung 03.12.2026' }),
-    x('p07', { nr: 'P-07', titel: 'Risikoanalyse aktualisieren', art: 'pendenz', faelligAm: '2026-11-27', status: 'erledigt', erledigtAm: '2026-11-27', verantwortlich: 'p-beispiel', quelle: 'Sitzung 19.11.2026' }),
+    x('31', { nr: '3.1', titel: 'IQ-Plan erstellen und freigeben', art: 'vorgang', parentId: 'a-ph3', start: T(-2), ende: T(2), status: 'inArbeit', fortschrittBp: 4000, verantwortlich: 'p-beispiel', elementId: el('.01.789.11') }),
+    x('32', { nr: '3.2', titel: 'OQ-Plan erstellen', art: 'vorgang', parentId: 'a-ph3', start: T(20), ende: T(24), vorgaenger: ['a-31'], fortschrittBp: 0, verantwortlich: 'p-beispiel', elementId: el('.01.789.11') }),
+    x('p01', { nr: 'P-01', titel: 'Revidierte Offerte Rührwerk einholen', art: 'pendenz', faelligAm: K(-7), status: 'wartet', wartetAuf: 'Muster Apparatebau AG', verantwortlich: 'p-muster', elementId: el('.01.699.01'), quelle: sitzung1 }),
+    x('p02', { nr: 'P-02', titel: 'Zutritt Reinraum für Monteure klären', art: 'pendenz', faelligAm: K(-2), verantwortlich: 'p-beispiel', quelle: sitzung2 }),
+    x('p03', { nr: 'P-03', titel: 'FAT-Termin mit Lieferant bestätigen', art: 'pendenz', faelligAm: K(3), status: 'inArbeit', verantwortlich: 'p-muster', elementId: el('.01.699.01'), quelle: sitzung2, bezugAufgabeId: 'a-14' }),
+    x('p04', { nr: 'P-04', titel: 'Kalibrierzertifikate Messmittel anfordern', art: 'pendenz', faelligAm: K(7), status: 'wartet', wartetAuf: 'Muster Apparatebau AG', verantwortlich: 'p-beispiel', elementId: el('.01.789.11'), quelle: `E-Mail ${ch(K(-3))}` }),
+    x('p05', { nr: 'P-05', titel: 'Zahlung R-4711 freigeben', art: 'pendenz', faelligAm: K(0), verantwortlich: 'p-muster', elementId: el('.01.699.01'), quelle: 'Beleg R-4711' }),
+    x('p06', { nr: 'P-06', titel: 'Schulung Bedienpersonal planen', art: 'pendenz', faelligAm: K(35), verantwortlich: 'p-beispiel', elementId: el('.01.789.12'), quelle: sitzung2 }),
+    x('p07', { nr: 'P-07', titel: 'Risikoanalyse aktualisieren', art: 'pendenz', faelligAm: K(-14), status: 'erledigt', erledigtAm: K(-14), verantwortlich: 'p-beispiel', quelle: `Sitzung ${ch(K(-22))}` }),
   ];
 }

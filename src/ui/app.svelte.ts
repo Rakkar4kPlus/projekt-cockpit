@@ -13,6 +13,7 @@ import type { Aufgabe, Beleg, Config, Element, Lieferant, Lieferanten, Person, P
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { heuteIso, zeitstempel } from '../domain/money';
+import { EINGEBAUTE_PLANUNGSVORLAGEN, type PlanungVorlage } from '../domain/planungVorlage';
 import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
 import { parseHash, routeZuHash, type Route } from './routen';
 
@@ -677,6 +678,28 @@ class AppZustand {
   vorlagen(): Vorlage[] {
     const v = this.stand?.vorlagen ?? [];
     return v.length ? v : [STANDARD_VORLAGE];
+  }
+
+  /** Planungsvorlagen: eingebaute (C&Q erweitert = Standard, N1) + eigene aus vorlagen/. */
+  planungVorlagen(): PlanungVorlage[] {
+    const eigene = this.stand?.planungVorlagen ?? [];
+    const namen = new Set(eigene.map((v) => v.name));
+    return [...EINGEBAUTE_PLANUNGSVORLAGEN.filter((v) => !namen.has(v.name)), ...eigene];
+  }
+
+  async speicherePlanungVorlage(v: PlanungVorlage): Promise<boolean> {
+    if (!this.repo || !this.stand) return false;
+    try {
+      await this.repo.speicherePlanungVorlage(v);
+      const andere = this.stand.planungVorlagen.filter((x) => x.name !== v.name);
+      this.stand = { ...this.stand, planungVorlagen: [...andere, v] };
+      this.zuletztGespeichert = new Date();
+      this.melde('ok', `Planungsvorlage «${v.bezeichnung}» gespeichert`);
+      return true;
+    } catch (e) {
+      this.melde('fehler', (e as Error).message);
+      return false;
+    }
   }
 
   // ---------------------------------------------------------- ZIP

@@ -122,7 +122,7 @@ Heute = Fr 11.12.2026 (KW 50). Alle Werte nachgerechnet (Controlling-Agent).
 | PL-19 | Status → erledigt | Fortschritt 10000 Bp, erledigtAm 2026-12-11 |
 | PL-20 | `.ics` Meilenstein 18.12.2026 «FAT; Abnahme, Teil 1» | `DTSTART;VALUE=DATE:20261218`, `DTEND;VALUE=DATE:20261219`, `SUMMARY:FAT\; Abnahme\, Teil 1` |
 | PL-21 | Vorlage C&Q (Abschnitt 6, Basis), Projektstart Mo 04.01.2027 | 1.1 04.–15.01., 1.2 18.–29.01., 1.3 Fr 29.01., 2.1 01.02.–26.03., 2.2 Fr 26.03., 2.3 29.03.–09.04., 3.1 12.–16.04., 3.2 Fr 16.04., 4.1 19.–30.04., 4.2 Fr 30.04., 5.1 03.–21.05., 5.2 24.–28.05., 6.1 Fr 28.05.2027 |
-| PL-22 | Raute: A 14.–18.12.; B 21.–22.12. und C 21.12. (beide nach A); D nach B und C, 23.–24.12. A Ende → 22.12. | B 23.–24.12., C 23.12., D 28.–29.12.; D genau einmal im Dialog |
+| PL-22 | Raute: A 14.–18.12.; B 21.–22.12. und C 21.12. (beide nach A); D nach B und C, 23.–24.12. A Ende → 22.12. | B 23.–24.12., C 23.12., D 25.–28.12.; D genau einmal im Dialog (korrigiert P3: D beginnt am AT nach B = Fr 25.12., keine Feiertage gemäss M5; vorher irrtümlich 28.–29.12.) |
 | PL-23 | wie PL-22, D liegt bereits 04.–05.01.2027 | B und C verschoben, D nicht |
 | PL-24 | A Ende 18.12. → 23.12.; Nachfolger B (21.–22.12.) erledigt | B nicht verschoben, Hinweis «Nachfolger B bereits erledigt» |
 | PL-25 | Vorgang Start = Ende = Sa 12.12.2026 | Fehler T2 (Vorrang vor T3) |
@@ -166,6 +166,38 @@ Entwürfe: `screens-planung.html` und `screens/planung-*.png` (Design-Agent). Re
 | 6.1 | Übergabe an Betrieb | Meilenstein | 0 | 5.2 |
 
 **Erweitert – aktive Standardvorlage (N1)**, Basis bleibt als zweite Vorlage: FAT als Vorgang (3 AT) + Meilenstein «FAT bestanden»; eigene Phase **Inbetriebnahme (Commissioning)** mit SAT; je IQ/OQ/PQ ein Vorgang «Protokoll erstellen/freigeben» vor der Durchführung (parallel zur Fertigung). Ab Mo 04.01.2027 ergäbe das Übergabe Mo 21.06.2027 statt Fr 28.05.2027.
+
+| Nr | Phase / Vorgang | Art | Dauer AT | Vorgänger | ab Mo 04.01.2027 |
+|---|---|---|---|---|---|
+| 1 | Engineering | Phase | | | |
+| 1.1 | URS / Lastenheft | Vorgang | 10 | – | 04.–15.01. |
+| 1.2 | Risikoanalyse, DQ | Vorgang | 10 | 1.1 | 18.–29.01. |
+| 1.3 | Freigabe DQ | Meilenstein | | 1.2 | Fr 29.01. |
+| 2 | Lieferung | Phase | | | |
+| 2.1 | Fertigung Lieferant | Vorgang | 40 | 1.3 | 01.02.–26.03. |
+| 2.2 | FAT | Vorgang | 3 | 2.1 | 29.–31.03. |
+| 2.3 | FAT bestanden | Meilenstein | | 2.2 | Mi 31.03. |
+| 2.4 | Lieferung / Montage | Vorgang | 10 | 2.3 | 01.–14.04. |
+| 3 | Inbetriebnahme | Phase | | | |
+| 3.1 | Inbetriebnahme (Commissioning) | Vorgang | 10 | 2.4 | 15.–28.04. |
+| 3.2 | SAT | Vorgang | 3 | 3.1 | 29.04.–03.05. |
+| 4 | IQ | Phase | | | |
+| 4.1 | IQ-Protokoll erstellen/freigeben | Vorgang | 5 | 1.3 | 01.–05.02. |
+| 4.2 | IQ Durchführung | Vorgang | 5 | 3.2, 4.1 | 04.–10.05. |
+| 4.3 | Freigabe IQ | Meilenstein | | 4.2 | Mo 10.05. |
+| 5 | OQ | Phase | | | |
+| 5.1 | OQ-Protokoll erstellen/freigeben | Vorgang | 5 | 4.1 | 08.–12.02. |
+| 5.2 | OQ Durchführung | Vorgang | 10 | 4.3, 5.1 | 11.–24.05. |
+| 5.3 | Freigabe OQ | Meilenstein | | 5.2 | Mo 24.05. |
+| 6 | PQ | Phase | | | |
+| 6.1 | PQ-Protokoll erstellen/freigeben | Vorgang | 5 | 5.1 | 15.–19.02. |
+| 6.2 | PQ Durchführung | Vorgang | 15 | 5.3, 6.1 | 25.05.–14.06. |
+| 6.3 | Abschlussbericht | Vorgang | 5 | 6.2 | 15.–21.06. |
+| 7 | Übergabe | Phase | | | |
+| 7.1 | Übergabe an Betrieb | Meilenstein | | 6.3 | Mo 21.06.2027 |
+
+Speicherort: eingebaute Vorlagen im Code; eigene als `vorlagen/planung-<name>.json` (`typ: "planung"`, Zeilen mit Nr, Titel, Art, Dauer AT, Vorgänger-Nr). Anwenden nur auf einen Zeitplan ohne Phasen/Vorgänge/Meilensteine [ANNAHME]; Pendenzen bleiben.
+
 Weitere mögliche Schritte (nicht in der Vorlage, nur Hinweis): Qualifizierungsplan/VMP-Eintrag, Change Control, Kalibrierung vor OQ, SOPs/Schulung vor PQ, Abweichungen/CAPA vor Freigabe, Rückverfolgbarkeitsmatrix.
 
 ## 7. Später (nicht im Umfang)
