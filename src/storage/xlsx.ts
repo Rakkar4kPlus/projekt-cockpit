@@ -44,17 +44,18 @@ function blattNamen(namen: string[]): string[] {
 // Stile: 0 Standard · 1 Kopf fett · 2 Betrag #,##0.00 · 3 Ganzzahl · 4 Prozentzahl 0.00
 const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>
+<numFmts count="2"><numFmt numFmtId="164" formatCode="0.00"/><numFmt numFmtId="165" formatCode="0.000000"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="5">
+<cellXfs count="6">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -62,7 +63,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 function zelleXml(z: Zelle, ref: string, kopf = false): string {
   if (!z) return '';
   if (z.t === 's') return `<c r="${ref}" t="inlineStr"${kopf ? ' s="1"' : ''}><is><t xml:space="preserve">${esc(z.v)}</t></is></c>`;
-  const stil = z.t === 'chf' ? 2 : z.t === 'int' ? 3 : 4;
+  const stil = z.t === 'chf' ? 2 : z.t === 'int' ? 3 : z.t === 'kurs' ? 5 : 4;
   return `<c r="${ref}" s="${stil}"><v>${zelleText(z)}</v></c>`;
 }
 

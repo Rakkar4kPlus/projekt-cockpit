@@ -48,12 +48,12 @@ describe('EXP – Tabellen aus Testdaten', () => {
     const sum = tab.zeilen.reduce((s, r) => s + (r[i]?.t === 'chf' ? r[i].rp : 0), 0);
     expect(sum).toBe(t.belege.belege.flatMap((b) => b.positionen).reduce((s, p) => s + p.nettoChfRp, 0));
     const kurs = tab.zeilen.find((r) => r[1]?.t === 's' && r[1].v === 'DE-2026-0042')![7];
-    expect(kurs).toEqual({ t: 's', v: '0.952300' });
+    expect(kurs).toEqual({ t: 'kurs', mikro: 952_300 });
   });
-  it('EXP-22 Personalkosten: Monat MM.JJJJ, Betrag 1137.50', () => {
+  it('EXP-22 Personalkosten: Monat ISO (QA 4 B1), Betrag 1137.50', () => {
     const tab = tabellePersonal(t.personal.buchungen, t.projekt.elemente, t.personen.personen);
     expect(tab.zeilen).toHaveLength(4);
-    expect(tab.zeilen[0]![0]).toEqual({ t: 's', v: '10.2026' });
+    expect(tab.zeilen[0]![0]).toEqual({ t: 's', v: '2026-10' });
     expect(tab.zeilen.some((r) => r[9]?.t === 'chf' && r[9].rp === 113_750)).toBe(true);
   });
 });

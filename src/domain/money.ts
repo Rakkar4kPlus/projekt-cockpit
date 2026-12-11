@@ -170,6 +170,20 @@ export function parseKurs(eingabe: string): number | null {
   return n > 0 && Number.isSafeInteger(n) ? n : null;
 }
 
+/** Rappen → «-1234.05» (Punkt, keine Tausendertrenner – maschinenlesbar, für Export). */
+export function rpDezimal(rp: Rp): string {
+  if (!Number.isSafeInteger(rp)) throw new RangeError('Betrag muss Ganzzahl (Rappen) sein');
+  const neg = rp < 0;
+  const a = Math.abs(rp);
+  return `${neg ? '-' : ''}${Math.floor(a / 100)}.${String(a % 100).padStart(2, '0')}`;
+}
+
+/** Basispunkte → Prozentzahl als Dezimal-String («87.50» für 8750 Bp). */
+export function bpDezimal(v: number): string {
+  if (!Number.isSafeInteger(v)) throw new RangeError('Prozentwert muss Ganzzahl (Bp) sein');
+  return rpDezimal(v);
+}
+
 export function formatKurs(kursMikro: number): string {
   const ganz = Math.floor(kursMikro / KURS_SKALA);
   const nach = String(kursMikro % KURS_SKALA).padStart(6, '0');

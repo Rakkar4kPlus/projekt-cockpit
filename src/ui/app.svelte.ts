@@ -599,12 +599,21 @@ class AppZustand {
         ...this.stand.lieferanten,
         lieferanten: [...this.stand.lieferanten.lieferanten, ...t.lieferanten.lieferanten.filter((l) => !vorhandene.has(l.id))],
       };
-      if (personen.personen.length !== this.stand.personen.personen.length && !(await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonen(personen, { erzwingen }))))
-        return;
-      if (lieferanten.lieferanten.length !== this.stand.lieferanten.lieferanten.length && !(await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereLieferanten(lieferanten, { erzwingen }))))
-        return;
+      // QA 4 B5: Zustand nach jedem Schreibschritt nachführen und Stammdaten protokollieren (H1)
+      const neuePers = t.personen.personen.filter((p) => !vorhandenePers.has(p.id));
+      if (neuePers.length) {
+        if (!(await this.mitKonfliktschutz((erzwingen) => this.repo!.speicherePersonen(personen, { erzwingen })))) return;
+        this.stand = { ...this.stand, personen };
+        await this.protokolliereStamm(neuePers.map((p) => ({ objekt: 'person' as const, objektId: p.id, aktion: 'erstellt' as const, neu: { ...p } })));
+      }
+      const neueLief = t.lieferanten.lieferanten.filter((l) => !vorhandene.has(l.id));
+      if (neueLief.length) {
+        if (!(await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereLieferanten(lieferanten, { erzwingen })))) return;
+        this.stand = { ...this.stand, lieferanten };
+        await this.protokolliereStamm(neueLief.map((l) => ({ objekt: 'lieferant' as const, objektId: l.id, aktion: 'erstellt' as const, neu: { ...l } })));
+      }
       const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal);
-      this.stand = { ...this.stand, lieferanten, personen, projekte: [...this.stand.projekte, pd] };
+      this.stand = { ...this.stand!, projekte: [...this.stand!.projekte, pd] };
       this.zuletztGespeichert = new Date();
       await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);
       this.melde('ok', `Testprojekt ${t.projekt.projektNr} (fiktive Testdaten) angelegt`);
@@ -707,6 +716,8 @@ class AppZustand {
       this.gehe({ seite: 'uebersicht' });
     } catch (e) {
       this.melde('fehler', `Import fehlgeschlagen: ${(e as Error).message}`);
+      // QA 4 B4: Anzeige an den tatsächlichen Ordnerinhalt angleichen (Konfliktprüfung wieder scharf)
+      await this.neuLaden().catch(() => undefined);
     }
   }
 }

@@ -3,13 +3,13 @@
  * Beträge werden als exakter Dezimal-String in CHF geschrieben («197450.00»), nie über Float.
  */
 import type { Kennzahlen } from './kennzahlen';
-import { formatProzentBp, type Rp } from './money';
+import { bpDezimal, formatKurs, formatProzentBp, rpDezimal, type Rp } from './money';
 import { baueIndex, budgetAktuell } from './struktur';
 import type { Beleg, Element, Lieferant, Person, Personalbuchung, ProtokollEintrag } from './types';
 import { TYP_TEXT } from './beleg';
 
 /** Zellwert: Text, Betrag (Rappen → CHF), Ganzzahl, Prozent (Bp) oder leer. */
-export type Zelle = { t: 's'; v: string } | { t: 'chf'; rp: Rp } | { t: 'int'; v: number } | { t: 'bp'; bp: number } | null;
+export type Zelle = { t: 's'; v: string } | { t: 'chf'; rp: Rp } | { t: 'int'; v: number } | { t: 'bp'; bp: number } | { t: 'kurs'; mikro: number } | null;
 
 export interface Tabelle {
   name: string;
@@ -21,20 +21,7 @@ const s = (v: string | undefined | null): Zelle => (v === undefined || v === nul
 const chf = (rp: Rp | undefined | null): Zelle => (rp === undefined || rp === null ? null : { t: 'chf', rp });
 const bp = (v: number | null | undefined): Zelle => (v === null || v === undefined ? null : { t: 'bp', bp: v });
 
-/** Rappen → «-1234.05» (Punkt, keine Tausendertrenner – maschinenlesbar). */
-export function rpDezimal(rp: Rp): string {
-  if (!Number.isSafeInteger(rp)) throw new RangeError('Betrag muss Ganzzahl (Rappen) sein');
-  const neg = rp < 0;
-  const a = Math.abs(rp);
-  return `${neg ? '-' : ''}${Math.floor(a / 100)}.${String(a % 100).padStart(2, '0')}`;
-}
-
-/** Basispunkte → Prozentzahl als Dezimal-String («87.5» für 8750 Bp) für Excel-Prozentfelder als Zahl. */
-export function bpDezimal(v: number): string {
-  const neg = v < 0;
-  const a = Math.abs(v);
-  return `${neg ? '-' : ''}${Math.floor(a / 100)}.${String(a % 100).padStart(2, '0')}`;
-}
+export { rpDezimal, bpDezimal };
 
 export function zelleText(z: Zelle): string {
   if (!z) return '';
@@ -47,6 +34,8 @@ export function zelleText(z: Zelle): string {
       return String(z.v);
     case 'bp':
       return bpDezimal(z.bp);
+    case 'kurs':
+      return formatKurs(z.mikro);
   }
 }
 
@@ -99,7 +88,7 @@ export function tabelleBelege(belege: readonly Beleg[], elemente: readonly Eleme
         s(isoZuCh(b.faelligAm)),
         s(isoZuCh(b.bezahltAm)),
         s(b.waehrung),
-        s(b.kursMikro != null ? `${Math.floor(b.kursMikro / 1_000_000)}.${String(b.kursMikro % 1_000_000).padStart(6, '0')}` : undefined),
+        b.kursMikro != null ? { t: 'kurs', mikro: b.kursMikro } : null,
         { t: 'int', v: i + 1 },
         s(el.get(p.elementId)?.nummer ?? p.elementId),
         s(el.get(p.elementId)?.bezeichnung),
@@ -132,7 +121,7 @@ export function tabellePersonal(buchungen: readonly Personalbuchung[], elemente:
     zeilen: [...buchungen]
       .sort((a, b) => a.monat.localeCompare(b.monat) || (pe.get(a.personId)?.kuerzel ?? '').localeCompare(pe.get(b.personId)?.kuerzel ?? ''))
       .map((b) => [
-        s(`${b.monat.slice(5, 7)}.${b.monat.slice(0, 4)}`),
+        s(b.monat), // ISO «2026-10»: Excel deutet «10.2026» sonst als Zahl (QA 4 B1)
         s(pe.get(b.personId)?.kuerzel),
         s(pe.get(b.personId)?.name ?? b.personId),
         s(pe.get(b.personId)?.rolle),

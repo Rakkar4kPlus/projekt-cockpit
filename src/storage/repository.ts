@@ -266,42 +266,49 @@ export class Repository {
     // 1. Staging
     await this.entferne(IMPORT_STAGING);
     try {
-      for (const [pfad, daten] of pruefung.dateien) await this.ordner.schreibe(`${IMPORT_STAGING}/${pfad}`, daten, { backup: false });
-    } catch (e) {
-      await this.entferne(IMPORT_STAGING);
-      throw new Error(`Datenordner unverändert (${(e as Error).message})`);
-    }
-    // 2. Sicherung
-    const vorhanden = await this.ordner.alleDateien([BACKUP_ORDNER, IMPORT_STAGING]);
-    let sicherung: Map<string, Uint8Array> | null = null;
-    if (vorhanden.length) {
-      sicherung = new Map();
-      for (const p of vorhanden) sicherung.set(p, await this.ordner.liesBytes(p));
-      const zip = await erstelleZip(sicherung, { exportiert: zeitstempel(jetzt), appVersion });
-      await this.ordner.schreibe(`${BACKUP_ORDNER}/vor-import-${zeitstempel(jetzt).replace(/[:+]/g, '-')}.zip`, zip, { backup: false });
-    }
-    // 3. Ersetzen
-    const ersetzeDurch = async (dateien: Map<string, Uint8Array>) => {
-      const namen: string[] = [];
-      for await (const name of root.keys()) if (name !== BACKUP_ORDNER && name !== IMPORT_STAGING) namen.push(name);
-      for (const name of namen) await root.removeEntry(name, { recursive: true });
-      this.ordner.vergiss();
-      for (const [pfad, daten] of dateien) await this.ordner.schreibe(pfad, daten, { backup: false });
-    };
-    try {
-      await ersetzeDurch(pruefung.dateien);
-    } catch (e) {
-      let zusatz = 'Datenordner ist leer – Sicherung liegt in .backup/.';
-      if (sicherung) {
+      try {
+        for (const [pfad, daten] of pruefung.dateien) await this.ordner.schreibe(`${IMPORT_STAGING}/${pfad}`, daten, { backup: false });
+      } catch (e) {
+        throw new Error(`Datenordner unverändert (${(e as Error).message})`);
+      }
+      // 2. Sicherung
+      const vorhanden = await this.ordner.alleDateien([BACKUP_ORDNER, IMPORT_STAGING]);
+      let sicherung: Map<string, Uint8Array> | null = null;
+      if (vorhanden.length) {
+        sicherung = new Map();
+        for (const p of vorhanden) sicherung.set(p, await this.ordner.liesBytes(p));
+        const zip = await erstelleZip(sicherung, { exportiert: zeitstempel(jetzt), appVersion });
         try {
-          await ersetzeDurch(sicherung);
-          zusatz = 'vorheriger Stand wurde wiederhergestellt.';
-        } catch {
-          zusatz = 'Wiederherstellung fehlgeschlagen – Sicherungs-ZIP liegt in .backup/.';
+          await this.ordner.schreibe(`${BACKUP_ORDNER}/vor-import-${zeitstempel(jetzt).replace(/[:+]/g, '-')}.zip`, zip, { backup: false });
+        } catch (e) {
+          throw new Error(`Datenordner unverändert, Sicherung konnte nicht geschrieben werden (${(e as Error).message})`);
         }
       }
-      throw new Error(`Schreibfehler (${(e as Error).message}); ${zusatz}`);
+      // 3. Ersetzen
+      const ersetzeDurch = async (dateien: Map<string, Uint8Array>) => {
+        const namen: string[] = [];
+        for await (const name of root.keys()) if (name !== BACKUP_ORDNER && name !== IMPORT_STAGING) namen.push(name);
+        for (const name of namen) await root.removeEntry(name, { recursive: true });
+        this.ordner.vergiss();
+        for (const [pfad, daten] of dateien) await this.ordner.schreibe(pfad, daten, { backup: false });
+      };
+      try {
+        await ersetzeDurch(pruefung.dateien);
+      } catch (e) {
+        // QA 4 B3: Meldung je nach Ausgangslage
+        let zusatz = 'Datenordner war vorher leer; er ist evtl. unvollständig – Import wiederholen.';
+        if (sicherung) {
+          try {
+            await ersetzeDurch(sicherung);
+            zusatz = 'vorheriger Stand wurde wiederhergestellt.';
+          } catch {
+            zusatz = 'Wiederherstellung fehlgeschlagen – Sicherungs-ZIP liegt in .backup/.';
+          }
+        }
+        throw new Error(`Schreibfehler (${(e as Error).message}); ${zusatz}`);
+      }
     } finally {
+      // QA 4 B2: Staging immer entfernen
       await this.entferne(IMPORT_STAGING);
     }
   }
