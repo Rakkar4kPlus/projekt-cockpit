@@ -27,3 +27,6 @@ export function vorMinuten(d: Date | null, jetzt: Date): string {
   const h = Math.floor(min / 60);
   return `gespeichert vor ${h} Std.`;
 }
+
+/** 5d: Listen zeigen zuerst so viele Zeilen; «Weitere anzeigen» lädt nach (schnell auch bei Tausenden Einträgen). */
+export const SEITE = 200;

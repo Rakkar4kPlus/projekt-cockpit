@@ -3,6 +3,7 @@
   import { projektPfad } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Icon from '../components/Icon.svelte';
+  import { SEITE } from '../format';
   import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
   import type { ProtokollEintrag, ProtokollObjekt } from '../../domain/types';
@@ -101,6 +102,7 @@
     return m ? `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}` : ts;
   };
 
+  let limit = $state(SEITE);
   const gefiltert = $derived.by(() => {
     const q = suche.trim().toLowerCase();
     return eintraege.filter((e) => {
@@ -147,7 +149,7 @@
     <table class="daten">
       <thead><tr><th>Zeitpunkt</th><th>Objekt</th><th>Bezeichnung</th><th>Aktion</th><th>Änderungen</th></tr></thead>
       <tbody>
-        {#each gefiltert as e, i (`${e.ts}|${e.objektId}|${i}`)}
+        {#each gefiltert.slice(0, limit) as e, i (`${e.ts}|${e.objektId}|${i}`)}
           {@const on = objektName(e)}
           {@const f = felder(e)}
           <tr>
@@ -179,10 +181,24 @@
         {/each}
       </tbody>
     </table>
+    {#if gefiltert.length > limit}
+      <div class="mehr">
+        <span class="hinweis">{limit} von {gefiltert.length} angezeigt</span>
+        <button class="btn btn-sm" onclick={() => (limit += SEITE)}>Weitere {Math.min(SEITE, gefiltert.length - limit)} anzeigen</button>
+        <button class="btn btn-sm" onclick={() => (limit = gefiltert.length)}>Alle anzeigen</button>
+      </div>
+    {/if}
   {/if}
 </div>
 
 <style>
+  .mehr {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+  }
+
   .leiste {
     flex-wrap: wrap;
   }

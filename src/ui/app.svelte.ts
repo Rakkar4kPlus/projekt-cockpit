@@ -6,21 +6,19 @@
 import { Datenordner, KonfliktFehler } from '../storage/datenordner';
 import { berechtigung, browserUnterstuetzt, gespeicherterOrdner, ordnerMerken, ordnerVergessen } from '../storage/handles';
 import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repository';
-import { pruefeZip, type ZipPruefung } from '../storage/zipcore';
+import type { ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
 import type { Beleg, Config, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
-import { erstelleTestdaten } from '../seed/testprojekt';
 import { heuteIso, zeitstempel } from '../domain/money';
 import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
-import { erstelleXlsx } from '../storage/xlsx';
 import { parseHash, routeZuHash, type Route } from './routen';
 
 export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
 
-export const APP_VERSION = '1.0.1';
+export const APP_VERSION = '1.1.0';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 
@@ -90,8 +88,20 @@ class AppZustand {
     return this.stand.projekte.find((p) => p.ordner === r.ordner) ?? null;
   }
 
+  /**
+   * 5d: Kennzahlen je Projekt zwischenspeichern. Änderungen ersetzen die Arrays (unveränderliche Updates),
+   * daher genügt der Vergleich der Referenzen.
+   */
+  private kzCache = new Map<string, { quellen: readonly unknown[]; wert: Map<string, Kennzahlen> }>();
+
   kennzahlen(pd: ProjektDaten): Map<string, Kennzahlen> {
-    return berechneKennzahlen(pd.projekt.elemente, pd.belege.belege, this.stand!.config, pd.personal.buchungen);
+    const config = this.stand!.config;
+    const quellen = [pd.projekt.elemente, pd.belege.belege, pd.personal.buchungen, config] as const;
+    const c = this.kzCache.get(pd.ordner);
+    if (c && c.quellen.every((q, i) => q === quellen[i])) return c.wert;
+    const wert = berechneKennzahlen(pd.projekt.elemente, pd.belege.belege, config, pd.personal.buchungen);
+    this.kzCache.set(pd.ordner, { quellen, wert });
+    return wert;
   }
 
   // ---------------------------------------------------------- Start
@@ -564,6 +574,7 @@ class AppZustand {
   async testprojektAnlegen(): Promise<void> {
     if (!this.repo || !this.stand) return;
     try {
+      const { erstelleTestdaten } = await import('../seed/testprojekt'); // 5d: erst bei Bedarf laden
       const t = erstelleTestdaten();
       // QA 3b B3: Stammdaten nur ergänzen, mit Konfliktschutz (externe Änderung → Nachfrage statt Überschreiben);
       // zuerst Stammdaten, dann Projekt (keine Personalbuchungen auf fehlende Personen).
@@ -660,6 +671,7 @@ class AppZustand {
         if (tabellen.length !== 1) throw new Error('CSV enthält nur eine Tabelle');
         this.herunterladen(zuCsv(tabellen[0]!), name, 'text/csv;charset=utf-8');
       } else {
+        const { erstelleXlsx } = await import('../storage/xlsx');
         this.herunterladen(erstelleXlsx(tabellen) as BlobPart, name, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       }
       this.melde('ok', `Export erstellt: ${name}`);
@@ -681,6 +693,7 @@ class AppZustand {
   }
 
   async zipPruefen(datei: File): Promise<ZipPruefung> {
+    const { pruefeZip } = await import('../storage/zipcore');
     return pruefeZip(new Uint8Array(await datei.arrayBuffer()));
   }
 

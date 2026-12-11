@@ -3,7 +3,8 @@
  *
  * Schreiben (robust):
  *  1. Konfliktprüfung: lastModified der Datei = Wert beim letzten Lesen/Schreiben? Sonst KonfliktFehler.
- *  2. Bisherige Datei nach .backup/<pfad>.bak kopieren.
+ *  2. K7: einmal pro Tag und Datei den bisherigen Stand nach .backup/<pfad>.<JJJJ-MM-TT>.bak kopieren
+ *     (erste Änderung des Tages); die letzten BACKUP_BEHALTEN Tageskopien bleiben.
  *  3. createWritable(): Chrome/Edge schreibt in eine temporäre Datei (*.crswap) und ersetzt
  *     das Original erst bei close() → atomar. Bei Fehler abort(), Original bleibt unverändert.
  *  4. Neues lastModified merken.
@@ -17,6 +18,31 @@ export class KonfliktFehler extends Error {
 }
 
 export const BACKUP_ORDNER = '.backup';
+/** K7 [ANNAHME]: so viele Tageskopien je Datei bleiben erhalten */
+export const BACKUP_BEHALTEN = 30;
+
+function lokalesDatum(d: Date): string {
+  const z = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+}
+
+/** Pfad der Tageskopie einer Datei (K7). */
+export function backupPfad(pfad: string, jetzt: Date): string {
+  return `${BACKUP_ORDNER}/${pfad}.${lokalesDatum(jetzt)}.bak`;
+}
+
+/** Dateinamen (im Backup-Ordner der Datei) der Tageskopien, die über `behalten` hinausgehen – älteste zuerst. */
+export function veralteteBackups(dateiname: string, vorhandene: readonly string[], behalten = BACKUP_BEHALTEN): string[] {
+  const muster = new RegExp(`^${dateiname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\.\\d{4}-\\d{2}-\\d{2}\\.bak$`);
+  const kopien = vorhandene.filter((n) => muster.test(n)).sort();
+  return kopien.slice(0, Math.max(0, kopien.length - behalten));
+}
+
+/** Protokoll kompakt: ein Eintrag je Zeile (5d) – kleiner als eingerückt, trotzdem zeilenweise lesbar. */
+export function protokollJson(p: { schemaVersion: number; eintraege: readonly unknown[] }): string {
+  const zeilen = p.eintraege.map((e) => JSON.stringify(e));
+  return `{"schemaVersion":${p.schemaVersion},"eintraege":[${zeilen.length ? '\n' + zeilen.join(',\n') + '\n' : ''}]}\n`;
+}
 
 function teile(pfad: string): string[] {
   const t = pfad.split('/').filter(Boolean);
@@ -108,8 +134,13 @@ export class Datenordner {
     if (existiert && !opts.erzwingen && (await this.externGeaendert(pfad))) throw new KonfliktFehler(pfad);
     if (existiert && opts.backup !== false && !pfad.startsWith(BACKUP_ORDNER + '/')) {
       try {
-        const alt = await this.liesBytes(pfad);
-        await this.schreibeRoh(`${BACKUP_ORDNER}/${pfad}.bak`, alt);
+        const ziel = backupPfad(pfad, new Date());
+        if (!(await this.existiert(ziel))) {
+          await this.schreibeRoh(ziel, await this.liesBytes(pfad));
+          const ordner = ziel.slice(0, ziel.lastIndexOf('/'));
+          const name = pfad.slice(pfad.lastIndexOf('/') + 1);
+          for (const alt of veralteteBackups(name, await this.dateien(ordner))) await this.loesche(`${ordner}/${alt}`);
+        }
       } catch {
         /* Backup ist best effort */
       }

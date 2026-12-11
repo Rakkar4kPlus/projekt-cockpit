@@ -4,6 +4,7 @@
   import KostenTabs from '../components/KostenTabs.svelte';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Icon from '../components/Icon.svelte';
+  import { SEITE } from '../format';
   import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
   import type { Beleg, BelegTyp, Lieferant } from '../../domain/types';
@@ -53,6 +54,7 @@
     return { text: 'offen', klasse: 'pille-geplant', key: 'offen' };
   }
 
+  let limit = $state(SEITE);
   const zeilen = $derived.by(() => {
     const von = fVon ? parseDatum(fVon) : null;
     const bis = fBis ? parseDatum(fBis) : null;
@@ -307,7 +309,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each zeilen as z (z.b.id)}
+      {#each zeilen.slice(0, limit) as z (z.b.id)}
         <tr onclick={() => app.gehe({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: z.b.id })}>
           <td class="num-l">{formatDatum(z.b.datum)}</td>
           <td><span class="typ typ-{z.b.typ}">{TYP_TEXT[z.b.typ]}</span></td>
@@ -337,10 +339,24 @@
       </tfoot>
     {/if}
   </table>
+{#if zeilen.length > limit}
+    <div class="mehr">
+      <span class="hinweis">{limit} von {zeilen.length} angezeigt</span>
+      <button class="btn btn-sm" onclick={() => (limit += SEITE)}>Weitere {Math.min(SEITE, zeilen.length - limit)} anzeigen</button>
+      <button class="btn btn-sm" onclick={() => (limit = zeilen.length)}>Alle anzeigen</button>
+    </div>
+  {/if}
   {#if zeilen.some((z) => z.b.waehrung !== 'CHF')}<p class="hinweis fussnote">* Fremdwährung, umgerechnet zum erfassten Kurs</p>{/if}
 </div>
 
 <style>
+  .mehr {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3);
+  }
+
   .schnell {
     padding: var(--sp-3) var(--sp-4);
     margin-bottom: var(--sp-4);

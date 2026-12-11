@@ -116,7 +116,8 @@ Offene Rechnungen sind immer brutto (Zahlungssicht).
 - **Einstellungen → Datenordner & Sicherung**: **Export** speichert den ganzen Datenordner als ZIP-Datei.
 - **Import** stellt einen ZIP-Stand vollständig wieder her. Vorher legt die App eine Sicherung des aktuellen Stands in `.backup/` ab.
   Scheitert das Schreiben, wird der vorherige Stand automatisch wiederhergestellt.
-- Jede Datei wird vor dem Überschreiben zusätzlich in `.backup/` kopiert.
+- Zusätzlich legt die App **einmal pro Tag und Datei** vor der ersten Änderung eine Kopie in `.backup/` ab (`<Datei>.<Datum>.bak`). Die letzten 30 Tageskopien bleiben erhalten.
+- Lange Listen (Belege, Protokoll) zeigen zuerst 200 Zeilen; **Weitere anzeigen** oder **Alle anzeigen** lädt den Rest.
 
 ## 9. Wenn etwas nicht klappt
 

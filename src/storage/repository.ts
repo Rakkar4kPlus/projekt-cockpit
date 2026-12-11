@@ -1,8 +1,8 @@
 /**
  * Fachliches Lesen/Schreiben im Datenordner (Ordnerstruktur gemäss 01-datenmodell.md §2).
  */
-import { Datenordner, BACKUP_ORDNER } from './datenordner';
-import { erstelleZip, type ZipPruefung } from './zipcore';
+import { Datenordner, BACKUP_ORDNER, protokollJson } from './datenordner';
+import type { ZipPruefung } from './zipcore';
 
 /** Zwischenablage für den ZIP-Import (wird nach dem Import entfernt, nie exportiert). */
 export const IMPORT_STAGING = '.import-staging';
@@ -224,7 +224,7 @@ export class Repository {
     if (await this.ordner.existiert(pfad)) p = await this.ordner.liesJson<Protokoll>(pfad);
     const ts = zeitstempel(jetzt);
     p.eintraege.push(...eintraege.map((e) => ({ ts, ...e })));
-    await this.ordner.schreibeJson(pfad, p, { erzwingen: true });
+    await this.ordner.schreibe(pfad, protokollJson(p), { erzwingen: true });
   }
 
   /** Globales Protokoll für Stammdaten (Personen, Lieferanten) – Entscheid H1. Nur anhängen. */
@@ -234,7 +234,7 @@ export class Repository {
     if (await this.ordner.existiert(PFAD.stammProtokoll)) p = await this.ordner.liesJson<Protokoll>(PFAD.stammProtokoll);
     const ts = zeitstempel(jetzt);
     p.eintraege.push(...eintraege.map((e) => ({ ts, ...e })));
-    await this.ordner.schreibeJson(PFAD.stammProtokoll, p, { erzwingen: true });
+    await this.ordner.schreibe(PFAD.stammProtokoll, protokollJson(p), { erzwingen: true });
   }
 
   async ladeStammProtokoll(): Promise<Protokoll> {
@@ -253,6 +253,7 @@ export class Repository {
   async exportZip(appVersion: string, jetzt = new Date()): Promise<Uint8Array> {
     const dateien = new Map<string, Uint8Array>();
     for (const p of await this.ordner.alleDateien([BACKUP_ORDNER, IMPORT_STAGING])) dateien.set(p, await this.ordner.liesBytes(p));
+    const { erstelleZip } = await import('./zipcore'); // 5d: fflate erst bei Bedarf
     return erstelleZip(dateien, { exportiert: zeitstempel(jetzt), appVersion });
   }
 
@@ -280,6 +281,7 @@ export class Repository {
       if (vorhanden.length) {
         sicherung = new Map();
         for (const p of vorhanden) sicherung.set(p, await this.ordner.liesBytes(p));
+        const { erstelleZip } = await import('./zipcore');
         const zip = await erstelleZip(sicherung, { exportiert: zeitstempel(jetzt), appVersion });
         try {
           await this.ordner.schreibe(`${BACKUP_ORDNER}/vor-import-${zeitstempel(jetzt).replace(/[:+]/g, '-')}.zip`, zip, { backup: false });
