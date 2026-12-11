@@ -120,3 +120,6 @@ npm run lint
 | 11.12.2026 | K6: Gutschrift mit Bestellbezug = Preisnachlass, öffnet kein Obligo; Obligo nie > Bestellwert | Nils |
 | 11.12.2026 | K7: Sicherungskopie in .backup/ einmal pro Tag und Datei | Nils |
 | 11.12.2026 | K8: CN41N (Strukturübersicht) als Import-Quelle Phase 6; keine SAP-Kopie, eigenes auf Nils abgestimmtes Tool | Nils |
+| 11.12.2026 | L1: Phase 5 abgenommen (QA B1–B9 behoben), Version 1.1.0; Annahmen bestätigt (Planung im Projekt, 30 Tageskopien, Klick auf Budget = Direkterfassung) | Nils |
+| 11.12.2026 | L2: Meldungen unten rechts, max. 2 | Nils |
+| 11.12.2026 | L3: Nächste Phase = Modul 2 Planung; CN41N-Bild als Referenz für späteren Import (Phase 6) | Nils |
