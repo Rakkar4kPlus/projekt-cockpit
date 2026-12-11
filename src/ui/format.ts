@@ -11,8 +11,9 @@ export function formatQuote(k: Pick<Kennzahlen, 'ausschoepfungBp' | 'obligo' | '
 }
 
 export const STATUS_TEXT: Record<Status, string> = {
-  geplant: 'Geplant',
+  eroeffnet: 'Eröffnet',
   freigegeben: 'Freigegeben',
+  teco: 'Techn. abgeschlossen',
   abgeschlossen: 'Abgeschlossen',
 };
 

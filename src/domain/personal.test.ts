@@ -283,11 +283,10 @@ describe('PK – pruefeBuchung Warnungen', () => {
     expect(r.warnungen).toEqual(['Carla Inaktiv ist inaktiv']);
   });
 
-  it('PK-22 Element abgeschlossen → Warnung', () => {
+  it('PK-22 Element abgeschlossen (K5): neue Buchung → Fehler', () => {
     const el: Element[] = strukturG().map((e) => (e.id === id('789.11') ? { ...e, status: 'abgeschlossen' } : e));
     const r = pruefeBuchung(bu(anna(), '2026-11', '789.11', 5000), ktx({ elemente: el }));
-    expect(r.fehler).toEqual([]);
-    expect(r.warnungen).toEqual([`Element «${PNR}.01.789.11» ist abgeschlossen`]);
+    expect(r.fehler).toEqual([`Element «${PNR}.01.789.11» ist abgeschlossen – keine neuen Buchungen`]);
   });
 
   it('PK-23 Zukunftsmonat → Warnung; laufender Monat → keine', () => {

@@ -37,7 +37,7 @@
   // ---- Stammdaten
   let nummer = $state('');
   let bezeichnung = $state('');
-  let status = $state<Status>('geplant');
+  let status = $state<Status>('eroeffnet');
   let budgetText = $state('');
   let vorgabeText = $state('');
   let fehler = $state('');
@@ -254,9 +254,7 @@
         <div class="feld">
           <label for="dp-status">Status</label>
           <select id="dp-status" bind:value={status}>
-            <option value="geplant">Geplant</option>
-            <option value="freigegeben">Freigegeben</option>
-            <option value="abgeschlossen">Abgeschlossen</option>
+            {#each Object.entries(STATUS_TEXT) as [wert, text] (wert)}<option value={wert}>{text}</option>{/each}
           </select>
         </div>
       </div>

@@ -6,7 +6,7 @@ import { erstelleZip, type ZipPruefung } from './zipcore';
 
 /** Zwischenablage für den ZIP-Import (wird nach dem Import entfernt, nie exportiert). */
 export const IMPORT_STAGING = '.import-staging';
-import { validiereStruktur } from '../domain/struktur';
+import { migriereStatus, validiereStruktur } from '../domain/struktur';
 import { STANDARD_VORLAGE, ordnerName } from '../domain/vorlage';
 import { zeitstempel } from '../domain/money';
 import {
@@ -96,6 +96,7 @@ export class Repository {
       try {
         const v = await this.ordner.liesJson<Vorlage>(`${PFAD.vorlagen}/${name}`);
         pruefeVersion(v, name);
+        for (const e of v.elemente) e.status = migriereStatus(e.status); // K5 (nur im Speicher; geschrieben beim nächsten Speichern)
         vorlagen.push(v);
       } catch (e) {
         warnungen.push((e as Error).message);
@@ -135,6 +136,8 @@ export class Repository {
   async ladeProjekt(o: string): Promise<ProjektDaten> {
     const projekt = await this.ordner.liesJson<Projekt>(PFAD.projekt(o));
     pruefeVersion(projekt, PFAD.projekt(o));
+    projekt.status = migriereStatus(projekt.status); // K5: «geplant» → «eroeffnet»
+    for (const e of projekt.elemente) e.status = migriereStatus(e.status);
     let belege: Belege = { schemaVersion: 1, belege: [] };
     if (await this.ordner.existiert(PFAD.belege(o))) {
       belege = await this.ordner.liesJson<Belege>(PFAD.belege(o));

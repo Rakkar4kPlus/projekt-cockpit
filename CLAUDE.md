@@ -112,3 +112,11 @@ npm run lint
 | 11.12.2026 | H2: Satz/Sollstunden als Momentaufnahme beim Buchen; «Vormonat übernehmen» nimmt Sollstunden aus der Person – bestätigt | Nils |
 | 11.12.2026 | H3: Phase 3b freigegeben (QA B1, B5–B7 behoben), Start Phase 4 | Nils |
 | 11.12.2026 | J1: Phase 4 abgenommen (QA B1–B6 behoben); J2: Version 1.0.0 | Nils |
+| 11.12.2026 | K1: Navigation Projekte → Projekt (Cockpit / Kosten [Struktur, Belege, Personalkosten] / Planung geplant / Protokoll); Vorlagen in Einstellungen | Nils |
+| 11.12.2026 | K2: Projektauswahl nur in der Seitenleiste (nicht mehr in der Kopfzeile) | Nils |
+| 11.12.2026 | K3: Elementnummern bleiben voll (E4); Suche findet auch Kurznummern | Nils |
+| 11.12.2026 | K4: Budgetüberschreitung Blatt = Warnung mit Bestätigung (G1), keine Sperre | Nils |
+| 11.12.2026 | K5: Status SAP-nah Eröffnet/Freigegeben/Techn. abgeschlossen/Abgeschlossen, vererbt an Kinder | Nils |
+| 11.12.2026 | K6: Gutschrift mit Bestellbezug = Preisnachlass, öffnet kein Obligo; Obligo nie > Bestellwert | Nils |
+| 11.12.2026 | K7: Sicherungskopie in .backup/ einmal pro Tag und Datei | Nils |
+| 11.12.2026 | K8: CN41N (Strukturübersicht) als Import-Quelle Phase 6; keine SAP-Kopie, eigenes auf Nils abgestimmtes Tool | Nils |

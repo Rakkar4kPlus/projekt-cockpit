@@ -24,6 +24,8 @@ export interface Kennzahlen {
   /** Ist / Budget in Bp */
   istQuoteBp: number | null;
   ampel: Ampel;
+  /** Anzahl Blattelemente im Teilbaum mit Ampel rot (A7: verdeckte Überschreitungen sichtbar machen) */
+  roteBlaetter: number;
 }
 
 function wert(p: Position, basis: Vergleichsbasis): Rp {
@@ -53,6 +55,9 @@ export function ampelFuer(verbrauch: Rp, budget: Rp, cfg: Config['ampel']): Ampe
  * EUR-Bestellung und Rechnung in EUR: Abbau in Belegwährung (nettoBwRp), Rest × Bestellkurs.
  *   Brutto-Rest = round(Rest-BW × Σ bruttoChf_B / Σ nettoBw_B) [ANNAHME].
  * Rechnung in anderer Währung als die Bestellung: Abbau in CHF.
+ * K6: Nur positive Rechnungspositionen bauen ab – Gutschriften (Preisnachlass) öffnen kein Obligo;
+ *     Rest je Element nie > Bestellwert.
+ * A5: EUR-Rest in CHF proportional zu Σ nettoChf der Bestellpositionen (unverbraucht = exakt Σ nettoChf).
  */
 export function obligoJeElement(belege: readonly Beleg[], basis: Vergleichsbasis): Map<string, Rp> {
   const out = new Map<string, Rp>();
@@ -78,25 +83,21 @@ export function obligoJeElement(belege: readonly Beleg[], basis: Vergleichsbasis
         for (const r of rechnungen) {
           for (const p of r.positionen) {
             if (p.elementId !== eid) continue;
-            if (r.waehrung === 'EUR') abgebautBw += p.nettoBwRp;
-            else abgebautChf += wert(p, basis);
+            if (r.waehrung === 'EUR') abgebautBw += Math.max(0, p.nettoBwRp);
+            else abgebautChf += Math.max(0, wert(p, basis));
           }
         }
         const restBw = Math.max(0, bestBw - abgebautBw);
         let restChf: Rp;
-        if (basis === 'netto') {
-          restChf = mulDivRound(restBw, best.kursMikro, 1_000_000);
-        } else {
-          const bestBruttoChf = bPos.reduce((s, p) => s + p.bruttoChfRp, 0);
-          restChf = bestBw === 0 ? 0 : mulDivRound(restBw, bestBruttoChf, bestBw);
-        }
+        const bestChf = bPos.reduce((s, p) => s + wert(p, basis), 0);
+        restChf = bestBw === 0 ? 0 : restBw === bestBw ? bestChf : mulDivRound(restBw, bestChf, bestBw);
         rest = Math.max(0, restChf - abgebautChf);
       } else {
         const bestSumme = bPos.reduce((s, p) => s + wert(p, basis), 0);
         let abgebaut = 0;
         for (const r of rechnungen)
-          for (const p of r.positionen) if (p.elementId === eid) abgebaut += wert(p, basis);
-        rest = Math.max(0, bestSumme - abgebaut);
+          for (const p of r.positionen) if (p.elementId === eid) abgebaut += Math.max(0, wert(p, basis));
+        rest = Math.min(Math.max(0, bestSumme), Math.max(0, bestSumme - abgebaut));
       }
       out.set(eid, (out.get(eid) ?? 0) + rest);
     }
@@ -131,7 +132,8 @@ export function berechneKennzahlen(
   // Post-Order: Kinder vor Eltern
   const ordnung = [...idx.reihenfolge].reverse();
   for (const e of ordnung) {
-    let k: Omit<Kennzahlen, 'rest' | 'ausschoepfungBp' | 'istQuoteBp' | 'ampel'>;
+    let k: Omit<Kennzahlen, 'rest' | 'ausschoepfungBp' | 'istQuoteBp' | 'ampel' | 'roteBlaetter'>;
+    let roteBlaetter = 0;
     if (idx.istBlatt(e.id)) {
       k = {
         budget: budgetAktuell(e),
@@ -147,6 +149,7 @@ export function berechneKennzahlen(
         s.offeriert += kc.offeriert;
         s.obligo += kc.obligo;
         s.ist += kc.ist;
+        roteBlaetter += kc.roteBlaetter;
       }
       k = s;
       if (e.budgetVorgabeRp !== undefined) {
@@ -155,12 +158,15 @@ export function berechneKennzahlen(
       }
     }
     const verbrauch = k.obligo + k.ist;
+    const ampel = ampelFuer(verbrauch, k.budget, config.ampel);
+    if (idx.istBlatt(e.id) && ampel === 'rot') roteBlaetter = 1;
     out.set(e.id, {
       ...k,
       rest: k.budget - verbrauch,
       ausschoepfungBp: quoteBp(verbrauch, k.budget),
       istQuoteBp: quoteBp(k.ist, k.budget),
-      ampel: ampelFuer(verbrauch, k.budget, config.ampel),
+      ampel,
+      roteBlaetter,
     });
   }
   return out;

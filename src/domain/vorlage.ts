@@ -8,7 +8,7 @@ const v = (id: string, parentId: string | null, nummer: string, bezeichnung: str
   parentId,
   nummer,
   bezeichnung,
-  status: 'geplant',
+  status: 'eroeffnet',
   sort: 0,
 });
 
@@ -74,7 +74,7 @@ export function projektAusVorlage(
     schemaVersion: 1,
     projektNr: nr,
     bezeichnung: neu.bezeichnung.trim(),
-    status: 'geplant',
+    status: 'eroeffnet',
     beschreibung: neu.beschreibung ?? '',
     erstellt: zeitstempel(jetzt),
     vorlage: vorlage.name,
@@ -106,7 +106,7 @@ export function vorlageAusProjekt(p: Projekt, name: string, beschreibung = ''): 
         parentId: e.parentId,
         nummer: e.nummer.startsWith(prefix) ? e.nummer.slice(prefix.length) : e.nummer,
         bezeichnung: e.bezeichnung,
-        status: 'geplant',
+        status: 'eroeffnet',
         sort: e.sort,
       };
       if (e.budgetOriginalRp !== undefined) {

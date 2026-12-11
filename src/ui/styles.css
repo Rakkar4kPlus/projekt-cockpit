@@ -255,13 +255,18 @@ input[aria-invalid='true'] {
   border: 1px solid transparent;
   white-space: nowrap;
 }
-.pille-geplant {
+.pille-geplant,
+.pille-eroeffnet {
   background: var(--c-surface-sunken);
   color: var(--c-text-muted);
 }
 .pille-freigegeben {
   background: var(--c-primary-soft);
   color: var(--c-primary);
+}
+.pille-teco {
+  background: var(--c-warn-soft);
+  color: var(--c-warn-text);
 }
 .pille-abgeschlossen {
   background: var(--c-ok-soft);

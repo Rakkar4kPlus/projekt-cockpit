@@ -364,3 +364,23 @@ export function elementLoeschen(
     });
   return { elemente: out, geloescht: tb };
 }
+
+const STATUS_RANG: Record<Status, number> = { freigegeben: 0, eroeffnet: 1, teco: 2, abgeschlossen: 3 };
+
+/** K5: wirksamer Status = restriktivster Status auf dem Pfad zur Wurzel (Vererbung an Kinder). */
+export function effektiverStatus(idx: Pick<StrukturIndex, 'byId'>, id: string): Status {
+  let st: Status = 'freigegeben';
+  const gesehen = new Set<string>();
+  for (let e = idx.byId.get(id); e && !gesehen.has(e.id); e = e.parentId ? idx.byId.get(e.parentId) : undefined) {
+    gesehen.add(e.id);
+    const s = migriereStatus(e.status);
+    if (STATUS_RANG[s] > STATUS_RANG[st]) st = s;
+  }
+  return st;
+}
+
+/** Datenmigration v1.0 → K5: «geplant» → «eroeffnet»; Unbekanntes → «eroeffnet». */
+export function migriereStatus(s: string): Status {
+  if (s === 'geplant') return 'eroeffnet';
+  return s === 'eroeffnet' || s === 'freigegeben' || s === 'teco' || s === 'abgeschlossen' ? s : 'eroeffnet';
+}

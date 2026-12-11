@@ -24,8 +24,9 @@
     },
     "status": {
       "enum": [
-        "geplant",
+        "eroeffnet",
         "freigegeben",
+        "teco",
         "abgeschlossen"
       ]
     },
@@ -77,8 +78,9 @@
           },
           "status": {
             "enum": [
-              "geplant",
+              "eroeffnet",
               "freigegeben",
+              "teco",
               "abgeschlossen"
             ]
           },

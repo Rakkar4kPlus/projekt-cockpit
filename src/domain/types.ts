@@ -3,7 +3,8 @@ import type { Rp } from './money';
 
 export const SCHEMA_VERSION = 1 as const;
 
-export type Status = 'geplant' | 'freigegeben' | 'abgeschlossen';
+/** K5: SAP-nah. eroeffnet (CRTD) · freigegeben (REL) · teco (techn. abgeschlossen) · abgeschlossen (CLSD). Vererbt an Kinder. */
+export type Status = 'eroeffnet' | 'freigegeben' | 'teco' | 'abgeschlossen';
 export type Vergleichsbasis = 'netto' | 'brutto';
 
 export interface MwstSatz {

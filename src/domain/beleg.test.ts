@@ -217,13 +217,16 @@ describe('SPL – Split-Positionen (positionenNachAnteilen / positionenNachNetto
     expect(r.positionen[2]!.nettoBwRp).toBe(33340);
   });
 
-  it('Split-Hinweise: Element doppelt bzw. abgeschlossen → Warnung, kein Fehler', () => {
+  it('Split-Hinweise: Element doppelt → Warnung; abgeschlossen (K5): neu → Fehler, bestehend → Warnung', () => {
     const r = beleg({ id: 'R1', typ: 'rechnung', pos: [{ el: '789.11', nettoBwRp: 50000 }, { el: '789.11', nettoBwRp: 50000 }] });
     expect(pruefe(r).warnungen).toEqual(['Element «I.12578.01.789.11» kommt mehrfach vor']);
     const el: Element[] = strukturG().map((e) => (e.id === id('789.13') ? { ...e, status: 'abgeschlossen' } : e));
     const e = pruefeBeleg(rechnung('R2', '789.13', 10000), ctx([], { elemente: el }));
-    expect(e.fehler).toEqual([]);
-    expect(e.warnungen).toEqual(['Element «I.12578.01.789.13» ist abgeschlossen']);
+    expect(e.fehler).toEqual(['Element «I.12578.01.789.13» ist abgeschlossen – keine neuen Buchungen']);
+    const bestehend = rechnung('R2', '789.12', 10000);
+    const w = pruefeBeleg(rechnung('R2', '789.13', 10000), ctx([bestehend], { elemente: el }));
+    expect(w.fehler).toEqual([]);
+    expect(w.warnungen).toEqual(['Element «I.12578.01.789.13» ist abgeschlossen – keine neuen Buchungen']);
   });
 });
 

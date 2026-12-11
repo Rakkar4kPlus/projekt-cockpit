@@ -316,6 +316,8 @@
       belege: pd.belege.belege,
       alleBelege: app.alleBelege(),
       lieferanten: neuerLieferant ? [...lieferanten, neuerLieferant] : lieferanten,
+      config: app.config ?? undefined,
+      personal: pd.personal.buchungen,
     });
   });
   // Frühwarnung: sobald Lieferant + Nr. bekannt sind, nicht erst mit vollständigem Entwurf

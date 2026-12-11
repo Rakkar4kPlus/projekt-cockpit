@@ -3,8 +3,9 @@
  * Regeln: 01-datenmodell.md §3.4, 03-testfaelle-buchungslogik.md §0, Entscheid E1 (SAP-Logik).
  */
 import { formatBetrag, inChf, mulDivRound, mwstAusNetto, verteileNachAnteilen, verteileProportional, summe, type Rp } from './money';
-import { baueIndex } from './struktur';
-import type { Beleg, BelegTyp, Element, Lieferant, Position } from './types';
+import { baueIndex, effektiverStatus } from './struktur';
+import { berechneKennzahlen, obligoJeElement } from './kennzahlen';
+import type { Beleg, BelegTyp, Config, Element, Lieferant, Position } from './types';
 
 export const TYP_TEXT: Record<BelegTyp, string> = { offerte: 'Offerte', bestellung: 'Bestellung', rechnung: 'Rechnung' };
 
@@ -80,6 +81,10 @@ export interface BelegKontext {
   /** Belege aller Projekte für die projektübergreifende Duplikatprüfung */
   alleBelege: readonly { projektNr: string; beleg: Beleg }[];
   lieferanten: readonly Lieferant[];
+  /** Für die Budgetprüfung (K4); ohne config keine Budgetwarnung */
+  config?: Pick<Config, 'vergleichsbasis' | 'ampel'>;
+  /** Personalkosten des Projekts (zählen ins Ist) */
+  personal?: readonly { elementId: string; betragRp: Rp }[];
 }
 
 /** Fachliche Prüfung eines Belegs vor dem Speichern. Fehler sperren das Speichern, Warnungen nicht. */
@@ -89,6 +94,10 @@ export function pruefeBeleg(b: Beleg, k: BelegKontext): Pruefergebnis {
   const hinweise: string[] = [];
   const idx = baueIndex(k.elemente);
   const andere = k.belege.filter((x) => x.id !== b.id);
+  const alt = k.belege.find((x) => x.id === b.id);
+  // Status-, Budget- und Bestellhinweise nur, wenn sich die Kontierung ändert (nicht z. B. beim Setzen von «bezahlt»)
+  const kontierungNeu =
+    !alt || alt.typ !== b.typ || alt.bestellungId !== b.bestellungId || JSON.stringify(alt.positionen) !== JSON.stringify(b.positionen);
 
   // Pflichtfelder
   if (!b.lieferantId || !k.lieferanten.some((l) => l.id === b.lieferantId)) fehler.push('Lieferant fehlt');
@@ -109,6 +118,8 @@ export function pruefeBeleg(b: Beleg, k: BelegKontext): Pruefergebnis {
   if (diffMwst > 1) warnungen.push(mwstText);
   else if (diffMwst === 1) hinweise.push(mwstText);
   if (b.typ !== 'rechnung' && b.nettoRp < 0) fehler.push('Negative Beträge nur bei Rechnungen (Gutschrift)');
+  else if (b.typ !== 'rechnung' && b.positionen.some((p) => p.nettoBwRp < 0))
+    fehler.push('Negative Positionen nur bei Rechnungen – Rabatt auf derselben Position netto erfassen'); // A4
 
   // Positionen
   if (b.positionen.length === 0) fehler.push('Mindestens eine Kontierung (Element) nötig');
@@ -133,7 +144,14 @@ export function pruefeBeleg(b: Beleg, k: BelegKontext): Pruefergebnis {
       continue;
     }
     if (!idx.istBlatt(p.elementId)) fehler.push(`«${e.nummer}» ist kein Blattelement – Buchung nicht möglich`);
-    if (e.status === 'abgeschlossen') warnungen.push(`Element «${e.nummer}» ist abgeschlossen`);
+    if (kontierungNeu && !gesehen.has(p.elementId)) {
+      // K5: wirksamer Status inkl. Vererbung
+      const st = effektiverStatus(idx, p.elementId);
+      if (st === 'abgeschlossen') (alt ? warnungen : fehler).push(`Element «${e.nummer}» ist abgeschlossen – keine neuen Buchungen`);
+      else if (st === 'teco' && !(b.typ === 'rechnung' && b.bestellungId))
+        warnungen.push(`Element «${e.nummer}» ist technisch abgeschlossen – nur noch Rechnungen zu bestehenden Bestellungen`);
+      else if (st === 'eroeffnet' && b.typ === 'rechnung') warnungen.push(`Element «${e.nummer}» ist noch nicht freigegeben`);
+    }
     if (gesehen.has(p.elementId)) warnungen.push(`Element «${e.nummer}» kommt mehrfach vor`);
     gesehen.add(p.elementId);
   }
@@ -193,6 +211,39 @@ export function pruefeBeleg(b: Beleg, k: BelegKontext): Pruefergebnis {
   const verweiseAufOfferte = andere.filter((x) => x.offerteId === b.id);
   if (verweiseAufOfferte.length && b.typ !== 'offerte')
     fehler.push(`Typ nicht änderbar: Beleg(e) ${verweiseAufOfferte.map((x) => x.belegNr).join(', ')} verweisen auf diese Offerte`);
+
+  // A1: Rechnung ohne Bestellbezug, obwohl eine offene Bestellung desselben Lieferanten auf dem Element liegt
+  if (kontierungNeu && b.typ === 'rechnung' && !b.bestellungId && b.nettoRp > 0) {
+    const meineEl = new Set(b.positionen.map((p) => p.elementId));
+    for (const best of andere) {
+      if (best.typ !== 'bestellung' || best.bestellungErledigt || best.lieferantId !== b.lieferantId) continue;
+      const gemeinsam = best.positionen.filter((p) => meineEl.has(p.elementId)).map((p) => p.elementId);
+      if (!gemeinsam.length) continue;
+      const ob = obligoJeElement([best, ...andere.filter((r) => r.typ === 'rechnung' && r.bestellungId === best.id)], 'netto');
+      const offen = summe(gemeinsam.filter((id, i, a) => a.indexOf(id) === i).map((id) => ob.get(id) ?? 0));
+      if (offen > 0)
+        warnungen.push(
+          `Offene Bestellung ${best.belegNr} desselben Lieferanten (Rest-Obligo ${formatBetrag(offen)} CHF netto) – Rechnung mit der Bestellung verknüpfen, sonst wird doppelt gezählt`,
+        );
+    }
+  }
+
+  // K4: Budgetprüfung je Blatt (Warnung, keine Sperre) – nur wenn die Buchung den Verbrauch erhöht
+  if (k.config && kontierungNeu && b.typ !== 'offerte' && fehler.length === 0) {
+    const vor = berechneKennzahlen(k.elemente, andere, k.config, k.personal ?? []);
+    const nach = berechneKennzahlen(k.elemente, [...andere, b], k.config, k.personal ?? []);
+    for (const id of new Set(b.positionen.map((p) => p.elementId))) {
+      const kv = vor.get(id);
+      const kn = nach.get(id);
+      if (!kv || !kn) continue;
+      const vv = kv.obligo + kv.ist;
+      const vn = kn.obligo + kn.ist;
+      if (vn > kn.budget && vn > vv)
+        warnungen.push(
+          `Budget «${idx.byId.get(id)?.nummer ?? '?'}» überschritten: Obligo + Ist ${formatBetrag(vn)} von Budget ${formatBetrag(kn.budget)} CHF ${k.config.vergleichsbasis} (+${formatBetrag(vn - kn.budget)})`,
+        );
+    }
+  }
 
   // Duplikate (Warnung): gleicher Lieferant (normalisiert) + gleiche Nr. + gleicher Typ, projektübergreifend
   const dup = findeDuplikate(b, k.alleBelege, k.lieferanten);

@@ -205,7 +205,7 @@ describe('OBL – Obligo', () => {
     expect(pct(k('789.12').ausschoepfungBp)).toBe('91.7 %');
     expect(k('789.12').ampel).toBe('orange');
   });
-  it.todo('OBL-07b Hinweis «offene Bestellung desselben Lieferanten – verknüpfen?» (Phase 3)');
+  // OBL-07b umgesetzt: siehe src/domain/phase5.test.ts (P5-A1)
 
   // E1 = Option B (SAP): Erfassung einer solchen Rechnung wird in Phase 3 gesperrt.
   // Die Kennzahlen-Berechnung bleibt robust für trotzdem vorhandene Daten (z. B. Import): kein Abbau auf fremdem Element.

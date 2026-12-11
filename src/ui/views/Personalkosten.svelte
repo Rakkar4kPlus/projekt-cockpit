@@ -157,6 +157,8 @@
       buchungen,
       alleBuchungen: app.alleBuchungen(),
       heuteMonat,
+      config: app.config ?? undefined,
+      belege: pd.belege.belege,
     });
     fehler = r.fehler;
     warnungen = r.warnungen;
@@ -204,7 +206,7 @@
       return;
     }
     // Jede neue Buchung prüfen (Fehler sperren; Warnungen werden angezeigt und protokolliert)
-    const ctx = { elemente: pd.projekt.elemente, personen, buchungen: [...buchungen, ...neu], alleBuchungen: [...app.alleBuchungen(), ...neu.map((b) => ({ projektNr: pd.projekt.projektNr, buchung: b }))], heuteMonat };
+    const ctx = { elemente: pd.projekt.elemente, personen, buchungen: [...buchungen, ...neu], alleBuchungen: [...app.alleBuchungen(), ...neu.map((b) => ({ projektNr: pd.projekt.projektNr, buchung: b }))], heuteMonat, config: app.config ?? undefined, belege: pd.belege.belege };
     const pruef = neu.map((b) => ({ b, r: pruefeBuchung(b, ctx) }));
     const gesperrt = pruef.filter((x) => x.r.fehler.length);
     if (gesperrt.length) return void (fehler = gesperrt.flatMap((x) => x.r.fehler));

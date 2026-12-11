@@ -4,8 +4,9 @@
  * Keine MWST: Betrag zählt in netto- und brutto-Basis gleich. [ANNAHME]
  */
 import { BP_100, divRound, formatBetrag, formatProzentBp, summe, type Rp } from './money';
-import { baueIndex } from './struktur';
-import type { Element, Person, Personalbuchung, Stundensatz } from './types';
+import { baueIndex, effektiverStatus } from './struktur';
+import { berechneKennzahlen } from './kennzahlen';
+import type { Beleg, Config, Element, Person, Personalbuchung, Stundensatz } from './types';
 
 /** Obergrenze Sollstunden/Monat bei 100 % (1/100 h): 300 h – Tippfehler-Schutz. */
 export const SOLLSTUNDEN_MAX = 30_000;
@@ -157,6 +158,9 @@ export interface BuchungKontext {
   alleBuchungen: readonly { projektNr: string; buchung: Personalbuchung }[];
   /** heutiger Monat YYYY-MM (für «Zukunft»-Warnung) */
   heuteMonat: string;
+  /** Für die Budgetprüfung (K4) – optional */
+  config?: Pick<Config, 'vergleichsbasis' | 'ampel'>;
+  belege?: readonly Beleg[];
 }
 
 export function pruefeBuchung(b: Personalbuchung, k: BuchungKontext): PersonPruefung {
@@ -170,7 +174,13 @@ export function pruefeBuchung(b: Personalbuchung, k: BuchungKontext): PersonPrue
   if (!e) fehler.push('Element wählen');
   else {
     if (!idx.istBlatt(b.elementId)) fehler.push(`«${e.nummer}» ist kein Blattelement – Buchung nicht möglich`);
-    if (e.status === 'abgeschlossen') warnungen.push(`Element «${e.nummer}» ist abgeschlossen`);
+    const alt = k.buchungen.find((x) => x.id === b.id);
+    if (!alt || alt.elementId !== b.elementId) {
+      const st = effektiverStatus(idx, b.elementId); // K5
+      if (st === 'abgeschlossen') (alt ? warnungen : fehler).push(`Element «${e.nummer}» ist abgeschlossen – keine neuen Buchungen`);
+      else if (st === 'teco') warnungen.push(`Element «${e.nummer}» ist technisch abgeschlossen`);
+      else if (st === 'eroeffnet') warnungen.push(`Element «${e.nummer}» ist noch nicht freigegeben`);
+    }
   }
   if (!Number.isSafeInteger(b.pensumBp) || b.pensumBp <= 0 || b.pensumBp > PENSUM_MAX_BP)
     fehler.push('Pensum muss zwischen 0.01 % und 100 % liegen');
@@ -194,6 +204,16 @@ export function pruefeBuchung(b: Personalbuchung, k: BuchungKontext): PersonPrue
       b.pensumBp +
       summe(k.alleBuchungen.filter((x) => x.buchung.id !== b.id && x.buchung.personId === b.personId && x.buchung.monat === b.monat).map((x) => x.buchung.pensumBp));
     if (total > PENSUM_MAX_BP) warnungen.push(`${person.name} ist im ${formatMonat(b.monat)} insgesamt mit ${formatProzentBp(total, 2)} verbucht (über 100 %)`);
+  }
+  // K4: Budgetprüfung je Blatt (Warnung), wenn die Buchung den Verbrauch erhöht
+  if (k.config && k.belege && fehler.length === 0 && e && idx.istBlatt(b.elementId)) {
+    const ohne = k.buchungen.filter((x) => x.id !== b.id);
+    const kv = berechneKennzahlen(k.elemente, k.belege, k.config, ohne).get(b.elementId);
+    const kn = berechneKennzahlen(k.elemente, k.belege, k.config, [...ohne, b]).get(b.elementId);
+    if (kv && kn && kn.obligo + kn.ist > kn.budget && kn.obligo + kn.ist > kv.obligo + kv.ist)
+      warnungen.push(
+        `Budget «${e.nummer}» überschritten: Obligo + Ist ${formatBetrag(kn.obligo + kn.ist)} von Budget ${formatBetrag(kn.budget)} (+${formatBetrag(kn.obligo + kn.ist - kn.budget)})`,
+      );
   }
   if (istMonat(b.monat) && b.monat > k.heuteMonat) warnungen.push(`${formatMonat(b.monat)} liegt in der Zukunft – Personalkosten sind Ist-Kosten (D3)`);
   return { fehler, warnungen };

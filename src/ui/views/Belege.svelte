@@ -181,6 +181,8 @@
       belege: pd.belege.belege,
       alleBelege: app.alleBelege(),
       lieferanten: neuerLieferant ? [...lieferanten, neuerLieferant] : lieferanten,
+      config: app.config ?? undefined,
+      personal: pd.personal.buchungen,
     });
     if (p.fehler.length) return void (sFehler = p.fehler.join(' · '));
     const schluessel = JSON.stringify(p.warnungen);
