@@ -486,3 +486,11 @@ describe('PK – berechneKennzahlen mit Personalkosten', () => {
     expect(k('').ist).toBe(10000);
   });
 });
+
+describe('QA P2 B4: Person mit Aufgaben', () => {
+  it('Löschen gesperrt, wenn verantwortlich für Aufgaben', async () => {
+    const { pruefePersonLoeschen } = await import('./personal');
+    expect(pruefePersonLoeschen('p1', [], [{ projektNr: 'I.1', aufgabe: { nr: 'P-06', verantwortlich: 'p1' } }])).toMatch(/1 Aufgabe\(n\) verantwortlich \(I\.1 P-06\)/);
+    expect(pruefePersonLoeschen('p2', [], [{ projektNr: 'I.1', aufgabe: { nr: 'P-06', verantwortlich: 'p1' } }])).toBeNull();
+  });
+});

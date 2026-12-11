@@ -432,6 +432,40 @@ export function aufgabeEntfernen(id: string, alle: readonly Aufgabe[], jetzt: st
     });
 }
 
+/**
+ * Artwechsel (QA P2 B3): Phase mit Kindern → Sperre; Wechsel weg von Vorgang/Meilenstein → Nachfolger verlieren
+ * den Verweis (Bestätigung); wegfallende Termindaten werden genannt.
+ */
+export interface ArtwechselFolgen {
+  sperre: string | null;
+  /** Aufgaben, deren Vorgänger-Verweis auf diese Aufgabe entfernt wird */
+  nachfolger: Aufgabe[];
+  /** Klartext der wegfallenden Angaben */
+  entfaellt: string[];
+}
+
+export function artwechselFolgen(alt: Aufgabe, neuArt: AufgabeArt, alle: readonly Aufgabe[]): ArtwechselFolgen {
+  const f: ArtwechselFolgen = { sperre: null, nachfolger: [], entfaellt: [] };
+  if (alt.art === neuArt) return f;
+  if (alt.art === 'phase' && alle.some((x) => x.parentId === alt.id)) {
+    f.sperre = 'Phase enthält noch Aufgaben – Art kann nicht geändert werden';
+    return f;
+  }
+  const bleibtVorgaenger = neuArt === 'vorgang' || neuArt === 'meilenstein';
+  if (!bleibtVorgaenger) f.nachfolger = alle.filter((x) => x.id !== alt.id && (x.vorgaenger ?? []).includes(alt.id));
+  if (alt.art === 'vorgang') f.entfaellt.push('Start, Ende und % erledigt');
+  if (alt.art === 'meilenstein') f.entfaellt.push('Datum');
+  if (alt.art === 'pendenz' && alt.faelligAm) f.entfaellt.push('fällig am');
+  if (alt.art === 'pendenz' && alt.bezugAufgabeId) f.entfaellt.push('Bezug auf Aufgabe');
+  if (!bleibtVorgaenger && alt.vorgaenger?.length) f.entfaellt.push('eigene Vorgänger');
+  return f;
+}
+
+/** Entfernt die Vorgänger-Verweise auf id bei den genannten Aufgaben. */
+export function vorgaengerVerweiseEntfernen(id: string, alle: readonly Aufgabe[], jetzt: string): Aufgabe[] {
+  return alle.map((x) => ((x.vorgaenger ?? []).includes(id) ? { ...x, vorgaenger: x.vorgaenger!.filter((v) => v !== id), geaendert: jetzt } : x));
+}
+
 /** Aufgaben mit Bezug auf eines der Kostenelemente (Löschschutz über Module). */
 export function aufgabenAufElementen(elementIds: readonly string[], alle: readonly Aufgabe[]): Aufgabe[] {
   const s = new Set(elementIds);

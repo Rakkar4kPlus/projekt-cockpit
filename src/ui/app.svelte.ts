@@ -69,6 +69,10 @@ class AppZustand {
   fokusSchnell = $state(false);
   /** Aufgabenliste soll beim Öffnen die Schnellerfassung Pendenz fokussieren */
   fokusSchnellPlanung = $state(false);
+  /** Aufgaben-Panel hat ungespeicherte Änderungen (Rückfrage vor Verlassen, QA P2 B1/B2) */
+  planungUngespeichert = $state(false);
+  /** Neues Aufgaben-Panel soll den Fokus auf seinen Kopf setzen (QA P2 B7) */
+  fokusAufgabeKopf = false;
   private handle: FileSystemDirectoryHandle | null = null;
   private meldungNr = 0;
 
@@ -352,6 +356,10 @@ class AppZustand {
 
   // ---------------------------------------------------------- Personen & Personalkosten (Phase 3b)
 
+  alleAufgaben(): { projektNr: string; aufgabe: Aufgabe }[] {
+    return (this.stand?.projekte ?? []).flatMap((p) => p.planung.aufgaben.map((aufgabe) => ({ projektNr: p.projekt.projektNr, aufgabe })));
+  }
+
   alleBuchungen(): { projektNr: string; buchung: Personalbuchung }[] {
     return (this.stand?.projekte ?? []).flatMap((p) => p.personal.buchungen.map((buchung) => ({ projektNr: p.projekt.projektNr, buchung })));
   }
@@ -401,7 +409,7 @@ class AppZustand {
     const nichtGeladen = this.stand.warnungen.filter((w) => w.includes('nicht geladen'));
     const sperre = nichtGeladen.length
       ? `Löschen gesperrt: ${nichtGeladen.length} Projekt(e) konnten nicht geladen werden – Buchungen nicht prüfbar. Person stattdessen deaktivieren.`
-      : pruefePersonLoeschen(id, this.alleBuchungen());
+      : pruefePersonLoeschen(id, this.alleBuchungen(), this.alleAufgaben());
     if (sperre) {
       this.melde('fehler', sperre);
       return false;

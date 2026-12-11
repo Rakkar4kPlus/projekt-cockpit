@@ -8,8 +8,8 @@
   import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
   import type { Aufgabe, AufgabeArt, AufgabeStatus as Status } from '../../domain/types';
-  import { heuteIso, parseDatum } from '../../domain/money';
-  import { ART_TEXT, BOARD_ERLEDIGT_TAGE, STATUS_REIHE, STATUS_TEXT, boardSpalten, faelligkeit, istImVerzug } from '../../domain/planung';
+  import { formatDatum, heuteIso, parseDatum } from '../../domain/money';
+  import { ART_TEXT, BOARD_ERLEDIGT_TAGE, STATUS_REIHE, STATUS_TEXT, boardSpalten, faelligkeit, gefaehrdetDurch, istImVerzug, verzug, verzugText } from '../../domain/planung';
   import { statusAendern, wartetAufVorschlaege } from '../planung';
 
   let { pd, gewaehlt, onoeffne }: { pd: ProjektDaten; gewaehlt?: string; onoeffne: (id: string) => void } = $props();
@@ -55,7 +55,7 @@
 
   async function wechsle(a: Aufgabe, s: Status) {
     menuFuer = null;
-    if (s === a.status) return;
+    if (s === a.status) return fokusKarte(a.id);
     if (s === 'wartet') {
       wartetFuer = a;
       wartetText = a.wartetAuf ?? '';
@@ -74,6 +74,26 @@
     wartetFuer = null;
     if (await statusAendern(pd, a, 'wartet', wartetText)) ansage = `${a.nr} nach «Wartet auf» verschoben (${wartetText.trim()})`;
     fokusKarte(a.id);
+  }
+
+  /** Vorgelesener Text der Karte (QA P2 B7): Inhalt statt nur Titel. */
+  function karteText(a: Aufgabe): string {
+    const t = [`${a.nr} ${a.titel}`, ART_TEXT[a.art], STATUS_TEXT[a.status]];
+    if (a.status === 'wartet' && a.wartetAuf) t.push(`wartet auf ${a.wartetAuf}`);
+    const p = a.verantwortlich ? personNach.get(a.verantwortlich) : undefined;
+    if (p) t.push(`verantwortlich ${p.name}`);
+    if (a.status === 'erledigt') {
+      if (a.erledigtAm) t.push(`erledigt ${formatDatum(a.erledigtAm)}`);
+    } else {
+      const f = faelligkeit(a);
+      if (f) t.push(`fällig ${formatDatum(f)}`);
+      const v = verzug(a, heute);
+      if (v) t.push(verzugText(v));
+      const g = gefaehrdetDurch(a, alle, heute);
+      if (g) t.push(`gefährdet, Vorgänger ${g.nr} im Verzug`);
+      if (a.art === 'vorgang') t.push(`${Math.round((a.fortschrittBp ?? 0) / 100)} % erledigt`);
+    }
+    return `${t.join(', ')}. Enter öffnet Details, Umschalt+F10 ändert den Status.`;
   }
 
   function fokusKarte(id: string) {
@@ -177,17 +197,17 @@
       <ul class="karten">
         {#each karten as a (a.id)}
           {@const p = a.verantwortlich ? personNach.get(a.verantwortlich) : undefined}
-          {@const verzug = istImVerzug(a, heute)}
+          {@const imVerzug = istImVerzug(a, heute)}
           <li>
             <div
               class="karte-a"
-              class:rot={verzug}
+              class:rot={imVerzug}
               class:gewaehlt={a.id === gewaehlt}
               class:zieht={gezogen === a.id}
               data-karte={a.id}
               tabindex="0"
               role="button"
-              aria-label="{a.nr} {a.titel}, {STATUS_TEXT[a.status]}. Enter öffnet Details, Umschalt+F10 ändert den Status."
+              aria-label={karteText(a)}
               draggable="true"
               ondragstart={(e) => { gezogen = a.id; e.dataTransfer?.setData('text/plain', a.id); }}
               ondragend={() => { gezogen = null; ueber = null; }}
@@ -252,7 +272,7 @@
     {#if wartetFehler}<p class="fehlertext" role="alert">{wartetFehler}</p>{/if}
   </form>
   {#snippet fuss()}
-    <button class="btn" type="button" onclick={() => (wartetFuer = null)}>Abbrechen</button>
+    <button class="btn" type="button" onclick={() => { const a = wartetFuer; wartetFuer = null; if (a) fokusKarte(a.id); }}>Abbrechen</button>
     <button class="btn btn-primary" type="submit" form="wartet-form">Übernehmen</button>
   {/snippet}
 </Dialog>

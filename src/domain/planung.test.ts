@@ -294,3 +294,21 @@ describe('Testdaten Planung', () => {
     }
   });
 });
+
+describe('Artwechsel (QA P2 B3)', () => {
+  it('Phase mit Kindern gesperrt, Nachfolger verlieren Verweis', async () => {
+    const { artwechselFolgen, vorgaengerVerweiseEntfernen } = await import('./planung');
+    const P = a('P', { art: 'phase' });
+    const A = vg('A', '2026-12-14', '2026-12-18', { parentId: 'P' });
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A'] });
+    expect(artwechselFolgen(P, 'pendenz', [P, A, B]).sperre).toMatch(/Phase enthält/);
+    const f = artwechselFolgen(A, 'pendenz', [P, A, B]);
+    expect(f.nachfolger.map((x) => x.id)).toEqual(['B']);
+    expect(f.entfaellt).toEqual(['Start, Ende und % erledigt']);
+    expect(artwechselFolgen(A, 'meilenstein', [P, A, B]).nachfolger).toEqual([]);
+    expect(artwechselFolgen(A, 'vorgang', [P, A, B])).toEqual({ sperre: null, nachfolger: [], entfaellt: [] });
+    const r = vorgaengerVerweiseEntfernen('A', [P, A, B], 'T');
+    expect(r[2]!.vorgaenger).toEqual([]);
+    expect(r[0]).toBe(P);
+  });
+});

@@ -1,35 +1,63 @@
 // Planung (Modul 2): Schreibaktionen der Oberfläche. Logik in src/domain/planung.ts, Speichern über app.planungSchreiben.
 import { app } from './app.svelte';
 import type { ProjektDaten } from '../storage/repository';
-import type { Aufgabe, AufgabeStatus } from '../domain/types';
-import { aufgabeDiff, aufgabeEntfernen, bereinige, loeschFolgen, pruefeAufgabe, STATUS_TEXT, statusSetzen, type AufgabePruefung } from '../domain/planung';
+import type { Aufgabe, AufgabeStatus, ProtokollEintrag } from '../domain/types';
+import { artwechselFolgen, aufgabeDiff, aufgabeEntfernen, bereinige, vorgaengerVerweiseEntfernen, loeschFolgen, pruefeAufgabe, ART_TEXT, STATUS_TEXT, statusSetzen, type AufgabePruefung } from '../domain/planung';
 import { heuteIso, zeitstempel } from '../domain/money';
 
 export function kontext(pd: ProjektDaten, alle: readonly Aufgabe[] = pd.planung.aufgaben) {
   return { alle, personen: app.stand?.personen.personen ?? [], elemente: pd.projekt.elemente };
 }
 
-export function pruefe(pd: ProjektDaten, a: Aufgabe): AufgabePruefung {
-  return pruefeAufgabe(a, kontext(pd));
+/** Prüfung wie beim Speichern: bereinigt (artfremde Felder weg), Artwechsel-Folgen berücksichtigt. */
+export function pruefe(pd: ProjektDaten, roh: Aufgabe): AufgabePruefung {
+  const a = bereinige(roh);
+  const alt = pd.planung.aufgaben.find((x) => x.id === a.id);
+  const basis = alt && alt.art !== a.art && artwechselFolgen(alt, a.art, pd.planung.aufgaben).nachfolger.length
+    ? vorgaengerVerweiseEntfernen(a.id, pd.planung.aufgaben, '')
+    : pd.planung.aufgaben;
+  return pruefeAufgabe(a, kontext(pd, basis));
 }
 
-/** Neu oder geändert. Fehler blockieren; Warnungen muss der Aufrufer vorher bestätigt haben (G1). */
+/**
+ * Neu oder geändert. Fehler blockieren; Warnungen muss der Aufrufer vorher bestätigt haben (G1).
+ * Artwechsel (QA P2 B3): Sperre bzw. Rückfrage; Vorgänger-Verweise der Nachfolger werden entfernt und protokolliert.
+ */
 export async function aufgabeSpeichern(pd: ProjektDaten, roh: Aufgabe, bestaetigteWarnungen: string[] = []): Promise<boolean> {
   const jetzt = zeitstempel();
   const alt = pd.planung.aufgaben.find((x) => x.id === roh.id);
   const a = bereinige({ ...roh, geaendert: jetzt, ...(alt ? { erstellt: alt.erstellt } : {}) });
-  const p = pruefe(pd, a);
+  let basis = pd.planung.aufgaben;
+  let folgeEintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[] = [];
+  if (alt && alt.art !== a.art) {
+    const f = artwechselFolgen(alt, a.art, basis);
+    if (f.sperre) {
+      app.melde('fehler', f.sperre);
+      return false;
+    }
+    const teile = [
+      ...(f.entfaellt.length ? [`Es entfallen: ${f.entfaellt.join(', ')}.`] : []),
+      ...(f.nachfolger.length ? [`Der Vorgänger-Verweis wird entfernt bei: ${f.nachfolger.map((x) => x.nr).join(', ')}.`] : []),
+    ];
+    if (teile.length && !confirm(`Art von «${alt.nr}» ändern: ${ART_TEXT[alt.art]} → ${ART_TEXT[a.art]}?\n\n${teile.join('\n')}`)) return false;
+    if (f.nachfolger.length) {
+      basis = vorgaengerVerweiseEntfernen(a.id, basis, jetzt);
+      const nachId = new Map(basis.map((x) => [x.id, x]));
+      folgeEintraege = f.nachfolger.map((n) => ({ objekt: 'aufgabe' as const, objektId: n.id, aktion: 'geaendert' as const, ...aufgabeDiff(n, nachId.get(n.id)!) }));
+    }
+  }
+  const p = pruefeAufgabe(a, kontext(pd, basis));
   if (p.fehler.length) {
     app.melde('fehler', p.fehler.join(' · '));
     return false;
   }
-  const liste = alt ? pd.planung.aufgaben.map((x) => (x.id === a.id ? a : x)) : [...pd.planung.aufgaben, a];
+  if (alt && !folgeEintraege.length && JSON.stringify(aufgabeDiff(alt, a).neu) === '{}') return true; // nichts geändert
+  const liste = alt ? basis.map((x) => (x.id === a.id ? a : x)) : [...basis, a];
   const warn = bestaetigteWarnungen.length ? { bestaetigteWarnungen } : {};
   const eintrag = alt
     ? { objekt: 'aufgabe' as const, objektId: a.id, aktion: 'geaendert' as const, ...aufgabeDiff(alt, a), ...warn }
     : { objekt: 'aufgabe' as const, objektId: a.id, aktion: 'erstellt' as const, neu: a, ...warn };
-  if (alt && JSON.stringify(aufgabeDiff(alt, a).neu) === '{}') return true; // nichts geändert
-  return app.planungSchreiben(pd.ordner, liste, [eintrag], `${alt ? 'Gespeichert' : 'Angelegt'}: ${a.nr} ${a.titel}`);
+  return app.planungSchreiben(pd.ordner, liste, [eintrag, ...folgeEintraege], `${alt ? 'Gespeichert' : 'Angelegt'}: ${a.nr} ${a.titel}`);
 }
 
 /** Statuswechsel (T9). «Wartet auf» ist Pflicht (N5) – der Aufrufer fragt es vorher ab. */

@@ -112,7 +112,7 @@
   async function loeschen() {
     const p = personen.find((x) => x.id === id);
     if (!p) return;
-    const sperre = pruefePersonLoeschen(p.id, buchungen);
+    const sperre = pruefePersonLoeschen(p.id, buchungen, app.alleAufgaben());
     if (sperre) return void (fehler = [sperre]);
     if (!confirm(`${p.name} löschen?`)) return;
     if (await app.personLoeschen(p.id)) offen = false;

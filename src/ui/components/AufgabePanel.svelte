@@ -2,6 +2,7 @@
   // Detail-Panel einer Aufgabe (Planung P2): bearbeiten, neu anlegen, löschen. Gleiches Muster wie das Element-Panel.
   import Icon from './Icon.svelte';
   import AufgabeStatus from './AufgabeStatus.svelte';
+  import { untrack } from 'svelte';
   import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
   import type { Aufgabe, AufgabeArt, AufgabeStatus as Status } from '../../domain/types';
@@ -62,16 +63,79 @@
   let warnungen = $state<string[]>([]);
   let bestaetigt = '';
   let laeuft = $state(false);
-  let geladenFuer = '';
+  let geladenFuer: unknown = '';
+  let eigeneSpeicherung = false;
   let nrManuell = false;
   let titelFeld: HTMLInputElement | undefined = $state();
+  let kopfEl: HTMLElement | undefined = $state();
 
   const dt = (iso?: string | null) => (iso ? formatDatum(iso) : '');
 
+  // ---- Laden, ungespeicherte Änderungen (QA P2 B1/B2), verwaiste Verweise (B4/B5)
+  type Form = Record<'nr' | 'titel' | 'art' | 'parentId' | 'verantwortlich' | 'status' | 'wartetAuf' | 'start' | 'ende' | 'datum' | 'faelligAm' | 'fortschritt' | 'elementId' | 'bezugAufgabeId' | 'quelle' | 'notiz' | 'erledigtAm' | 'vorgaenger', string>;
+  const STATUSFELDER = ['status', 'wartetAuf', 'erledigtAm', 'fortschritt'] as const;
+
+  function formVon(x: Aufgabe): Form {
+    return {
+      nr: x.nr, titel: x.titel, art: x.art, parentId: x.parentId ?? '', verantwortlich: x.verantwortlich ?? '', status: x.status,
+      wartetAuf: x.wartetAuf ?? '', start: dt(x.start), ende: dt(x.ende), datum: dt(x.datum), faelligAm: dt(x.faelligAm),
+      fortschritt: x.fortschrittBp !== undefined ? String(Math.round(x.fortschrittBp / 100)) : '0',
+      elementId: x.elementId ?? '', bezugAufgabeId: x.bezugAufgabeId ?? '', quelle: x.quelle ?? '', notiz: x.notiz ?? '',
+      erledigtAm: dt(x.erledigtAm), vorgaenger: (x.vorgaenger ?? []).join(','),
+    };
+  }
+  function formJetzt(): Form {
+    return { nr, titel, art, parentId, verantwortlich, status, wartetAuf, start, ende, datum, faelligAm, fortschritt, elementId, bezugAufgabeId, quelle, notiz, erledigtAm, vorgaenger: vorgaenger.join(',') };
+  }
+  function setze(f: Partial<Form>) {
+    if (f.nr !== undefined) nr = f.nr;
+    if (f.titel !== undefined) titel = f.titel;
+    if (f.art !== undefined) art = f.art as AufgabeArt;
+    if (f.parentId !== undefined) parentId = f.parentId;
+    if (f.verantwortlich !== undefined) verantwortlich = f.verantwortlich;
+    if (f.status !== undefined) status = f.status as Status;
+    if (f.wartetAuf !== undefined) wartetAuf = f.wartetAuf;
+    if (f.start !== undefined) start = f.start;
+    if (f.ende !== undefined) ende = f.ende;
+    if (f.datum !== undefined) datum = f.datum;
+    if (f.faelligAm !== undefined) faelligAm = f.faelligAm;
+    if (f.fortschritt !== undefined) fortschritt = f.fortschritt;
+    if (f.elementId !== undefined) elementId = f.elementId;
+    if (f.bezugAufgabeId !== undefined) bezugAufgabeId = f.bezugAufgabeId;
+    if (f.quelle !== undefined) quelle = f.quelle;
+    if (f.notiz !== undefined) notiz = f.notiz;
+    if (f.erledigtAm !== undefined) erledigtAm = f.erledigtAm;
+    if (f.vorgaenger !== undefined) vorgaenger = f.vorgaenger ? f.vorgaenger.split(',') : [];
+  }
+  /** Verweise auf Gelöschtes im Formular leeren und melden (Datei bleibt bis zum Speichern unverändert). */
+  function bereinigeVerweise(f: Form): { form: Form; hinweise: string[] } {
+    const h: string[] = [];
+    const n = { ...f };
+    if (n.verantwortlich && !personen.some((p) => p.id === n.verantwortlich)) (n.verantwortlich = ''), h.push('verantwortliche Person');
+    if (n.elementId && !pd.projekt.elemente.some((e) => e.id === n.elementId)) (n.elementId = ''), h.push('Kostenelement');
+    if (n.bezugAufgabeId && !alle.some((x) => x.id === n.bezugAufgabeId)) (n.bezugAufgabeId = ''), h.push('Bezugsaufgabe');
+    if (n.parentId && !alle.some((x) => x.id === n.parentId && x.art === 'phase')) (n.parentId = ''), h.push('Phase');
+    const vg = n.vorgaenger ? n.vorgaenger.split(',') : [];
+    const ok = vg.filter((id) => alle.some((x) => x.id === id && (x.art === 'vorgang' || x.art === 'meilenstein')));
+    if (ok.length !== vg.length) (n.vorgaenger = ok.join(',')), h.push('Vorgänger');
+    return { form: n, hinweise: h };
+  }
+
+  let geladen = $state.raw<Form | null>(null);
+  let verwaist = $state<string[]>([]);
+  const ungespeichert = $derived(neu ? titel.trim() !== '' : !!geladen && JSON.stringify(formJetzt()) !== JSON.stringify(geladen));
+
+  $effect(() => {
+    app.planungUngespeichert = ungespeichert;
+  });
+  $effect(() => () => (app.planungUngespeichert = false));
+
   $effect(() => {
     const x = a;
-    const schluessel = neu ? `neu|${neuArt}` : x ? `${x.id}|${x.geaendert}` : '';
+    // Objektreferenz statt Zeitstempel (sekundengenau): jede Änderung ersetzt das Objekt
+    const schluessel: unknown = neu ? `neu|${neuArt}` : (x ?? '');
     if (schluessel === geladenFuer) return;
+    const gleicheAufgabe = !!x && typeof geladenFuer === 'object' && (geladenFuer as Aufgabe).id === x.id;
     geladenFuer = schluessel;
     fehler = [];
     warnungen = [];
@@ -86,30 +150,41 @@
       start = ende = datum = faelligAm = '';
       fortschritt = '0';
       vorgaenger = [];
+      geladen = null;
       queueMicrotask(() => titelFeld?.focus());
       return;
     }
     if (!x) return;
-    nr = x.nr;
+    const roh = formVon(x);
+    const jetzt = untrack(formJetzt);
+    // B1: Aufgabe wurde ausserhalb des Formulars geändert (z. B. Status im Board), Formular hat eigene Änderungen
+    if (gleicheAufgabe && !eigeneSpeicherung && geladen && JSON.stringify(jetzt) !== JSON.stringify(geladen) && JSON.stringify(jetzt) !== JSON.stringify(roh)) {
+      const neuStatus: Partial<Form> = {};
+      for (const k of STATUSFELDER) neuStatus[k] = roh[k];
+      setze(neuStatus);
+      geladen = roh;
+      app.melde('info', `${x.nr}: Status von aussen geändert und übernommen – Ihre übrigen Änderungen sind noch nicht gespeichert.`);
+      return;
+    }
+    eigeneSpeicherung = false;
     nrManuell = true;
-    titel = x.titel;
-    art = x.art;
-    parentId = x.parentId ?? '';
-    verantwortlich = x.verantwortlich ?? '';
-    status = x.status;
-    wartetAuf = x.wartetAuf ?? '';
-    start = dt(x.start);
-    ende = dt(x.ende);
-    datum = dt(x.datum);
-    faelligAm = dt(x.faelligAm);
-    fortschritt = x.fortschrittBp !== undefined ? String(Math.round(x.fortschrittBp / 100)) : '0';
-    elementId = x.elementId ?? '';
-    bezugAufgabeId = x.bezugAufgabeId ?? '';
-    quelle = x.quelle ?? '';
-    notiz = x.notiz ?? '';
-    erledigtAm = dt(x.erledigtAm);
-    vorgaenger = [...(x.vorgaenger ?? [])];
+    const b = bereinigeVerweise(roh);
+    setze(b.form);
+    verwaist = b.hinweise;
+    geladen = roh;
+    if (app.fokusAufgabeKopf) {
+      app.fokusAufgabeKopf = false;
+      queueMicrotask(() => kopfEl?.focus());
+    }
   });
+
+  /** Schliessen mit Rückfrage bei ungespeicherten Änderungen (B2). */
+  export function darfVerlassen(): boolean {
+    return !ungespeichert || confirm('Ungespeicherte Änderungen an der Aufgabe verwerfen?');
+  }
+  function schliessen() {
+    if (darfVerlassen()) onschliessen();
+  }
 
   /** N2: Vorschlag folgt Art/Phase, solange der Nutzer die Nr. nicht selbst geändert hat. */
   function vorschlagNachfuehren() {
@@ -142,10 +217,10 @@
       verantwortlich,
       status,
       wartetAuf,
-      start: datumWert(start, 'Start', f),
-      ende: datumWert(ende, 'Ende', f),
-      datum: datumWert(datum, 'Datum', f),
-      faelligAm: datumWert(faelligAm, 'Fällig am', f),
+      start: art === 'vorgang' ? datumWert(start, 'Start', f) : undefined,
+      ende: art === 'vorgang' ? datumWert(ende, 'Ende', f) : undefined,
+      datum: art === 'meilenstein' ? datumWert(datum, 'Datum', f) : undefined,
+      faelligAm: art === 'pendenz' ? datumWert(faelligAm, 'Fällig am', f) : undefined,
       ...(fortschrittBp !== undefined ? { fortschrittBp } : {}),
       elementId,
       bezugAufgabeId,
@@ -181,18 +256,27 @@
       return;
     }
     laeuft = true;
+    eigeneSpeicherung = true; // eigenes Speichern lädt das Formular vollständig neu (kein Zusammenführen)
     const ok = await aufgabeSpeichern(pd, x, p.warnungen);
+    eigeneSpeicherung = false;
     laeuft = false;
     if (ok) {
       warnungen = [];
       bestaetigt = '';
-      if (neu) ongeoeffnet?.(x.id);
+      if (neu) {
+        app.fokusAufgabeKopf = true; // B7: Fokus auf den Kopf des neuen Panels
+        app.planungUngespeichert = false;
+        ongeoeffnet?.(x.id);
+      }
     }
   }
 
   async function loeschen() {
     if (!a) return;
-    if (await aufgabeLoeschen(pd, a.id)) onschliessen();
+    if (await aufgabeLoeschen(pd, a.id)) {
+      app.planungUngespeichert = false;
+      onschliessen();
+    }
   }
 
   // ---- abgeleitete Anzeigen
@@ -227,7 +311,7 @@
           {#if phaseName}<span>Phase {phaseName.nr} {phaseName.titel}</span>{/if}
           {#if a.quelle}<span>· {a.quelle}</span>{/if}
         </div>
-        <h2>{a.titel}</h2>
+        <h2 tabindex="-1" bind:this={kopfEl}>{a.titel}</h2>
         <AufgabeStatus status={a.status} wartetAuf={a.wartetAuf} />
       {:else if neu}
         <h2>Neue {ART_TEXT[art]}</h2>
@@ -235,7 +319,7 @@
         <h2>Aufgabe nicht gefunden</h2>
       {/if}
     </div>
-    <button class="schliessen" onclick={onschliessen} aria-label="Details schliessen"><Icon name="x" /></button>
+    <button class="schliessen" onclick={schliessen} aria-label="Details schliessen"><Icon name="x" /></button>
   </div>
 
   {#if a && v && v.art !== 'heute'}
@@ -248,6 +332,10 @@
     </div>
   {:else if gefaehrdet}
     <div class="banner banner-warn ban" role="status"><Icon name="alert" /><div><strong>gefährdet</strong>: Vorgänger {gefaehrdet.nr} {gefaehrdet.titel} ist im Verzug.</div></div>
+  {/if}
+
+  {#if verwaist.length}
+    <div class="banner banner-warn ban" role="status"><Icon name="alert" /><div>Verweis auf gelöschte Daten entfernt: {verwaist.join(', ')}. Bitte prüfen und speichern.</div></div>
   {/if}
 
   {#if neu || a}
@@ -380,7 +468,7 @@
                 {@const g = gefaehrdetDurch(x, alle, heute)}
                 <li>
                   {#if x.art === 'meilenstein'}<Icon name="diamond" size={12} />{:else}<Icon name="chevronRight" size={13} />{/if}
-                  <button type="button" class="btn-link mono" onclick={() => ongeoeffnet?.(x.id)}>{x.nr}</button> <span class="t">{x.titel}</span>
+                  <button type="button" class="btn-link mono" onclick={() => darfVerlassen() && ongeoeffnet?.(x.id)}>{x.nr}</button> <span class="t">{x.titel}</span>
                   <span class="muted">· {dt(x.art === 'vorgang' ? x.start : x.datum)}</span>
                   {#if g}<span class="gef"><Icon name="alert" size={12} /> gefährdet</span>{/if}
                 </li>
@@ -395,7 +483,7 @@
           <h3>Pendenzen dazu</h3>
           <ul class="bez">
             {#each pendenzenDazu as x (x.id)}
-              <li><button type="button" class="btn-link mono" onclick={() => ongeoeffnet?.(x.id)}>{x.nr}</button> <span class="t">{x.titel}</span> <AufgabeStatus status={x.status} /></li>
+              <li><button type="button" class="btn-link mono" onclick={() => darfVerlassen() && ongeoeffnet?.(x.id)}>{x.nr}</button> <span class="t">{x.titel}</span> <AufgabeStatus status={x.status} /></li>
             {/each}
           </ul>
         </section>
@@ -406,6 +494,7 @@
       </section>
 
       <div class="fuss">
+        {#if ungespeichert && !neu}<p class="hinweis">Ungespeicherte Änderungen</p>{/if}
         {#if fehler.length}<div role="alert">{#each fehler as f (f)}<p class="fehlertext">{f}</p>{/each}</div>{/if}
         {#if warnungen.length}
           <div role="alert">
@@ -415,7 +504,7 @@
         {/if}
         <div class="knoepfe">
           <button class="btn btn-primary" type="submit" disabled={laeuft}>{warnungen.length ? 'Trotzdem speichern' : neu ? 'Anlegen' : 'Speichern'}</button>
-          <button class="btn" type="button" onclick={onschliessen}>Schliessen</button>
+          <button class="btn" type="button" onclick={schliessen}>Schliessen</button>
           {#if a}<button class="btn btn-danger loesch" type="button" onclick={loeschen}><Icon name="trash" size={14} /> Löschen</button>{/if}
         </div>
         {#if a}<p class="hinweis">Erstellt {dt(a.erstellt.slice(0, 10))} · geändert {dt(a.geaendert.slice(0, 10))} · Verlauf im <a href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'protokoll' })}>Protokoll</a></p>{/if}

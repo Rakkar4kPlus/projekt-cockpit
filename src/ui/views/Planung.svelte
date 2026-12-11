@@ -37,15 +37,34 @@
   function route(t: PlanungTab, auf?: string): Route {
     return { seite: 'projekt', ordner: pd.ordner, ansicht: 'planung', planTab: t, ...(auf ? { aufgabe: auf } : {}) };
   }
+  /** QA P2 B1/B2: Panel mit ungespeicherten Änderungen nur nach Rückfrage verlassen. */
+  function darfWechseln(): boolean {
+    return !app.planungUngespeichert || confirm('Ungespeicherte Änderungen an der Aufgabe verwerfen?');
+  }
   function oeffne(id: string | null) {
+    if (id === aufgabe) return;
+    if (!darfWechseln()) return;
+    app.planungUngespeichert = false;
     const r = route(aktiv, id ?? undefined);
     // Panel-Wechsel ohne neuen Verlaufseintrag, Öffnen aus der Liste mit (Zurück schliesst)
     if (aufgabe && id) app.ersetze(r);
     else app.gehe(r);
   }
   function neu(art: AufgabeArt) {
+    if (!darfWechseln()) return;
+    app.planungUngespeichert = false;
     neuArt = art;
     app.gehe(route(aktiv, 'neu'));
+  }
+
+  /** Panel zu: Fokus zurück auf Karte bzw. Zeile der Aufgabe, sonst auf das Register (QA P2 B7). */
+  function schliessen() {
+    const id = aufgabe;
+    app.ersetze(route(aktiv));
+    setTimeout(() => {
+      const ziel = id ? document.querySelector<HTMLElement>(`[data-karte="${CSS.escape(id)}"], [data-zeile="${CSS.escape(id)}"]`) : null;
+      (ziel ?? document.querySelector<HTMLElement>('.register a.aktiv'))?.focus();
+    });
   }
 
   const tabs: { id: PlanungTab; text: string }[] = [
@@ -65,7 +84,7 @@
 <div class="planungskopf">
   <nav class="register" aria-label="Planung">
     {#each tabs as t (t.id)}
-      <a href={routeZuHash(route(t.id))} class:aktiv={t.id === aktiv} aria-current={t.id === aktiv ? 'page' : undefined}>
+      <a href={routeZuHash(route(t.id))} onclick={(e) => { if (!darfWechseln()) e.preventDefault(); else app.planungUngespeichert = false; }} class:aktiv={t.id === aktiv} aria-current={t.id === aktiv ? 'page' : undefined}>
         {t.text}{#if t.id === 'aufgaben'}<span class="anz">{aufgaben.length}</span>{/if}
       </a>
     {/each}
@@ -95,7 +114,7 @@
   </div>
   {#if aufgabe}
     {#key aufgabe}
-      <AufgabePanel {pd} aufgabeId={aufgabe} {neuArt} onschliessen={() => app.ersetze(route(aktiv))} ongeoeffnet={(id) => app.ersetze(route(aktiv, id))} />
+      <AufgabePanel {pd} aufgabeId={aufgabe} {neuArt} onschliessen={schliessen} ongeoeffnet={(id) => app.ersetze(route(aktiv, id))} />
     {/key}
   {/if}
 </div>

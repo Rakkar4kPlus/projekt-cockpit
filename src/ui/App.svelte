@@ -39,6 +39,8 @@
     // QA B2: nie aus einem Formular heraus (z. B. Typ-Knopf im Belegformular) und nicht im offenen Beleg – sonst gehen Eingaben verloren
     if (t?.closest('form, [role="radiogroup"]')) return;
     if (r.seite === 'projekt' && r.beleg && e.key !== '/' && e.key !== '?') return;
+    // QA P2 B2: bei offenem Aufgaben-Panel keine Navigation per Taste (Eingaben gingen verloren)
+    if (r.seite === 'projekt' && r.ansicht === 'planung' && r.aufgabe && e.key !== '/') return;
     const o = r.seite === 'projekt' ? r.ordner : app.letzterOrdner;
     const projekt = (ansicht: 'cockpit' | 'baum') => o && app.gehe({ seite: 'projekt', ordner: o, ansicht });
     switch (e.key) {

@@ -203,6 +203,17 @@
     if (!confirm(text)) return;
     const bezug = aufgabenBezug;
     const tbIds = tb.map((x) => x.id);
+    // QA P2 B5: zuerst den Bezug in planung.json entfernen – scheitert das, bleibt das Element bestehen
+    // (nie ein Verweis ins Leere). Scheitert danach das Löschen, fehlt nur der Bezug (protokolliert).
+    if (bezug.length) {
+      const jetzt = zeitstempel();
+      const ok1 = await app.planungSchreiben(
+        pd.ordner,
+        elementBezugEntfernen(tbIds, pd.planung.aufgaben, jetzt),
+        bezug.map((a) => ({ objekt: 'aufgabe' as const, objektId: a.id, aktion: 'geaendert' as const, alt: { elementId: a.elementId }, neu: { elementId: null } })),
+      );
+      if (!ok1) return;
+    }
     let geloescht: unknown[] = [];
     const parent = e.parentId;
     const ok = await app.aendereProjekt(
@@ -215,16 +226,7 @@
       () => [{ objekt: 'element', objektId: elementId, aktion: 'geloescht', alt: geloescht }],
       'Element gelöscht',
     );
-    if (ok && bezug.length) {
-      // Löschschutz über Module (05-planung.md §2): Bezug entfernen und protokollieren
-      const jetzt = zeitstempel();
-      const neu = elementBezugEntfernen(tbIds, app.stand?.projekte.find((p) => p.ordner === pd.ordner)?.planung.aufgaben ?? [], jetzt);
-      await app.planungSchreiben(
-        pd.ordner,
-        neu,
-        bezug.map((a) => ({ objekt: 'aufgabe' as const, objektId: a.id, aktion: 'geaendert' as const, alt: { elementId: a.elementId }, neu: { elementId: null } })),
-      );
-    }
+    if (!ok && bezug.length) app.melde('info', `Element nicht gelöscht; der Aufgabenbezug (${bezug.map((a) => a.nr).join(', ')}) wurde bereits entfernt.`);
     if (ok) {
       const parentWirdBlatt = parent !== null && (idx.kinder.get(parent)?.length ?? 0) === 1;
       if (parentWirdBlatt)

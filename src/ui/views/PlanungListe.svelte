@@ -198,7 +198,7 @@
         <tr class:gewaehlt={a.id === gewaehlt} class:erledigt={a.status === 'erledigt'} onclick={() => onoeffne(a.id)}>
           <td class="mono nr">{a.nr}</td>
           <td class="titel">
-            <button class="zeilenlink" onclick={(e) => { e.stopPropagation(); onoeffne(a.id); }}>{a.titel}</button>
+            <button class="zeilenlink" data-zeile={a.id} onclick={(e) => { e.stopPropagation(); onoeffne(a.id); }}>{a.titel}</button>
             {#if a.art === 'vorgang'}<span class="muted klein">· {Math.round((a.fortschrittBp ?? 0) / 100)} %</span>{/if}
           </td>
           <td><span class="art art-{a.art}">{#if a.art === 'meilenstein'}<Icon name="diamond" size={10} />{/if}{ART_TEXT[a.art]}</span></td>

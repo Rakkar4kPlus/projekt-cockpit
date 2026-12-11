@@ -6,7 +6,7 @@
 import { BP_100, divRound, formatBetrag, formatProzentBp, summe, type Rp } from './money';
 import { baueIndex, effektiverStatus } from './struktur';
 import { berechneKennzahlen } from './kennzahlen';
-import type { Beleg, Config, Element, Person, Personalbuchung, Stundensatz } from './types';
+import type { Aufgabe, Beleg, Config, Element, Person, Personalbuchung, Stundensatz } from './types';
 
 /** Obergrenze Sollstunden/Monat bei 100 % (1/100 h): 300 h – Tippfehler-Schutz. */
 export const SOLLSTUNDEN_MAX = 30_000;
@@ -112,12 +112,23 @@ export function pruefePerson(p: Person, alle: readonly Person[]): PersonPruefung
   return { fehler, warnungen };
 }
 
-/** Person löschen nur ohne Buchungen (in allen Projekten); sonst deaktivieren. */
-export function pruefePersonLoeschen(personId: string, alle: readonly { projektNr: string; buchung: Personalbuchung }[]): string | null {
+/** Person löschen nur ohne Buchungen und ohne Aufgaben (in allen Projekten); sonst deaktivieren (QA P2 B4). */
+export function pruefePersonLoeschen(
+  personId: string,
+  alle: readonly { projektNr: string; buchung: Personalbuchung }[],
+  aufgaben: readonly { projektNr: string; aufgabe: Pick<Aufgabe, 'nr' | 'verantwortlich'> }[] = [],
+): string | null {
   const b = alle.filter((x) => x.buchung.personId === personId);
-  if (!b.length) return null;
-  const projekte = [...new Set(b.map((x) => x.projektNr))].join(', ');
-  return `Person hat ${b.length} Personalkosten-Buchung(en) (Projekt ${projekte}) – nicht löschbar, stattdessen deaktivieren`;
+  if (b.length) {
+    const projekte = [...new Set(b.map((x) => x.projektNr))].join(', ');
+    return `Person hat ${b.length} Personalkosten-Buchung(en) (Projekt ${projekte}) – nicht löschbar, stattdessen deaktivieren`;
+  }
+  const a = aufgaben.filter((x) => x.aufgabe.verantwortlich === personId);
+  if (a.length) {
+    const liste = a.slice(0, 5).map((x) => `${x.projektNr} ${x.aufgabe.nr}`).join(', ') + (a.length > 5 ? ' …' : '');
+    return `Person ist für ${a.length} Aufgabe(n) verantwortlich (${liste}) – nicht löschbar, stattdessen deaktivieren`;
+  }
+  return null;
 }
 
 // ------------------------------------------------------------------ Buchung bilden und prüfen
