@@ -1,10 +1,11 @@
 <script lang="ts">
   // Belegerfassung/-bearbeitung: links PDF-Vorschau, rechts Formular.
   // Vorschläge aus dem PDF sind gelb markiert («bitte prüfen») und müssen bestätigt werden (einzeln oder «Alle geprüft»).
+  import { projektPfad } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import PdfVorschau from '../components/PdfVorschau.svelte';
   import Icon from '../components/Icon.svelte';
-  import { app } from '../app.svelte';
+  import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
   import type { Beleg, BelegTyp, Lieferant, Waehrung } from '../../domain/types';
   import type { BelegFeld, BelegVorschlag } from '../../extract/types';
@@ -36,6 +37,7 @@
   } from '../../domain/money';
 
   let { pd, belegId }: { pd: ProjektDaten; belegId?: string } = $props();
+  const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   const bestehend = $derived(belegId && belegId !== 'neu' ? pd.belege.belege.find((b) => b.id === belegId) : undefined);
   const idx = $derived(baueIndex(pd.projekt.elemente));
@@ -526,7 +528,7 @@
 {/snippet}
 
 <Seitenkopf
-  pfad={['Cockpit', pd.projekt.projektNr, 'Belege', bestehend ? bestehend.belegNr : 'Erfassen']}
+  pfad={projektPfad(pp, 'kosten', { text: 'Belege', href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' }) })}
   titel={bestehend ? `${TYP_TEXT[bestehend.typ]} ${bestehend.belegNr}` : 'Beleg erfassen'}
   testdaten={bestehend?.testdaten}
 >

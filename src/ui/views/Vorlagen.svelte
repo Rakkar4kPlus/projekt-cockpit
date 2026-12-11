@@ -1,6 +1,5 @@
 <script lang="ts">
-  // Vorlagen: vorhandene Kostenstruktur-Vorlagen ansehen; aktuelles Projekt als Vorlage speichern.
-  import Seitenkopf from '../components/Seitenkopf.svelte';
+  // Einstellungen › Vorlagen (K1): vorhandene Kostenstruktur-Vorlagen ansehen; aktuelles Projekt als Vorlage speichern.
   import Icon from '../components/Icon.svelte';
   import { app } from '../app.svelte';
   import { baueIndex } from '../../domain/struktur';
@@ -12,7 +11,7 @@
   let fehler = $state('');
 
   const vorlagen = $derived(app.stand?.vorlagen ?? []);
-  const aktiv = $derived(vorlagen.find((v) => v.name === gewaehlt) ?? vorlagen[0]);
+  const aktiv = $derived(vorlagen.find((v) => v.name === gewaehlt) ?? vorlagen.find((v) => v.name === app.config?.standardVorlage) ?? vorlagen[0]);
   const zeilen = $derived.by(() => {
     if (!aktiv) return [];
     const idx = baueIndex(aktiv.elemente);
@@ -33,13 +32,11 @@
   }
 </script>
 
-<Seitenkopf pfad={['Cockpit', 'Vorlagen']} titel="Vorlagen Kostenstruktur" />
-
 <div class="raster">
   <section class="karte">
     <div class="karte-kopf">
       <h2>Vorlage</h2>
-      <select bind:value={gewaehlt} aria-label="Vorlage wählen">
+      <select value={aktiv?.name ?? ''} onchange={(e) => (gewaehlt = e.currentTarget.value)} aria-label="Vorlage wählen">
         {#each vorlagen as v (v.name)}<option value={v.name}>{v.name}</option>{/each}
       </select>
     </div>

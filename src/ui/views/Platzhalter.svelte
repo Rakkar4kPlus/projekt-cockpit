@@ -1,6 +1,7 @@
 <script lang="ts">
+  import type { Krume } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
-  let { titel, pfad, text }: { titel: string; pfad: string[]; text: string } = $props();
+  let { titel, pfad, text }: { titel: string; pfad: (string | Krume)[]; text: string } = $props();
 </script>
 
 <Seitenkopf {pfad} {titel} />

@@ -1,5 +1,7 @@
 <script lang="ts">
   // Belegliste: Schnellerfassung (eine Zeile), Filter, sortierbare dichte Tabelle.
+  import { projektPfad } from '../navigation';
+  import KostenTabs from '../components/KostenTabs.svelte';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Icon from '../components/Icon.svelte';
   import { app, routeZuHash } from '../app.svelte';
@@ -10,6 +12,7 @@
   import { formatBetrag, formatDatum, formatProzentBp, heuteIso, parseBetrag, parseDatum, summe, zeitstempel } from '../../domain/money';
 
   let { pd }: { pd: ProjektDaten } = $props();
+  const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   const idx = $derived(baueIndex(pd.projekt.elemente));
   const blaetter = $derived(idx.reihenfolge.filter((e) => idx.istBlatt(e.id)));
@@ -207,11 +210,12 @@
   }
 </script>
 
-<Seitenkopf pfad={['Cockpit', pd.projekt.projektNr, 'Belege']} titel="Belege" testdaten={pd.projekt.testdaten}>
+<Seitenkopf pfad={projektPfad(pp, 'kosten')} titel="Belege" testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <a class="btn btn-primary" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: 'neu' })}><Icon name="plus" /> Beleg erfassen (PDF)</a>
   {/snippet}
 </Seitenkopf>
+<KostenTabs {pd} aktiv="belege" />
 
 <form class="karte schnell" onsubmit={schnellBuchen} aria-label="Schnellerfassung">
   <div class="schnell-titel"><strong>Schnellerfassung</strong><span class="hinweis">Rechnung ohne PDF, z. B. Spesen · Enter = buchen</span></div>
@@ -343,6 +347,15 @@
     grid-template-columns: 110px minmax(200px, 1.6fr) minmax(160px, 1.4fr) minmax(130px, 1fr) 110px 125px 85px auto;
     gap: var(--sp-2);
     align-items: end;
+  }
+  /* 1280–1600 px: zwei Zeilen statt Überlauf */
+  @media (max-width: 1600px) {
+    .schnell-zeile {
+      grid-template-columns: 120px minmax(180px, 1.6fr) minmax(160px, 1.4fr) minmax(130px, 1fr);
+    }
+  }
+  td a.mono {
+    white-space: nowrap;
   }
   .filter {
     display: flex;

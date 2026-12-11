@@ -1,91 +1,106 @@
 <script lang="ts">
-  // Seitenleiste im Stil 3D-Druck-Cockpit: Gruppen in Versalien, Zähler-Badges, Fusszeile mit Status.
+  // Seitenleiste (K1/K2): Projekte → Projektblock (Cockpit, Kosten, Planung, Protokoll); Stammdaten; Einstellungen unten.
   import Icon from './Icon.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
   import { vorMinuten } from '../format';
 
-  const pd = $derived(app.aktivesProjekt);
+  /** Ab dieser Anzahl werden in der Leiste nur noch das gewählte Projekt und «Alle Projekte» gezeigt. */
+  const MAX_IN_LEISTE = 6;
+
   const r = $derived(app.route);
+  const projekte = $derived(app.stand?.projekte ?? []);
+  const gewaehlt = $derived(app.aktivesProjekt ?? app.letztesProjekt);
+  const sichtbar = $derived(projekte.length <= MAX_IN_LEISTE ? projekte : projekte.filter((p) => p.ordner === gewaehlt?.ordner));
+  const ansicht = $derived(r.seite === 'projekt' ? r.ansicht : null);
 
   interface Punkt {
     text: string;
     icon: string;
-    route: Route | null;
+    route: Route;
     badge?: number;
     aktiv: boolean;
-    hinweis?: string;
+    geplant?: boolean;
   }
 
-  const projektPunkte = $derived.by((): Punkt[] => {
-    const o = pd?.ordner;
-    const ansicht = r.seite === 'projekt' ? r.ansicht : null;
+  const projektPunkte = (o: string): Punkt[] => {
+    const hier = r.seite === 'projekt' && r.ordner === o;
     return [
-      { text: 'Übersicht', icon: 'grid', route: { seite: 'uebersicht' }, aktiv: r.seite === 'uebersicht', badge: app.stand?.projekte.length },
-      { text: 'Cockpit', icon: 'gauge', route: o ? { seite: 'projekt', ordner: o, ansicht: 'cockpit' } : null, aktiv: ansicht === 'cockpit', hinweis: 'Projekt wählen' },
-      { text: 'Strukturbaum', icon: 'tree', route: o ? { seite: 'projekt', ordner: o, ansicht: 'baum' } : null, aktiv: ansicht === 'baum', hinweis: 'Projekt wählen' },
-      { text: 'Belege', icon: 'doc', route: o ? { seite: 'projekt', ordner: o, ansicht: 'belege' } : null, aktiv: ansicht === 'belege', badge: pd?.belege.belege.length, hinweis: 'Projekt wählen' },
-      { text: 'Personalkosten', icon: 'clock', route: o ? { seite: 'projekt', ordner: o, ansicht: 'personal' } : null, aktiv: ansicht === 'personal', badge: pd?.personal.buchungen.length, hinweis: 'Projekt wählen' },
-      { text: 'Protokoll', icon: 'shield', route: o ? { seite: 'projekt', ordner: o, ansicht: 'protokoll' } : null, aktiv: ansicht === 'protokoll', hinweis: 'Projekt wählen' },
+      { text: 'Cockpit', icon: 'gauge', route: { seite: 'projekt', ordner: o, ansicht: 'cockpit' }, aktiv: hier && ansicht === 'cockpit' },
+      { text: 'Kosten', icon: 'tree', route: { seite: 'projekt', ordner: o, ansicht: 'baum' }, aktiv: hier && (ansicht === 'baum' || ansicht === 'belege' || ansicht === 'personal') },
+      { text: 'Planung', icon: 'calendar', route: { seite: 'projekt', ordner: o, ansicht: 'planung' }, aktiv: hier && ansicht === 'planung', geplant: true },
+      { text: 'Protokoll', icon: 'shield', route: { seite: 'projekt', ordner: o, ansicht: 'protokoll' }, aktiv: hier && ansicht === 'protokoll' },
     ];
-  });
+  };
 
-  const verwaltung = $derived<Punkt[]>([
+  const stammdaten = $derived<Punkt[]>([
     { text: 'Personen', icon: 'users', route: { seite: 'personen' }, aktiv: r.seite === 'personen', badge: app.stand?.personen.personen.length },
     { text: 'Lieferanten', icon: 'truck', route: { seite: 'lieferanten' }, aktiv: r.seite === 'lieferanten', badge: app.stand?.lieferanten.lieferanten.length },
-    { text: 'Vorlagen', icon: 'copy', route: { seite: 'vorlagen' }, aktiv: r.seite === 'vorlagen', badge: app.stand?.vorlagen.length },
+  ]);
+
+  const unten = $derived<Punkt[]>([
     { text: 'Einstellungen', icon: 'gear', route: { seite: 'einstellungen' }, aktiv: r.seite === 'einstellungen' },
     { text: 'Kurzanleitung', icon: 'help', route: { seite: 'hilfe' }, aktiv: r.seite === 'hilfe' },
   ]);
 
+  // Termine/Aufgaben gehören ins Projekt (Planung); global bleiben nur die übrigen geplanten Module [ANNAHME]
   const geplant = [
-    { text: 'Termine', icon: 'calendar' },
-    { text: 'Aufgaben/Pendenzen', icon: 'list' },
     { text: 'Dokumente', icon: 'folder' },
-    { text: 'Risiken', icon: 'shield' },
+    { text: 'Risiken', icon: 'alert' },
   ];
 </script>
 
-{#snippet punkt(p: Punkt)}
+{#snippet punkt(p: Punkt, unter = false)}
   <li>
-    {#if p.route}
-      <a href={routeZuHash(p.route)} class="punkt" class:aktiv={p.aktiv} aria-current={p.aktiv ? 'page' : undefined}>
-        <Icon name={p.icon} />
-        <span class="t">{p.text}</span>
-        {#if p.badge !== undefined}<span class="badge">{p.badge}</span>{/if}
-      </a>
-    {:else}
-      <span class="punkt inaktiv" title={p.hinweis} aria-disabled="true">
-        <Icon name={p.icon} />
-        <span class="t">{p.text}</span>
-      </span>
-    {/if}
+    <a href={routeZuHash(p.route)} class="punkt" class:unter class:aktiv={p.aktiv} class:geplant={p.geplant} aria-current={p.aktiv ? 'page' : undefined}>
+      <Icon name={p.icon} />
+      <span class="t">{p.text}</span>
+      {#if p.badge !== undefined}<span class="badge">{p.badge}</span>{/if}
+      {#if p.geplant}<span class="pille-geplant-nav">geplant</span>{/if}
+    </a>
   </li>
 {/snippet}
 
 <nav class="leiste" aria-label="Hauptnavigation">
   <div class="app">
     <div class="app-titel">Projekt-Cockpit</div>
-    <div class="app-sub">{pd ? `${pd.projekt.projektNr} · Budget · Belege` : 'Budget · Kosten · Belege'}</div>
+    <div class="app-sub">Budget · Kosten · Belege</div>
   </div>
 
-  <div class="gruppe">PROJEKT</div>
-  <ul>{#each projektPunkte as p (p.text)}{@render punkt(p)}{/each}</ul>
+  <div class="gruppe">PROJEKTE</div>
+  <ul>
+    {@render punkt({ text: 'Alle Projekte', icon: 'grid', route: { seite: 'uebersicht' }, aktiv: r.seite === 'uebersicht', badge: projekte.length })}
+    {#each sichtbar as pd (pd.ordner)}
+      {@const offen = pd.ordner === gewaehlt?.ordner}
+      <li class="projekt" class:offen>
+        <a
+          href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'cockpit' })}
+          class="punkt projekt-kopf"
+          title="{pd.projekt.projektNr} · {pd.projekt.bezeichnung}"
+          aria-expanded={offen}
+        >
+          <Icon name="folder" />
+          <span class="t"><span class="p-nr">{pd.projekt.projektNr}</span> <span class="p-bez">{pd.projekt.bezeichnung}</span></span>
+        </a>
+        {#if offen}
+          <ul class="unterliste" aria-label="Projekt {pd.projekt.projektNr}">
+            {#each projektPunkte(pd.ordner) as p (p.text)}{@render punkt(p, true)}{/each}
+          </ul>
+        {/if}
+      </li>
+    {/each}
+  </ul>
 
-  <div class="gruppe">VERWALTUNG</div>
-  <ul>{#each verwaltung as p (p.text)}{@render punkt(p)}{/each}</ul>
+  <div class="gruppe">STAMMDATEN</div>
+  <ul>{#each stammdaten as p (p.text)}{@render punkt(p)}{/each}</ul>
 
   <div class="gruppe">GEPLANT</div>
   <ul>
     {#each geplant as g (g.text)}
-      <li>
-        <a href={`#/geplant/${encodeURIComponent(g.text)}`} class="punkt geplant" class:aktiv={r.seite === 'geplant' && r.modul === g.text}>
-          <Icon name={g.icon} />
-          <span class="t">{g.text}</span>
-          <span class="pille-geplant-nav">geplant</span>
-        </a>
-      </li>
+      {@render punkt({ text: g.text, icon: g.icon, route: { seite: 'geplant', modul: g.text }, aktiv: r.seite === 'geplant' && r.modul === g.text, geplant: true })}
     {/each}
   </ul>
+
+  <ul class="unten">{#each unten as p (p.text)}{@render punkt(p)}{/each}</ul>
 
   <div class="fuss" aria-live="polite">
     <div class="status">
@@ -155,12 +170,29 @@
     color: #fff;
     font-weight: 600;
   }
-  .punkt.inaktiv {
-    color: var(--c-sidebar-muted);
-    cursor: default;
+  .projekt.offen .projekt-kopf {
+    color: #fff;
+    font-weight: 600;
   }
-  .punkt.inaktiv:hover {
-    background: none;
+  .p-nr {
+    font-variant-numeric: tabular-nums;
+  }
+  .p-bez {
+    color: var(--c-sidebar-muted);
+    font-weight: 400;
+  }
+  .unterliste {
+    margin: 2px 0 var(--sp-2) 18px;
+    padding-left: var(--sp-2);
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .punkt.unter {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+  .unten {
+    margin-top: auto;
+    padding-top: var(--sp-4);
   }
   .t {
     flex: 1;
@@ -192,7 +224,6 @@
     padding: 0 6px;
   }
   .fuss {
-    margin-top: auto;
     padding: var(--sp-4) var(--sp-3);
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     font-size: var(--fs-sm);

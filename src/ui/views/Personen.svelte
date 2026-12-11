@@ -1,5 +1,6 @@
 <script lang="ts">
   // Globale Personenliste (D5): Personalkosten jetzt, Aufgaben später. Stundensätze mit Gültigkeit ab Monat.
+  import { KRUME_PROJEKTE } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Dialog from '../components/Dialog.svelte';
   import Icon from '../components/Icon.svelte';
@@ -132,7 +133,7 @@
   const teamsLink = (upn: string) => `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(upn)}`;
 </script>
 
-<Seitenkopf pfad={['Cockpit', 'Personen']} titel="Personen">
+<Seitenkopf pfad={[KRUME_PROJEKTE, 'Stammdaten']} titel="Personen">
   {#snippet aktionen()}
     <label class="check"><input type="checkbox" bind:checked={nurAktive} /> nur aktive</label>
     <button class="btn btn-primary" onclick={() => oeffnen()}><Icon name="plus" /> Person</button>

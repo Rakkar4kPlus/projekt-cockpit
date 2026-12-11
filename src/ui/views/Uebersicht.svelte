@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Projektübersicht: Kacheln je Projekt (Budget, Ist, Obligo, Rest, % Ausschöpfung, Status, Ampel).
+  // Projekte (K1): Tabelle je Projekt (Budget, Obligo, Ist, Rest, Ausschöpfung, Status) mit Totalzeile; Klick öffnet das Cockpit.
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import AmpelIcon from '../components/AmpelIcon.svelte';
   import Dialog from '../components/Dialog.svelte';
@@ -13,6 +13,12 @@
       const k = wurzel ? app.kennzahlen(pd).get(wurzel.id) : undefined;
       return { pd, k };
     }),
+  );
+  const total = $derived(
+    kacheln.reduce(
+      (t, { k }) => (k ? { budget: t.budget + k.budget, obligo: t.obligo + k.obligo, ist: t.ist + k.ist, rest: t.rest + k.rest } : t),
+      { budget: 0, obligo: 0, ist: 0, rest: 0 },
+    ),
   );
   const hatTestprojekt = $derived((app.stand?.projekte ?? []).some((p) => p.projekt.testdaten));
 
@@ -29,7 +35,9 @@
     bez = '';
     beschr = '';
     fehler = '';
-    vorlageName = app.config?.standardVorlage ?? app.vorlagen()[0]?.name ?? '';
+    const alle = app.vorlagen();
+    const std = app.config?.standardVorlage;
+    vorlageName = (alle.some((v) => v.name === std) ? std : alle[0]?.name) ?? '';
     dlgOffen = true;
   }
 
@@ -46,7 +54,7 @@
   }
 </script>
 
-<Seitenkopf pfad={['Cockpit', 'Übersicht']} titel="Projektübersicht">
+<Seitenkopf pfad={[]} titel="Projekte">
   {#snippet aktionen()}
     {#if !hatTestprojekt}
       <button class="btn" onclick={() => app.testprojektAnlegen()}>Testprojekt laden</button>
@@ -65,37 +73,67 @@
     </div>
   </div>
 {:else}
-  <ul class="kacheln">
-    {#each kacheln as { pd, k } (pd.ordner)}
-      <li class="karte kachel">
-        <a class="kopf" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' })}>
-          <span class="nr">{pd.projekt.projektNr}</span>
-          <span class="bez">{pd.projekt.bezeichnung}</span>
-        </a>
-        <div class="pillen">
-          <span class="pille pille-{pd.projekt.status}">{STATUS_TEXT[pd.projekt.status]}</span>
-          {#if pd.projekt.testdaten}<span class="pille pille-test">Testdaten</span>{/if}
-          {#if k}<AmpelIcon ampel={k.ampel} mitText />{/if}
-        </div>
-        {#if k}
-          <dl class="werte">
-            <dt>Budget</dt><dd class="num">{formatBetrag(k.budget)}</dd>
-            <dt>Obligo</dt><dd class="num">{formatBetrag(k.obligo)}</dd>
-            <dt>Ist</dt><dd class="num">{formatBetrag(k.ist)}</dd>
-            <dt>Rest</dt><dd class="num" class:neg={k.rest < 0}>{formatBetrag(k.rest)}</dd>
-          </dl>
-          <div class="balken-zeile">
-            <div class="balken" role="img" aria-label="Ausschöpfung {formatQuote(k)}">
-              <div class="ist" style="width: {k.budget > 0 ? Math.min(100, (k.ist / k.budget) * 100) : 0}%"></div>
-              <div class="obligo" style="width: {k.budget > 0 ? Math.max(0, Math.min(100 - (k.ist / k.budget) * 100, (k.obligo / k.budget) * 100)) : 0}%"></div>
-            </div>
-            <span class="num quote">{formatQuote(k)}</span>
-          </div>
-          <div class="legende hinweis"><span class="l-ist"></span>Ist <span class="l-obligo"></span>Obligo · Beträge CHF {app.config?.vergleichsbasis}</div>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+  <div class="karte">
+    <table class="daten projekte">
+      <thead>
+        <tr>
+          <th>Projekt</th>
+          <th>Status</th>
+          <th class="num">Budget</th>
+          <th class="num">Obligo</th>
+          <th class="num">Ist</th>
+          <th class="num">Rest</th>
+          <th class="quote-th">Ausschöpfung</th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each kacheln as { pd, k } (pd.ordner)}
+          <tr>
+            <td>
+              <a class="projekt" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'cockpit' })}>
+                <span class="nr">{pd.projekt.projektNr}</span>
+                <span class="bez">{pd.projekt.bezeichnung}</span>
+              </a>
+              {#if pd.projekt.testdaten}<span class="pille pille-test">Testdaten</span>{/if}
+            </td>
+            <td><span class="pille pille-{pd.projekt.status}">{STATUS_TEXT[pd.projekt.status]}</span></td>
+            {#if k}
+              <td class="num">{formatBetrag(k.budget)}</td>
+              <td class="num">{formatBetrag(k.obligo)}</td>
+              <td class="num">{formatBetrag(k.ist)}</td>
+              <td class="num" class:neg={k.rest < 0}>{formatBetrag(k.rest)}</td>
+              <td>
+                <div class="balken-zeile">
+                  <div class="balken" role="img" aria-label="Ausschöpfung {formatQuote(k)}">
+                    <div class="ist" style="width: {k.budget > 0 ? Math.min(100, Math.max(0, (k.ist / k.budget) * 100)) : 0}%"></div>
+                    <div class="obligo" style="width: {k.budget > 0 ? Math.max(0, Math.min(100 - Math.max(0, (k.ist / k.budget) * 100), (k.obligo / k.budget) * 100)) : 0}%"></div>
+                  </div>
+                  <span class="num quote">{formatQuote(k)}</span>
+                  <AmpelIcon ampel={k.ampel} />
+                  {#if k.roteBlaetter > 0}<span class="rot hinweis" title="Elemente über Budget">{k.roteBlaetter} rot</span>{/if}
+                </div>
+              </td>
+            {:else}
+              <td colspan="5" class="muted">keine Struktur</td>
+            {/if}
+          </tr>
+        {/each}
+      </tbody>
+      {#if kacheln.length > 1}
+        <tfoot>
+          <tr>
+            <th scope="row" colspan="2">Total {kacheln.length} Projekte</th>
+            <td class="num">{formatBetrag(total.budget)}</td>
+            <td class="num">{formatBetrag(total.obligo)}</td>
+            <td class="num">{formatBetrag(total.ist)}</td>
+            <td class="num" class:neg={total.rest < 0}>{formatBetrag(total.rest)}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      {/if}
+    </table>
+    <div class="legende hinweis"><span class="l-ist"></span>Ist <span class="l-obligo"></span>Obligo · Beträge CHF {app.config?.vergleichsbasis}</div>
+  </div>
 {/if}
 
 <Dialog offen={dlgOffen} titel="Neues Projekt" onschliessen={() => (dlgOffen = false)}>
@@ -142,27 +180,17 @@
     display: flex;
     gap: var(--sp-2);
   }
-  .kacheln {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: var(--sp-4);
+  .projekte td {
+    vertical-align: middle;
   }
-  .kachel {
-    padding: var(--sp-4);
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-3);
-  }
-  .kopf {
-    display: flex;
+  .projekt {
+    display: inline-flex;
     flex-direction: column;
     text-decoration: none;
     color: var(--c-text);
+    margin-right: var(--sp-2);
   }
-  .kopf:hover .bez {
+  .projekt:hover .bez {
     text-decoration: underline;
   }
   .nr {
@@ -172,26 +200,21 @@
   }
   .bez {
     font-weight: 700;
-    font-size: var(--fs-md);
   }
-  .pillen {
-    display: flex;
-    gap: var(--sp-2);
-    align-items: center;
-    flex-wrap: wrap;
+  .quote-th {
+    width: 280px;
   }
-  .werte {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 2px var(--sp-4);
-    margin: 0;
-    font-size: var(--fs-table);
+  tfoot th,
+  tfoot td {
+    font-weight: 700;
+    border-top: 2px solid var(--c-border);
   }
-  dt {
-    color: var(--c-text-muted);
+  tfoot th {
+    text-align: left;
   }
-  dd {
-    margin: 0;
+  .neg,
+  .rot {
+    color: var(--c-danger-text);
   }
   .balken-zeile {
     display: flex;
@@ -217,6 +240,7 @@
     min-width: 60px;
   }
   .legende {
+    padding: var(--sp-2) var(--sp-3);
     display: flex;
     align-items: center;
     gap: 4px;

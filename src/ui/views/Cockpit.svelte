@@ -1,5 +1,6 @@
 <script lang="ts">
   // Projekt-Cockpit: KPI-Kacheln, Kostenverlauf, Top-Lieferanten, offene Rechnungen, Export.
+  import { projektPfad } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import AmpelIcon from '../components/AmpelIcon.svelte';
   import Icon from '../components/Icon.svelte';
@@ -11,6 +12,7 @@
   import type { ProjektDaten } from '../../storage/repository';
 
   let { pd }: { pd: ProjektDaten } = $props();
+  const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   const basis = $derived(app.config?.vergleichsbasis ?? 'netto');
   const wurzel = $derived(pd.projekt.elemente.find((e) => e.parentId === null));
@@ -40,12 +42,20 @@
   }
 </script>
 
-<Seitenkopf pfad={['Cockpit', pd.projekt.projektNr, 'Cockpit']} titel={`${pd.projekt.projektNr} · ${pd.projekt.bezeichnung}`} testdaten={pd.projekt.testdaten}>
+<Seitenkopf pfad={projektPfad(pp)} titel={`${pd.projekt.projektNr} · ${pd.projekt.bezeichnung}`} testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
-    <a class="btn" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' })}><Icon name="tree" /> Strukturbaum</a>
+    <a class="btn" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' })}><Icon name="tree" /> Kosten</a>
     <a class="btn btn-primary" href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'belege' })}><Icon name="plus" /> Beleg erfassen</a>
   {/snippet}
 </Seitenkopf>
+
+{#if k && k.roteBlaetter > 0}
+  <p class="achtung" role="status">
+    <Icon name="alert" />
+    <span><strong>Achtung:</strong> {k.roteBlaetter} {k.roteBlaetter === 1 ? 'Element liegt' : 'Elemente liegen'} über Budget.</span>
+    <a href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' })}>In der Kostenstruktur ansehen</a>
+  </p>
+{/if}
 
 {#if k}
   <ul class="kpis" aria-label="Kennzahlen Projekt, CHF {basis}">
@@ -172,6 +182,22 @@
 </section>
 
 <style>
+  .achtung {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    margin: 0 0 var(--sp-4);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--r-md);
+    background: var(--c-danger-soft);
+    color: var(--c-danger-text);
+    border: 1px solid var(--c-danger-text);
+  }
+  .achtung a {
+    margin-left: auto;
+    color: var(--c-danger-text);
+    font-weight: 600;
+  }
   .kpis {
     list-style: none;
     margin: 0 0 var(--sp-4);

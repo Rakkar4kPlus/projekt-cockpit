@@ -1,5 +1,6 @@
 <script lang="ts">
   // Kurzanleitung: wird beim Build aus docs/kurzanleitung.md gebündelt (keine Netzabfrage).
+  import { KRUME_PROJEKTE } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import { markdownZuHtml } from '../markdown';
   import { APP_VERSION } from '../app.svelte';
@@ -9,7 +10,7 @@
   const html = markdownZuHtml(quelle.replace(/^# .*\n/, ''));
 </script>
 
-<Seitenkopf pfad={['Cockpit', 'Kurzanleitung']} titel="Kurzanleitung" />
+<Seitenkopf pfad={[KRUME_PROJEKTE]} titel="Kurzanleitung" />
 
 <article class="karte anleitung">
   {@html html}

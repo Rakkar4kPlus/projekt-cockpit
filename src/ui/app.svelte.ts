@@ -16,6 +16,7 @@ import { erstelleTestdaten } from '../seed/testprojekt';
 import { heuteIso, zeitstempel } from '../domain/money';
 import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
 import { erstelleXlsx } from '../storage/xlsx';
+import { parseHash, routeZuHash, type Route } from './routen';
 
 export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
 
@@ -23,15 +24,7 @@ export const APP_VERSION = '1.0.1';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 
-export type Route =
-  | { seite: 'uebersicht' }
-  | { seite: 'einstellungen' }
-  | { seite: 'hilfe' }
-  | { seite: 'lieferanten' }
-  | { seite: 'personen'; person?: string }
-  | { seite: 'vorlagen' }
-  | { seite: 'geplant'; modul: string }
-  | { seite: 'projekt'; ordner: string; ansicht: 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll'; element?: string; beleg?: string; monat?: string };
+export { parseHash, routeZuHash, type Route, type EinstellungenTab, type ProjektAnsicht } from './routen';
 
 export interface Meldung {
   id: number;
@@ -42,51 +35,6 @@ export interface Meldung {
 export interface KonfliktAnfrage {
   pfad: string;
   aufloesen: (wahl: 'neu-laden' | 'ueberschreiben' | 'abbrechen') => void;
-}
-
-function parseHash(h: string): Route {
-  const t = h.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
-  switch (t[0]) {
-    case 'einstellungen':
-      return { seite: 'einstellungen' };
-    case 'hilfe':
-      return { seite: 'hilfe' };
-    case 'lieferanten':
-      return { seite: 'lieferanten' };
-    case 'personen':
-      return t[1] ? { seite: 'personen', person: t[1] } : { seite: 'personen' };
-    case 'vorlagen':
-      return { seite: 'vorlagen' };
-    case 'geplant':
-      return { seite: 'geplant', modul: t[1] ?? '' };
-    case 'p':
-      if (t[1]) {
-        const a = t[2];
-        const ansicht = a === 'cockpit' || a === 'belege' || a === 'personal' || a === 'protokoll' ? a : 'baum';
-        if (ansicht === 'belege') return { seite: 'projekt', ordner: t[1], ansicht, beleg: t[3] };
-        if (ansicht === 'personal') return { seite: 'projekt', ordner: t[1], ansicht, monat: t[3] };
-        return { seite: 'projekt', ordner: t[1], ansicht, element: t[3] };
-      }
-      return { seite: 'uebersicht' };
-    default:
-      return { seite: 'uebersicht' };
-  }
-}
-
-export function routeZuHash(r: Route): string {
-  switch (r.seite) {
-    case 'projekt':
-      {
-        const zusatz = r.ansicht === 'belege' ? r.beleg : r.ansicht === 'personal' ? r.monat : r.element;
-        return `#/p/${encodeURIComponent(r.ordner)}/${r.ansicht}${zusatz ? '/' + encodeURIComponent(zusatz) : ''}`;
-      }
-    case 'geplant':
-      return `#/geplant/${r.modul}`;
-    case 'personen':
-      return r.person ? `#/personen/${encodeURIComponent(r.person)}` : '#/personen';
-    default:
-      return `#/${r.seite}`;
-  }
 }
 
 /** Feldweiser Unterschied zweier Objekte (für Stammdaten-Protokoll). */
@@ -120,6 +68,7 @@ class AppZustand {
   jetzt = $state(new Date());
   /** Elementfilter der Belegliste (z. B. aus dem Strukturbaum gesetzt) */
   belegFilterElement = $state<string | null>(null);
+  letzterOrdner = $state<string | null>(null);
   private handle: FileSystemDirectoryHandle | null = null;
   private meldungNr = 0;
 
@@ -127,6 +76,12 @@ class AppZustand {
 
   get config(): Config | null {
     return this.stand?.config ?? null;
+  }
+
+  /** Zuletzt geöffnetes Projekt – Seitenleiste zeigt seinen Block auch auf Stammdaten-Seiten (K2). */
+  get letztesProjekt(): ProjektDaten | null {
+    if (!this.stand) return null;
+    return this.stand.projekte.find((p) => p.ordner === this.letzterOrdner) ?? null;
   }
 
   get aktivesProjekt(): ProjektDaten | null {
@@ -142,7 +97,8 @@ class AppZustand {
   // ---------------------------------------------------------- Start
 
   async start(): Promise<void> {
-    window.addEventListener('hashchange', () => (this.route = parseHash(location.hash)));
+    this.routeUebernehmen();
+    window.addEventListener('hashchange', () => this.routeUebernehmen());
     window.addEventListener('beforeunload', (e) => {
       if (this.speichertGerade) e.preventDefault(); // Browser fragt nach, solange gespeichert wird
     });
@@ -250,17 +206,27 @@ class AppZustand {
 
   // ---------------------------------------------------------- Navigation
 
+  /** Hash lesen; alte oder unvollständige Adressen auf die kanonische Form umschreiben (ohne neuen Verlaufseintrag). */
+  private routeUebernehmen(): void {
+    const r = parseHash(location.hash);
+    const h = routeZuHash(r);
+    if (location.hash !== h) history.replaceState(history.state, '', h);
+    this.route = r;
+    if (r.seite === 'projekt') this.letzterOrdner = r.ordner;
+  }
+
   gehe(r: Route): void {
     const h = routeZuHash(r);
     if (location.hash !== h) location.hash = h;
     this.route = r;
+    if (r.seite === 'projekt') this.letzterOrdner = r.ordner;
   }
 
   // ---------------------------------------------------------- Meldungen
 
   melde(art: Meldung['art'], text: string): void {
     const id = ++this.meldungNr;
-    this.meldungen = [...this.meldungen, { id, art, text }];
+    this.meldungen = [...this.meldungen, { id, art, text }].slice(-2); // höchstens 2 gleichzeitig
     if (art !== 'fehler') setTimeout(() => this.schliesseMeldung(id), 4000);
   }
 

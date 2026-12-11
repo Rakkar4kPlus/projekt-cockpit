@@ -8,7 +8,6 @@
   import Uebersicht from './views/Uebersicht.svelte';
   import Strukturbaum from './views/Strukturbaum.svelte';
   import Einstellungen from './views/Einstellungen.svelte';
-  import Vorlagen from './views/Vorlagen.svelte';
   import Lieferanten from './views/Lieferanten.svelte';
   import Platzhalter from './views/Platzhalter.svelte';
   import Belege from './views/Belege.svelte';
@@ -19,6 +18,7 @@
   import Hilfe from './views/Hilfe.svelte';
   import ProtokollAnsicht from './views/Protokoll.svelte';
   import { app } from './app.svelte';
+  import { KRUME_PROJEKTE, projektPfad } from './navigation';
 
   onMount(() => {
     void app.start();
@@ -39,24 +39,28 @@
       {#if r.seite === 'uebersicht'}
         <Uebersicht />
       {:else if r.seite === 'einstellungen'}
-        <Einstellungen />
+        <Einstellungen tab={r.tab ?? 'allgemein'} />
       {:else if r.seite === 'hilfe'}
         <Hilfe />
-      {:else if r.seite === 'vorlagen'}
-        <Vorlagen />
       {:else if r.seite === 'lieferanten'}
         <Lieferanten />
       {:else if r.seite === 'personen'}
         <Personen />
       {:else if r.seite === 'geplant'}
-        <Platzhalter titel={r.modul} pfad={['Cockpit', 'Geplant', r.modul]} text="Dieses Modul ist geplant und wird in einer späteren Ausbaustufe umgesetzt." />
+        <Platzhalter titel={r.modul} pfad={[KRUME_PROJEKTE, 'Geplant']} text="Dieses Modul ist geplant und wird in einer späteren Ausbaustufe umgesetzt." />
       {:else if r.seite === 'projekt'}
         {#if !pd}
-          <Platzhalter titel="Projekt nicht gefunden" pfad={['Cockpit']} text="Das Projekt existiert nicht (mehr) im Datenordner." />
+          <Platzhalter titel="Projekt nicht gefunden" pfad={[KRUME_PROJEKTE]} text="Das Projekt existiert nicht (mehr) im Datenordner." />
         {:else if r.ansicht === 'baum'}
           <Strukturbaum {pd} elementId={r.element} />
         {:else if r.ansicht === 'cockpit'}
           <Cockpit {pd} />
+        {:else if r.ansicht === 'planung'}
+          <Platzhalter
+            titel="Planung"
+            pfad={projektPfad({ ordner: pd.ordner, projektNr: pd.projekt.projektNr })}
+            text="Modul 2 «Termine & Aufgaben» (Gantt, Board, Pendenzen) ist geplant und folgt nach Phase 5 (Entscheid D4)."
+          />
         {:else if r.ansicht === 'protokoll'}
           {#key pd.ordner}<ProtokollAnsicht {pd} />{/key}
         {:else if r.ansicht === 'personal'}

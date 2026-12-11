@@ -1,5 +1,6 @@
 <script lang="ts">
   // Lieferantenliste (wird in Phase 3 bei der Belegerfassung automatisch aufgebaut).
+  import { KRUME_PROJEKTE } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import { app } from '../app.svelte';
 
@@ -11,7 +12,7 @@
   });
 </script>
 
-<Seitenkopf pfad={['Cockpit', 'Lieferanten']} titel="Lieferanten" />
+<Seitenkopf pfad={[KRUME_PROJEKTE, 'Stammdaten']} titel="Lieferanten" />
 
 <section class="karte">
   {#if liste.length === 0}

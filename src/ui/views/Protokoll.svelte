@@ -1,5 +1,6 @@
 <script lang="ts">
   // Änderungsprotokoll (nur lesen): Projekt-Protokoll und globales Stammdaten-Protokoll (H1). Neueste zuerst.
+  import { projektPfad } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Icon from '../components/Icon.svelte';
   import { app, routeZuHash } from '../app.svelte';
@@ -7,6 +8,7 @@
   import type { ProtokollEintrag, ProtokollObjekt } from '../../domain/types';
 
   let { pd }: { pd: ProjektDaten } = $props();
+  const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   type Quelle = 'projekt' | 'stamm';
   let quelle = $state<Quelle>('projekt');
@@ -110,7 +112,7 @@
   const objekteVorhanden = $derived([...new Set(eintraege.map((e) => e.objekt))]);
 </script>
 
-<Seitenkopf pfad={['Cockpit', pd.projekt.projektNr, 'Protokoll']} titel="Änderungsprotokoll" testdaten={pd.projekt.testdaten}>
+<Seitenkopf pfad={projektPfad(pp)} titel="Änderungsprotokoll" testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <button class="btn" onclick={() => app.exportieren(pd, quelle === 'projekt' ? 'protokoll' : 'stammprotokoll', 'csv')}><Icon name="download" /> CSV</button>
     <button class="btn" onclick={() => app.exportieren(pd, quelle === 'projekt' ? 'protokoll' : 'stammprotokoll', 'xlsx')}><Icon name="download" /> Excel</button>

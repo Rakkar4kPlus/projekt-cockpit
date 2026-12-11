@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Kopfzeile im Stil Kneat Gx: Home + Projektauswahl links, Titel mittig, Suche + Kürzel rechts.
+  // Kopfzeile: Home + aktuelles Projekt (nur Anzeige, Auswahl in der Seitenleiste – K2) links, Suche + Kürzel rechts.
   import Icon from './Icon.svelte';
   import { app, type Route } from '../app.svelte';
   import { formatBetrag } from '../format';
@@ -26,7 +26,7 @@
     for (const pd of app.stand.projekte) {
       const p = pd.projekt;
       if (`${p.projektNr} ${p.bezeichnung}`.toLowerCase().includes(q))
-        out.push({ art: 'Projekt', text: p.projektNr, zusatz: p.bezeichnung, route: { seite: 'projekt', ordner: pd.ordner, ansicht: 'baum' } });
+        out.push({ art: 'Projekt', text: p.projektNr, zusatz: p.bezeichnung, route: { seite: 'projekt', ordner: pd.ordner, ansicht: 'cockpit' } });
       for (const e of p.elemente)
         if (e.parentId !== null && `${e.nummer} ${e.bezeichnung}`.toLowerCase().includes(q))
           out.push({ art: 'Element', text: e.nummer, zusatz: e.bezeichnung, route: { seite: 'projekt', ordner: pd.ordner, ansicht: 'baum', element: e.id } });
@@ -37,7 +37,7 @@
             art: 'Beleg',
             text: `${b.belegNr} · ${ln}`,
             zusatz: `${p.projektNr} · ${formatBetrag(b.nettoRp)} ${b.waehrung}`,
-            route: { seite: 'projekt', ordner: pd.ordner, ansicht: 'baum', element: b.positionen[0]?.elementId },
+            route: { seite: 'projekt', ordner: pd.ordner, ansicht: 'belege', beleg: b.id },
           });
       }
     }
@@ -68,29 +68,16 @@
     }
   }
 
-  function projektWechseln(e: Event) {
-    const o = (e.currentTarget as HTMLSelectElement).value;
-    if (o === '') app.gehe({ seite: 'uebersicht' });
-    else app.gehe({ seite: 'projekt', ordner: o, ansicht: 'baum' });
-  }
 </script>
 
 <header class="kopf">
   <div class="links">
-    <button class="home" onclick={() => app.gehe({ seite: 'uebersicht' })} aria-label="Projektübersicht">
+    <button class="home" onclick={() => app.gehe({ seite: 'uebersicht' })} aria-label="Alle Projekte">
       <Icon name="home" size={20} />
     </button>
-    <div class="auswahl">
-      <label for="projektwahl" class="klein">Projekt</label>
-      <select id="projektwahl" value={projekt?.ordner ?? ''} onchange={projektWechseln}>
-        <option value="">Alle Projekte</option>
-        {#each app.stand?.projekte ?? [] as pd (pd.ordner)}
-          <option value={pd.ordner}>{pd.projekt.projektNr} · {pd.projekt.bezeichnung}</option>
-        {/each}
-      </select>
-    </div>
+    {#if projekt}<span class="aktuell" title={projekt.projekt.bezeichnung}>{projekt.projekt.projektNr} · {projekt.projekt.bezeichnung}</span>{/if}
   </div>
-  <div class="titel">Projekt-Cockpit</div>
+  <div></div>
   <div class="rechts">
     <div class="suche" role="combobox" aria-expanded={offen && treffer.length > 0} aria-haspopup="listbox" aria-controls="suchtreffer">
       <Icon name="search" />
@@ -163,37 +150,15 @@
     background: rgba(255, 255, 255, 0.12);
   }
   .home:focus-visible,
-  .kuerzel:focus-visible,
-  select:focus-visible {
+  .kuerzel:focus-visible {
     outline-color: var(--c-focus-on-dark);
   }
-  .auswahl {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .klein {
-    font-size: var(--fs-xs);
-    color: var(--c-header-muted);
-    line-height: 1;
-  }
-  select {
-    background: transparent;
-    color: #fff;
-    border: 0;
-    font-weight: 700;
-    font-size: var(--fs-base);
-    padding: 0;
-    height: 22px;
-    max-width: 360px;
-    cursor: pointer;
-  }
-  select option {
-    color: var(--c-text);
-  }
-  .titel {
-    font-weight: 700;
-    font-size: var(--fs-md);
+  .aktuell {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 480px;
   }
   .suche {
     position: relative;

@@ -1,16 +1,19 @@
 <script lang="ts">
   // Strukturbaum (Hauptansicht, wie SAP-Projektstruktur) als ARIA-treegrid mit Tastaturbedienung.
+  import { projektPfad } from '../navigation';
+  import KostenTabs from '../components/KostenTabs.svelte';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import AmpelIcon from '../components/AmpelIcon.svelte';
   import Icon from '../components/Icon.svelte';
   import DetailPanel from '../components/DetailPanel.svelte';
   import { app } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
-  import { baueIndex } from '../../domain/struktur';
+  import { baueIndex, effektiverStatus } from '../../domain/struktur';
   import { formatBetrag, formatQuote, STATUS_TEXT } from '../format';
   import { formatProzentBp } from '../../domain/money';
 
   let { pd, elementId }: { pd: ProjektDaten; elementId?: string } = $props();
+  const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   const idx = $derived(baueIndex(pd.projekt.elemente));
   const kz = $derived(app.kennzahlen(pd));
@@ -116,7 +119,8 @@
   const wurzelK = $derived(idx.wurzel ? kz.get(idx.wurzel.id) : undefined);
 </script>
 
-<Seitenkopf pfad={['Cockpit', pd.projekt.projektNr, 'Strukturbaum']} titel="Strukturbaum" testdaten={pd.projekt.testdaten} />
+<Seitenkopf pfad={projektPfad(pp, 'kosten')} titel="Kostenstruktur" testdaten={pd.projekt.testdaten} />
+<KostenTabs {pd} aktiv="baum" />
 
 <div class="werkzeug">
   <button class="btn" onclick={alleAuf}><Icon name="expand" /> Alle auf</button>
@@ -145,13 +149,14 @@
           <th scope="col" class="num" title="(Obligo + Ist) / Budget">%</th>
           <th scope="col" class="num spalte-istq" title="Ist / Budget">Ist-%</th>
           <th scope="col">Ampel</th>
-          <th scope="col" class="spalte-istq">Status</th>
+          <th scope="col" class="spalte-status">Status</th>
         </tr>
       </thead>
       <tbody>
         {#each zeilen as z, i (z.id)}
           {@const e = idx.byId.get(z.id)!}
           {@const k = kz.get(z.id)!}
+          {@const st = effektiverStatus(idx, z.id)}
           <tr
             data-id={z.id}
             class:oben={!z.blatt}
@@ -193,8 +198,15 @@
             <td class="num" class:neg={k.rest < 0}>{formatBetrag(k.rest)}</td>
             <td class="num">{formatQuote(k)}</td>
             <td class="num muted spalte-istq">{k.istQuoteBp === null ? '–' : formatProzentBp(k.istQuoteBp)}</td>
-            <td><AmpelIcon ampel={k.ampel} /></td>
-            <td class="spalte-istq"><span class="pille pille-{e.status}">{STATUS_TEXT[e.status]}</span></td>
+            <td class="ampel">
+              <AmpelIcon ampel={k.ampel} />
+              {#if !z.blatt && k.roteBlaetter > 0 && k.ampel !== 'rot'}
+                <span class="rote-blaetter" title="{k.roteBlaetter} Element(e) darunter über Budget">{k.roteBlaetter}× rot</span>
+              {/if}
+            </td>
+            <td class="spalte-status">
+              {#if st !== 'freigegeben'}<span class="pille pille-{st}" title={st !== e.status ? 'vom übergeordneten Element geerbt' : undefined}>{STATUS_TEXT[st]}</span>{/if}
+            </td>
           </tr>
         {:else}
           <tr><td colspan="11" class="muted">Keine Elemente für diesen Filter.</td></tr>
@@ -212,7 +224,7 @@
             <td class="num">{formatQuote(wurzelK)}</td>
             <td class="spalte-istq"></td>
             <td></td>
-            <td class="spalte-istq"></td>
+            <td class="spalte-status"></td>
           </tr>
         </tfoot>
       {/if}
@@ -225,6 +237,15 @@
 </div>
 
 <style>
+  .ampel {
+    white-space: nowrap;
+  }
+  .rote-blaetter {
+    margin-left: 4px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--c-danger-text);
+  }
   .werkzeug {
     display: flex;
     align-items: center;
@@ -264,6 +285,17 @@
     /* E5: unter 1600 px schwebt das Detail-Panel über der Tabelle */
     .flaeche.mit-panel {
       grid-template-columns: 1fr;
+    }
+  }
+  /* 1280 px: Ist-% ausblenden, damit Ampel und Status sichtbar bleiben */
+  @media (max-width: 1439px) {
+    .flaeche :global(.spalte-istq) {
+      display: none;
+    }
+    .baum :global(th),
+    .baum :global(td) {
+      padding-left: 6px;
+      padding-right: 6px;
     }
   }
   .tabelle-rahmen {

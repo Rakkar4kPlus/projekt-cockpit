@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { parseHash, routeZuHash, type Route } from './routen';
+
+describe('Routing K1', () => {
+  it('RT-01 neue Adressen hin und zurück', () => {
+    const faelle: [string, Route][] = [
+      ['#/projekte', { seite: 'uebersicht' }],
+      ['#/p/I.1/cockpit', { seite: 'projekt', ordner: 'I.1', ansicht: 'cockpit' }],
+      ['#/p/I.1/kosten', { seite: 'projekt', ordner: 'I.1', ansicht: 'baum' }],
+      ['#/p/I.1/kosten/e7', { seite: 'projekt', ordner: 'I.1', ansicht: 'baum', element: 'e7' }],
+      ['#/p/I.1/kosten/belege', { seite: 'projekt', ordner: 'I.1', ansicht: 'belege' }],
+      ['#/p/I.1/kosten/belege/neu', { seite: 'projekt', ordner: 'I.1', ansicht: 'belege', beleg: 'neu' }],
+      ['#/p/I.1/kosten/personal/2026-12', { seite: 'projekt', ordner: 'I.1', ansicht: 'personal', monat: '2026-12' }],
+      ['#/p/I.1/planung', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung' }],
+      ['#/p/I.1/protokoll', { seite: 'projekt', ordner: 'I.1', ansicht: 'protokoll' }],
+      ['#/einstellungen', { seite: 'einstellungen', tab: 'allgemein' }],
+      ['#/einstellungen/vorlagen', { seite: 'einstellungen', tab: 'vorlagen' }],
+      ['#/einstellungen/datenordner', { seite: 'einstellungen', tab: 'datenordner' }],
+    ];
+    for (const [h, r] of faelle) {
+      expect(parseHash(h), h).toEqual(r);
+      expect(routeZuHash(r), h).toBe(h);
+    }
+  });
+
+  it('RT-02 alte Adressen werden umgedeutet', () => {
+    const alt: [string, string][] = [
+      ['', '#/projekte'],
+      ['#/uebersicht', '#/projekte'],
+      ['#/vorlagen', '#/einstellungen/vorlagen'],
+      ['#/p/I.1', '#/p/I.1/cockpit'],
+      ['#/p/I.1/baum/e7', '#/p/I.1/kosten/e7'],
+      ['#/p/I.1/belege/b3', '#/p/I.1/kosten/belege/b3'],
+      ['#/p/I.1/personal/2026-11', '#/p/I.1/kosten/personal/2026-11'],
+      ['#/irgendwas', '#/projekte'],
+    ];
+    for (const [h, ziel] of alt) expect(routeZuHash(parseHash(h)), h).toBe(ziel);
+  });
+
+  it('RT-03 Sonderzeichen im Ordner', () => {
+    const r: Route = { seite: 'projekt', ordner: 'A B/C', ansicht: 'cockpit' };
+    expect(parseHash(routeZuHash(r))).toEqual(r);
+  });
+});

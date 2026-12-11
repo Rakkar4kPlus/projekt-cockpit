@@ -1,5 +1,7 @@
 <script lang="ts">
   // Personalkosten je Monat (Ist, D2/D3): Pensum × Sollstunden × Stundensatz auf ein Blattelement.
+  import { projektPfad } from '../navigation';
+  import KostenTabs from '../components/KostenTabs.svelte';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Icon from '../components/Icon.svelte';
   import { app, routeZuHash } from '../app.svelte';
@@ -22,6 +24,7 @@
   } from '../../domain/personal';
 
   let { pd, monat: monatRoute }: { pd: ProjektDaten; monat?: string } = $props();
+  const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
 
   const heuteMonat = monatVon(heuteIso());
   const buchungen = $derived(pd.personal.buchungen);
@@ -226,7 +229,7 @@
   }
 </script>
 
-<Seitenkopf pfad={['Cockpit', pd.projekt.projektNr, 'Personalkosten']} titel="Personalkosten" testdaten={pd.projekt.testdaten}>
+<Seitenkopf pfad={projektPfad(pp, 'kosten')} titel="Personalkosten" testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <div class="monatwahl" role="group" aria-label="Monat">
       <button class="btn btn-sm" onclick={() => gehe(monatPlus(monat, -1))} aria-label="Vormonat"><Icon name="chevronRight" size={14} /></button>
@@ -246,6 +249,7 @@
     <button class="btn" onclick={vormonat} title="Buchungen des Vormonats mit aktuellem Satz übernehmen"><Icon name="copy" size={14} /> Vormonat übernehmen</button>
   {/snippet}
 </Seitenkopf>
+<KostenTabs {pd} aktiv="personal" />
 
 {#if personen.length === 0}
   <div class="banner banner-info">

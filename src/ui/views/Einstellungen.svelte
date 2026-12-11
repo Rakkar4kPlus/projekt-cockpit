@@ -1,12 +1,21 @@
 <script lang="ts">
   // Einstellungen: Datenordner, ZIP-Export/-Import, Benutzerkürzel, Vergleichsbasis, Ampel, MWST-Sätze.
+  import { KRUME_PROJEKTE } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Icon from '../components/Icon.svelte';
   import Dialog from '../components/Dialog.svelte';
-  import { app } from '../app.svelte';
+  import Vorlagen from './Vorlagen.svelte';
+  import { app, routeZuHash, type EinstellungenTab } from '../app.svelte';
   import type { ZipPruefung } from '../../storage/zipcore';
   import { formatProzentBp, parseProzentBp, formatDatum } from '../../domain/money';
   import type { Config, MwstSatz } from '../../domain/types';
+
+  let { tab }: { tab: EinstellungenTab } = $props();
+  const REGISTER: { id: EinstellungenTab; text: string }[] = [
+    { id: 'allgemein', text: 'Allgemein' },
+    { id: 'vorlagen', text: 'Vorlagen' },
+    { id: 'datenordner', text: 'Datenordner & Sicherung' },
+  ];
 
   const c = $derived(app.config!);
 
@@ -90,8 +99,17 @@
   }
 </script>
 
-<Seitenkopf pfad={['Cockpit', 'Einstellungen']} titel="Einstellungen" />
+<Seitenkopf pfad={[KRUME_PROJEKTE]} titel="Einstellungen" />
 
+<nav class="register" aria-label="Einstellungen">
+  {#each REGISTER as t (t.id)}
+    <a href={routeZuHash({ seite: 'einstellungen', tab: t.id })} class:aktiv={t.id === tab} aria-current={t.id === tab ? 'page' : undefined}>{t.text}</a>
+  {/each}
+</nav>
+
+{#if tab === 'vorlagen'}
+  <Vorlagen />
+{:else if tab === 'datenordner'}
 <div class="raster">
   <section class="karte">
     <div class="karte-kopf"><h2>Datenordner</h2></div>
@@ -119,7 +137,9 @@
       {#if importFehler}<p class="fehlertext" role="alert">{importFehler}</p>{/if}
     </div>
   </section>
-
+</div>
+{:else}
+<div class="raster">
   <form class="karte breit" onsubmit={speichern}>
     <div class="karte-kopf">
       <h2>Berechnung & Anzeige</h2>
@@ -171,6 +191,7 @@
     </div>
   </form>
 </div>
+{/if}
 
 <Dialog offen={!!pruefung} titel="ZIP importieren" onschliessen={() => (pruefung = null)}>
   {#if pruefung && vorschau}
@@ -194,6 +215,27 @@
 </Dialog>
 
 <style>
+  .register {
+    display: flex;
+    gap: var(--sp-1);
+    border-bottom: 1px solid var(--c-border);
+    margin: calc(-1 * var(--sp-2)) 0 var(--sp-5);
+  }
+  .register a {
+    padding: var(--sp-2) var(--sp-3);
+    color: var(--c-text-muted);
+    text-decoration: none;
+    font-weight: 600;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -1px;
+  }
+  .register a:hover {
+    color: var(--c-text);
+  }
+  .register a.aktiv {
+    color: var(--c-primary);
+    border-bottom-color: var(--c-primary);
+  }
   .raster {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
