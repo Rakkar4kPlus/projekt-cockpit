@@ -111,3 +111,4 @@ npm run lint
 | 11.12.2026 | H1: globales Protokoll protokoll-stammdaten.json für Änderungen an Personen und Lieferanten | Nils |
 | 11.12.2026 | H2: Satz/Sollstunden als Momentaufnahme beim Buchen; «Vormonat übernehmen» nimmt Sollstunden aus der Person – bestätigt | Nils |
 | 11.12.2026 | H3: Phase 3b freigegeben (QA B1, B5–B7 behoben), Start Phase 4 | Nils |
+| 11.12.2026 | J1: Phase 4 abgenommen (QA B1–B6 behoben); J2: Version 1.0.0 | Nils |
