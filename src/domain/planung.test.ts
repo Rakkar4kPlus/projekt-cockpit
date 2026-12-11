@@ -409,3 +409,15 @@ describe('Verschieben T8/T8a, N4', () => {
     expect(r.map((x) => [x.start, x.ende])).toEqual([['2026-12-14', '2026-12-18'], ['2026-12-24', '2026-12-25'], ['2026-12-28', '2026-12-29']]);
   });
 });
+
+describe('Verschieben – QA P3', () => {
+  it('B5 Zyklus aus Altdaten → Hinweis statt stillschweigend', async () => {
+    const { verschiebeVorschlag, verschiebt } = await import('./planung');
+    const A = vg('A', '2026-12-14', '2026-12-18');
+    const B = vg('B', '2026-12-21', '2026-12-22', { vorgaenger: ['A', 'C'] });
+    const C = vg('C', '2026-12-23', '2026-12-24', { vorgaenger: ['B'] });
+    const v = verschiebeVorschlag([A, B, C], { ...A, ende: '2026-12-23' });
+    expect(v.map((x) => [x.aufgabe.id, x.art])).toEqual([['B', 'zyklus'], ['C', 'zyklus']]);
+    expect(v.some(verschiebt)).toBe(false);
+  });
+});

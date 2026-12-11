@@ -2,7 +2,7 @@
 import { app } from './app.svelte';
 import type { ProjektDaten } from '../storage/repository';
 import type { Aufgabe, AufgabeStatus, ProtokollEintrag } from '../domain/types';
-import { verschiebeVorschlag, verschiebungenAnwenden, type Verschiebung } from '../domain/planung';
+import { verschiebeVorschlag, verschiebt, verschiebungenAnwenden, wirksamesEnde, type Verschiebung } from '../domain/planung';
 import { artwechselFolgen, aufgabeDiff, aufgabeEntfernen, bereinige, vorgaengerVerweiseEntfernen, loeschFolgen, pruefeAufgabe, ART_TEXT, STATUS_TEXT, statusSetzen, type AufgabePruefung } from '../domain/planung';
 import { heuteIso, zeitstempel } from '../domain/money';
 
@@ -28,14 +28,20 @@ export function verschiebeVorschlagFuer(pd: ProjektDaten, roh: Aufgabe, fixiert:
   const a = bereinige(roh);
   const alt = pd.planung.aufgaben.find((x) => x.id === a.id);
   if (!alt || (a.art !== 'vorgang' && a.art !== 'meilenstein')) return [];
-  const basis = alt.art !== a.art ? vorgaengerVerweiseEntfernen(a.id, pd.planung.aufgaben, '') : pd.planung.aufgaben;
-  const v = verschiebeVorschlag(basis, a, fixiert);
-  return v;
+  // QA P3 B2: nur wenn das massgebliche Ende später wird (T8: kein Vorschlag bei reinen Textänderungen/Altkonflikten)
+  const eAlt = alt.art === 'vorgang' || alt.art === 'meilenstein' ? wirksamesEnde(alt) : null;
+  const eNeu = wirksamesEnde(a);
+  if (!eNeu || (eAlt && eNeu <= eAlt)) return [];
+  // QA P3 B4: Verweise nur entfernen, wenn der Artwechsel sie tatsächlich entfernt
+  const basis = alt.art !== a.art && artwechselFolgen(alt, a.art, pd.planung.aufgaben).nachfolger.length
+    ? vorgaengerVerweiseEntfernen(a.id, pd.planung.aufgaben, '')
+    : pd.planung.aufgaben;
+  return verschiebeVorschlag(basis, a, fixiert);
 }
 
 /** true, wenn der Vorschlag (ohne Abwahl) etwas zu verschieben hätte. */
 export function hatVerschiebungen(v: readonly Verschiebung[]): boolean {
-  return v.some((x) => x.art !== 'erledigt');
+  return v.some(verschiebt);
 }
 
 /**
@@ -75,7 +81,7 @@ export async function aufgabeSpeichern(
     app.melde('fehler', p.fehler.join(' · '));
     return false;
   }
-  const schieben = verschiebungen.filter((x) => x.art !== 'erledigt' && x.aufgabe.id !== a.id);
+  const schieben = verschiebungen.filter((x) => verschiebt(x) && x.aufgabe.id !== a.id);
   if (alt && !folgeEintraege.length && !schieben.length && JSON.stringify(aufgabeDiff(alt, a).neu) === '{}') return true; // nichts geändert
   let liste = alt ? basis.map((x) => (x.id === a.id ? a : x)) : [...basis, a];
   if (schieben.length) {

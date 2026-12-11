@@ -108,3 +108,20 @@ describe('Planungsvorlagen', () => {
     expect(vorlageAnwendbar(vorlageAnwenden(VORLAGE_CQ_BASIS, '2027-01-04', ids(), 'T'))).toBe(false);
   });
 });
+
+describe('Planungsvorlagen – QA P3', () => {
+  const p = (id: string, nr: string, f: Partial<Aufgabe> = {}): Aufgabe => ({ id, nr, titel: nr, art: 'vorgang', parentId: null, status: 'offen', erstellt: 'T', geaendert: 'T', start: '2027-01-04', ende: '2027-01-05', ...f });
+  it('B3 doppelte Nr. → Prüfung meldet Fehler (Dialog speichert nicht)', () => {
+    const v = planAlsVorlage([p('a', '1.1'), p('b', '1.1')], 'planung-dup', 'Dup');
+    expect(pruefePlanungVorlage(v)).toContain('Nr 1.1 doppelt');
+  });
+  it('B6 Obergrenze Dauer', () => {
+    const v = planAlsVorlage([p('a', '1')], 'planung-x', 'X');
+    v.zeilen[0]!.dauerAT = 2_000_000;
+    expect(pruefePlanungVorlage(v)).toEqual(['1: Dauer höchstens 2000 AT']);
+  });
+  it('U1 Ende vor Start → Dauer 1 statt Absturz', () => {
+    const v = planAlsVorlage([p('a', '1', { start: '2027-01-08', ende: '2027-01-04' })], 'planung-x', 'X');
+    expect(v.zeilen[0]!.dauerAT).toBe(1);
+  });
+});

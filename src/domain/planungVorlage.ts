@@ -100,6 +100,9 @@ export const VORLAGE_CQ_BASIS: PlanungVorlage = {
 
 export const EINGEBAUTE_PLANUNGSVORLAGEN: readonly PlanungVorlage[] = [VORLAGE_CQ_ERWEITERT, VORLAGE_CQ_BASIS];
 
+/** QA P3 B6: Obergrenze gegen fehlerhafte Dateien (≈ 8 Jahre). */
+export const MAX_DAUER_AT = 2000;
+
 export function istPlanungVorlage(x: unknown): x is PlanungVorlage {
   return !!x && typeof x === 'object' && (x as PlanungVorlage).typ === 'planung' && Array.isArray((x as PlanungVorlage).zeilen);
 }
@@ -122,6 +125,7 @@ export function pruefePlanungVorlage(v: PlanungVorlage): string[] {
     nrs.set(zl.nr, zl);
     if (!['phase', 'vorgang', 'meilenstein'].includes(zl.art)) f.push(`${zl.nr}: Art «${String(zl.art)}» ungültig`);
     if (zl.art === 'vorgang' && !(Number.isInteger(zl.dauerAT) && (zl.dauerAT ?? 0) >= 1)) f.push(`${zl.nr}: Dauer muss mindestens 1 AT sein`);
+    else if (zl.art === 'vorgang' && zl.dauerAT! > MAX_DAUER_AT) f.push(`${zl.nr}: Dauer höchstens ${MAX_DAUER_AT} AT`);
   }
   for (const zl of v.zeilen) {
     const p = phaseVon(zl);
@@ -210,7 +214,7 @@ export function planAlsVorlage(aufgaben: readonly Aufgabe[], name: string, bezei
     .sort((a, b) => vergleicheNr(a.nr, b.nr))
     .map((a) => {
       const zl: PlanungVorlageZeile = { nr: a.nr, titel: a.titel, art: a.art as PlanungVorlageZeile['art'] };
-      if (a.art === 'vorgang' && a.start && a.ende) zl.dauerAT = Math.max(1, dauerAT(a.start, a.ende));
+      if (a.art === 'vorgang') zl.dauerAT = a.start && a.ende && a.ende >= a.start ? Math.max(1, dauerAT(a.start, a.ende)) : 1; // U1
       const vg = (a.vorgaenger ?? []).map((id) => nrVon.get(id)).filter((x): x is string => !!x);
       if (vg.length) zl.vorgaenger = vg;
       if (a.art !== 'phase') zl.phase = a.parentId ? (nrVon.get(a.parentId) ?? '') : '';

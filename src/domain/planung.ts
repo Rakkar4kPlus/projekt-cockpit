@@ -593,8 +593,14 @@ export interface Verschiebung {
   neuStart?: string;
   neuEnde?: string;
   neuDatum?: string;
-  art: 'verschieben' | 'nurEnde' | 'erledigt';
+  /** erledigt/zyklus = nur Hinweis, nichts wird geändert */
+  art: 'verschieben' | 'nurEnde' | 'erledigt' | 'zyklus';
   hinweis?: string;
+}
+
+/** true = die Verschiebung ändert Daten (sonst nur Hinweis). */
+export function verschiebt(v: Verschiebung): boolean {
+  return v.art === 'verschieben' || v.art === 'nurEnde';
 }
 
 /** Massgebliches Ende für Nachfolger (T5b). */
@@ -638,7 +644,6 @@ export function verschiebeVorschlag(alle: readonly Aufgabe[], geaendert: Aufgabe
       if (grad.get(n) === 0) warteschlange.push(n);
     }
   }
-  // (Zyklen: Knoten fehlen in «reihe» – werden nicht verschoben; T6 meldet sie als Fehler)
   const ergebnis: Verschiebung[] = [];
   for (const id of reihe) {
     const a = stand.get(id)!;
@@ -677,12 +682,18 @@ export function verschiebeVorschlag(alle: readonly Aufgabe[], geaendert: Aufgabe
       ergebnis.push({ aufgabe: a, art: 'verschieben', neuDatum: frueh });
     }
   }
+  // QA P3 B5: Zyklen (nur aus externen/alten Daten möglich, T6) – nicht sortierbare Knoten als Hinweis
+  const inReihe = new Set(reihe);
+  for (const id of [...erreichbar].filter((x) => !inReihe.has(x)).sort((x, y) => vergleicheNr(stand.get(x)!.nr, stand.get(y)!.nr))) {
+    const a = stand.get(id)!;
+    ergebnis.push({ aufgabe: a, art: 'zyklus', hinweis: `${a.nr} liegt in einem Abhängigkeits-Zyklus – nicht verschoben` });
+  }
   return ergebnis;
 }
 
 /** Wendet die Verschiebungen an (nur Arten verschieben/nurEnde). */
 export function verschiebungenAnwenden(alle: readonly Aufgabe[], v: readonly Verschiebung[], jetzt: string): Aufgabe[] {
-  const m = new Map(v.filter((x) => x.art !== 'erledigt').map((x) => [x.aufgabe.id, x]));
+  const m = new Map(v.filter(verschiebt).map((x) => [x.aufgabe.id, x]));
   return alle.map((a) => {
     const x = m.get(a.id);
     if (!x) return a;

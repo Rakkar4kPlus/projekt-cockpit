@@ -6,7 +6,7 @@
   import { formatDatum, heuteIso, parseDatum, zeitstempel } from '../../domain/money';
   import { neueId } from '../../domain/struktur';
   import { aufArbeitstag, istArbeitstag, wirksamesEnde } from '../../domain/planung';
-  import { planAlsVorlage, vorlageAnwenden, vorlageAnwendbar, vorlagenName } from '../../domain/planungVorlage';
+  import { planAlsVorlage, pruefePlanungVorlage, vorlageAnwenden, vorlageAnwendbar, vorlagenName } from '../../domain/planungVorlage';
 
   let { pd, modus, onschliessen }: { pd: ProjektDaten; modus: 'anwenden' | 'speichern' | null; onschliessen: () => void } = $props();
 
@@ -48,7 +48,12 @@
     if (!start) return void (fehler = 'Startdatum: ungültiges Datum (TT.MM.JJJJ)');
     if (!anwendbar) return void (fehler = 'Der Plan enthält bereits Phasen, Vorgänge oder Meilensteine.');
     const jetzt = zeitstempel();
-    const neu = vorlageAnwenden(vorlage, start, neueId, jetzt, !!pd.projekt.testdaten);
+    let neu;
+    try {
+      neu = vorlageAnwenden(vorlage, start, neueId, jetzt, !!pd.projekt.testdaten);
+    } catch (e) {
+      return void (fehler = (e as Error).message);
+    }
     laeuft = true;
     const ok = await app.planungSchreiben(
       pd.ordner,
@@ -69,6 +74,8 @@
     if (da && !confirm(`Vorlage «${da.bezeichnung}» überschreiben?`)) return;
     const v = planAlsVorlage(pd.planung.aufgaben, name, bezeichnung, beschreibung);
     if (!v.zeilen.length) return void (fehler = 'Der Plan enthält keine Phasen, Vorgänge oder Meilensteine.');
+    const f = pruefePlanungVorlage(v); // QA P3 B3: nur gültige Vorlagen schreiben
+    if (f.length) return void (fehler = `Plan lässt sich so nicht als Vorlage speichern: ${f.join('; ')}`);
     laeuft = true;
     const ok = await app.speicherePlanungVorlage(v);
     laeuft = false;
@@ -111,7 +118,7 @@
   </form>
   {#snippet fuss()}
     <button class="btn" onclick={onschliessen}>Abbrechen</button>
-    <button class="btn btn-primary" type="submit" form="vl-anwenden" disabled={laeuft || !anwendbar || !start}>Anwenden</button>
+    <button class="btn btn-primary" type="submit" form="vl-anwenden" disabled={laeuft || !anwendbar || !start || !vorschau || 'fehler' in vorschau}>Anwenden</button>
   {/snippet}
 </Dialog>
 

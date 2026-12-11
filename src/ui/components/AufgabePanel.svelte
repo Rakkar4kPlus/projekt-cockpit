@@ -23,7 +23,7 @@
     vergleicheNr,
   } from '../../domain/planung';
   import { aufgabeLoeschen, aufgabeSpeichern, hatVerschiebungen, pruefe, verschiebeVorschlagFuer, wartetAufVorschlaege } from '../planung';
-  import type { Verschiebung } from '../../domain/planung';
+  import { verschiebt, type Verschiebung } from '../../domain/planung';
 
   let {
     pd,
@@ -258,12 +258,15 @@
       return;
     }
     // T8/N4: Nachfolger betroffen → Verschiebe-Vorschlag (alle gewählt, einzeln abwählbar)
-    if (hatVerschiebungen(verschiebeVorschlagFuer(pd, x))) {
+    const vv = verschiebeVorschlagFuer(pd, x);
+    if (hatVerschiebungen(vv)) {
       vDialog = { x, warnungen: p.warnungen };
       fixiert = new Set();
       return;
     }
-    await ausfuehren(x, p.warnungen, []);
+    const ok = await ausfuehren(x, p.warnungen, []);
+    // QA P3 B1 (PL-24): nur Hinweise (erledigte Nachfolger, Zyklus) → als Meldung zeigen
+    if (ok && vv.length) app.melde('info', vv.map((v) => v.hinweis).join(' · '));
   }
 
   // ---- Verschiebe-Dialog (T8, T8a, N4)
@@ -272,7 +275,7 @@
   const vAlle = $derived(vDialog ? verschiebeVorschlagFuer(pd, vDialog.x) : []);
   const vAktiv = $derived(vDialog ? verschiebeVorschlagFuer(pd, vDialog.x, fixiert) : []);
   const vNach = $derived(new Map(vAktiv.map((v) => [v.aufgabe.id, v])));
-  const vAnzahl = $derived(vAktiv.filter((v) => v.art !== 'erledigt').length);
+  const vAnzahl = $derived(vAktiv.filter(verschiebt).length);
   function umschalten(id: string) {
     const n = new Set(fixiert);
     if (n.has(id)) n.delete(id);
@@ -291,7 +294,7 @@
     await ausfuehren(d.x, d.warnungen, auswahl);
   }
 
-  async function ausfuehren(x: Aufgabe, bestaetigt_: string[], verschiebungen: readonly Verschiebung[]) {
+  async function ausfuehren(x: Aufgabe, bestaetigt_: string[], verschiebungen: readonly Verschiebung[]): Promise<boolean> {
     laeuft = true;
     eigeneSpeicherung = true; // eigenes Speichern lädt das Formular vollständig neu (kein Zusammenführen)
     const ok = await aufgabeSpeichern(pd, x, bestaetigt_, verschiebungen);
@@ -306,6 +309,7 @@
         ongeoeffnet?.(x.id);
       }
     }
+    return ok;
   }
 
   async function loeschen() {
@@ -554,13 +558,13 @@
   {#if vDialog}
     <p class="v-intro">
       Das neue {vDialog.x.art === 'meilenstein' ? 'Datum' : 'Ende'} von <strong>{vDialog.x.nr} {vDialog.x.titel}</strong> betrifft
-      {vAlle.filter((v) => v.art !== 'erledigt').length} Nachfolger. Vorschlag: so verschieben, dass jeder frühestens am Arbeitstag nach seinem Vorgänger beginnt (Dauer bleibt). Abgewählte behalten ihre Daten.
+      {vAlle.filter(verschiebt).length} Nachfolger. Vorschlag: so verschieben, dass jeder frühestens am Arbeitstag nach seinem Vorgänger beginnt (Dauer bleibt). Abgewählte behalten ihre Daten.
     </p>
     <ul class="v-liste">
       {#each vAlle as v (v.aufgabe.id)}
         {@const akt = vNach.get(v.aufgabe.id)}
-        {#if v.art === 'erledigt'}
-          <li class="v-erledigt"><Icon name="checkCircle" size={14} /> <span>{v.hinweis} – bleibt unverändert</span></li>
+        {#if !verschiebt(v)}
+          <li class="v-erledigt" class:v-zyklus={v.art === 'zyklus'}><Icon name={v.art === 'zyklus' ? 'alert' : 'checkCircle'} size={14} /> <span>{v.hinweis}{v.art === 'erledigt' ? ' – bleibt unverändert' : ''}</span></li>
         {:else}
           {@const ab = fixiert.has(v.aufgabe.id)}
           <li>
@@ -572,7 +576,7 @@
               <span class="muted">{termin(v.aufgabe)}</span>
               {#if ab}
                 <span class="muted">· bleibt</span>
-              {:else if akt && akt.art !== 'erledigt'}
+              {:else if akt && verschiebt(akt)}
                 → <strong>{termin(v.aufgabe, akt)}</strong>{#if akt.art === 'nurEnde'} <span class="hinweis">(in Arbeit: nur Ende)</span>{/if}
               {:else}
                 <span class="muted">· keine Verschiebung nötig</span>
@@ -623,6 +627,9 @@
   }
   .v-termin {
     font-size: var(--fs-sm);
+  }
+  .v-zyklus {
+    color: var(--c-warn-text) !important;
   }
   .v-erledigt {
     color: var(--c-ok-text);
