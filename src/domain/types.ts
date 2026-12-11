@@ -1,5 +1,6 @@
 /** Datentypen gemäss docs/konzept/01-datenmodell.md und docs/konzept/schema/*.schema.json */
 import type { Rp } from './money';
+import { STANDARD_FEIERTAG_EINSTELLUNG, type FeiertagEinstellung } from './feiertage';
 
 export const SCHEMA_VERSION = 1 as const;
 
@@ -21,6 +22,8 @@ export interface Config {
   ampel: { orangeAbBp: number; rotUeberBp: number };
   mwstSaetze: MwstSatz[];
   standardVorlage?: string;
+  /** Q1: Feiertage für die Planung (Arbeitstage = Mo–Fr ohne diese) */
+  feiertage?: FeiertagEinstellung;
 }
 
 export interface Nachtrag {
@@ -264,4 +267,5 @@ export const STANDARD_CONFIG: Config = {
     { code: '0', bezeichnung: 'ohne MWST', satzBp: 0 },
   ],
   standardVorlage: 'kostenstruktur-standard',
+  feiertage: STANDARD_FEIERTAG_EINSTELLUNG,
 };

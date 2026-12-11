@@ -136,3 +136,4 @@ npm run lint
 | 11.12.2026 | O1: Planung P2 abgenommen (QA B1–B7 behoben); O3: Taste N = neue Pendenz bestätigt | Nils |
 | 11.12.2026 | O2: fiktive Testplanung relativ zum Anlagetag datiert; Start P3 Zeitplan | Nils |
 | 11.12.2026 | P1: Planung P3 abgenommen (QA B1–B6 behoben); Vorlage nur auf leeren Zeitplan (Pendenzen bleiben) bestätigt; Start P4 Outlook/Teams Stufe 1 | Nils |
+| 11.12.2026 | Q1: Feiertage berücksichtigen (ersetzt «ohne Feiertage» aus M5): wählbar in Einstellungen, Standard CH [ANNAHME], eigene freie Tage; P4 = Feiertage + Outlook/Teams Stufe 1 | Nils |

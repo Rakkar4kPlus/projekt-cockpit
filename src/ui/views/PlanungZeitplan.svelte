@@ -3,6 +3,8 @@
   // rechts Balken nach Kalenderwochen (M5), Zoom Monate, Heute-Linie, Meilensteine als Raute, Abhängigkeitspfeile.
   import { onMount, tick, untrack } from 'svelte';
   import Icon from '../components/Icon.svelte';
+  import Dialog from '../components/Dialog.svelte';
+  import { kalenderHerunterladen } from '../benachrichtigung';
   import { app } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
   import type { Aufgabe } from '../../domain/types';
@@ -13,6 +15,7 @@
     gefaehrdetDurch,
     istImVerzug,
     kalenderwoche,
+    keinArbeitstagGrund,
     phasenWerte,
     plusTage,
     tageZwischen,
@@ -61,6 +64,7 @@
   }
 
   const zeilen = $derived.by((): Zeile[] => {
+    void app.config?.feiertage; // Q1: Dauern neu zählen, wenn die Feiertage ändern
     const phasen = plan.filter((a) => a.art === 'phase');
     const phasenIds = new Set(phasen.map((p) => p.id));
     const oben = plan.filter((a) => a.art === 'phase' || !a.parentId || !phasenIds.has(a.parentId)).sort((x, y) => vergleicheNr(x.nr, y.nr));
@@ -127,6 +131,20 @@
     fertig(monate);
     fertig(wochen);
     return { monate, wochen };
+  });
+
+  /** Q1: Feiertage (Mo–Fr) im sichtbaren Bereich – schattiert wie das Wochenende. */
+  const freieTage = $derived.by(() => {
+    void app.config?.feiertage;
+    const r: { x: number; text: string }[] = [];
+    for (let i = 0; i < bereich.tage; i++) {
+      const d = plusTage(bereich.von, i);
+      const w = wochentag(d);
+      if (w === 0 || w === 6) continue;
+      const g = keinArbeitstagGrund(d);
+      if (g) r.push({ x: i * px, text: `${formatDatum(d)} ${g}` });
+    }
+    return r;
   });
 
   const zeileVon = $derived(new Map(zeilen.map((z, i) => [z.a.id, i])));
@@ -219,6 +237,23 @@
     warLeer = leer;
   });
 
+  // ---- Kalender-Export (.ics, D5 Stufe 1)
+  let exportOffen = $state(false);
+  let exMeilensteine = $state(true);
+  let exVorgaenge = $state(false);
+  let exPendenzen = $state(false);
+  let exNurOffen = $state(true);
+  const exAuswahl = $derived(
+    alle.filter(
+      (a) =>
+        ((a.art === 'meilenstein' && exMeilensteine) || (a.art === 'vorgang' && exVorgaenge) || (a.art === 'pendenz' && exPendenzen && !!a.faelligAm)) &&
+        (!exNurOffen || a.status !== 'erledigt'),
+    ),
+  );
+  function exportieren() {
+    if (kalenderHerunterladen(pd, exAuswahl, 'Planung')) exportOffen = false;
+  }
+
   /** Tastatur in der Tabelle: ↑/↓ zur nächsten Zeile, ←/→ Phase zu-/aufklappen. */
   function taste(e: KeyboardEvent) {
     const ziel = e.target as HTMLElement;
@@ -275,8 +310,10 @@
       <span><i class="lg lg-verzug"></i>Verzug</span>
       <span><i class="lg-raute"></i>Meilenstein</span>
       <span><i class="lg-raute gef"></i>gefährdet</span>
+      <span><i class="lg lg-frei"></i>Wochenende/Feiertag</span>
     </span>
     <span class="rechts">
+      <button class="btn btn-sm" onclick={() => (exportOffen = true)}><Icon name="calendar" size={13} /> Kalender (.ics) …</button>
       <button class="btn btn-sm" onclick={() => onvorlage('speichern')}><Icon name="copy" size={13} /> Als Vorlage speichern …</button>
     </span>
   </div>
@@ -352,6 +389,7 @@
           class:wochen={zoom === 'wochen'}
           style="height: {zeilen.length * H}px; --tag: {px}px"
         >
+          {#each freieTage as f (f.x)}<i class="feiertag" style="left: {f.x}px; width: {px}px" title={f.text}></i>{/each}
           {#each kopf.monate as m (m.x)}<i class="monatslinie" style="left: {m.x}px"></i>{/each}
           {#if zoom === 'monate'}{#each kopf.wochen as w (w.x)}<i class="wochenlinie" style="left: {w.x}px"></i>{/each}{/if}
           {#each zeilen as z, i (z.a.id)}
@@ -394,7 +432,35 @@
   </p>
 {/if}
 
+<Dialog offen={exportOffen} titel="Termine als Kalenderdatei (.ics)" onschliessen={() => (exportOffen = false)} breite={480}>
+  <fieldset class="ex">
+    <legend class="sr-only">Welche Termine</legend>
+    <label><input type="checkbox" bind:checked={exMeilensteine} /> Meilensteine</label>
+    <label><input type="checkbox" bind:checked={exVorgaenge} /> Vorgänge (ganztägig über die Dauer)</label>
+    <label><input type="checkbox" bind:checked={exPendenzen} /> Pendenzen mit Fälligkeit</label>
+    <label><input type="checkbox" bind:checked={exNurOffen} /> nur nicht erledigte</label>
+  </fieldset>
+  <p class="hinweis">{exAuswahl.length} Einträge. Die Datei in Outlook öffnen (Doppelklick) und übernehmen; Outlook erinnert dann selbst. Erneuter Export aktualisiert dieselben Einträge (gleiche UID), sofern Outlook das Update übernimmt.</p>
+  {#snippet fuss()}
+    <button class="btn" onclick={() => (exportOffen = false)}>Abbrechen</button>
+    <button class="btn btn-primary" onclick={exportieren} disabled={!exAuswahl.length}>Herunterladen</button>
+  {/snippet}
+</Dialog>
+
 <style>
+  .ex {
+    border: 0;
+    margin: 0 0 var(--sp-3);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+  }
+  .ex label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
   .leer {
     padding: var(--sp-8);
     max-width: 680px;
@@ -642,6 +708,12 @@
     );
     background-color: var(--c-surface);
   }
+  .feiertag {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--c-surface-sunken);
+  }
   .monatslinie,
   .wochenlinie {
     position: absolute;
@@ -748,6 +820,10 @@
   .lg-erledigt {
     border: 1px solid var(--c-ok);
     background: color-mix(in srgb, var(--c-ok) 55%, white);
+  }
+  .lg-frei {
+    background: var(--c-surface-sunken);
+    border: 1px solid var(--c-border);
   }
   .lg-verzug {
     border: 2px solid var(--c-danger);

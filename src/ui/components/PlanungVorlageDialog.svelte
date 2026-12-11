@@ -5,7 +5,7 @@
   import type { ProjektDaten } from '../../storage/repository';
   import { formatDatum, heuteIso, parseDatum, zeitstempel } from '../../domain/money';
   import { neueId } from '../../domain/struktur';
-  import { aufArbeitstag, istArbeitstag, wirksamesEnde } from '../../domain/planung';
+  import { aufArbeitstag, istArbeitstag, keinArbeitstagGrund, wirksamesEnde } from '../../domain/planung';
   import { planAlsVorlage, pruefePlanungVorlage, vorlageAnwenden, vorlageAnwendbar, vorlagenName } from '../../domain/planungVorlage';
 
   let { pd, modus, onschliessen }: { pd: ProjektDaten; modus: 'anwenden' | 'speichern' | null; onschliessen: () => void } = $props();
@@ -97,7 +97,7 @@
       <div class="feld"><label for="vl-start">Projektstart</label><input id="vl-start" bind:value={startText} placeholder="TT.MM.JJJJ" /></div>
     </div>
     {#if vorlage?.beschreibung}<p class="hinweis">{vorlage.beschreibung}</p>{/if}
-    {#if start && !istArbeitstag(start)}<p class="warntext">⚠ Start fällt auf ein Wochenende – die Vorlage beginnt am {formatDatum(aufArbeitstag(start))}.</p>{/if}
+    {#if start && !istArbeitstag(start)}<p class="warntext">⚠ Start ist kein Arbeitstag ({keinArbeitstagGrund(start)}) – die Vorlage beginnt am {formatDatum(aufArbeitstag(start))}.</p>{/if}
     {#if vorschau && 'fehler' in vorschau}
       <p class="fehlertext">{vorschau.fehler}</p>
     {:else if vorschau}

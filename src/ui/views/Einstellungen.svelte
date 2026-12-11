@@ -5,6 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import Dialog from '../components/Dialog.svelte';
   import Vorlagen from './Vorlagen.svelte';
+  import FeiertageEinstellung from '../components/FeiertageEinstellung.svelte';
   import { app, routeZuHash, type EinstellungenTab } from '../app.svelte';
   import type { ZipPruefung } from '../../storage/zipcore';
   import { formatProzentBp, parseProzentBp, formatDatum } from '../../domain/money';
@@ -190,6 +191,7 @@
       {#if fehler}<p class="fehlertext" role="alert">{fehler}</p>{/if}
     </div>
   </form>
+  <FeiertageEinstellung />
 </div>
 {/if}
 

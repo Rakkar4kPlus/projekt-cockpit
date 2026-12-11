@@ -84,7 +84,7 @@ describe('Prüfung T2–T6, T11, T12', () => {
   it('PL-06 Start Sa → Warnung T3', () => {
     const p = pruefe(vg('A', '2026-12-12', '2026-12-18'));
     expect(p.fehler).toEqual([]);
-    expect(p.warnungen).toContain('Start ist kein Arbeitstag (Sa/So)');
+    expect(p.warnungen).toContain('Start ist kein Arbeitstag (Samstag)');
   });
   it('PL-25 Start = Ende = Sa → Fehler T2 (Vorrang vor T3)', () => {
     const p = pruefe(vg('A', '2026-12-12', '2026-12-12'));
@@ -285,8 +285,13 @@ describe('Löschen T13, Bezug Kostenelement', () => {
 
 describe('Testdaten Planung', () => {
   // O2: relativ zum Anlagetag – an jedem Wochentag (auch Sa/So) fehlerfrei und mit Verzug/gefährdet/heute
-  it.each(['2026-12-11T09:00:00', '2026-12-12T09:00:00', '2026-12-14T09:00:00', '2027-03-01T09:00:00'])('fiktive Planung ist fehlerfrei (%s)', async (d) => {
+  it.each([
+    ['2026-12-11T09:00:00', false], ['2026-12-12T09:00:00', false], ['2026-12-14T09:00:00', false], ['2027-03-01T09:00:00', false],
+    ['2026-12-28T09:00:00', true], ['2027-03-30T09:00:00', true], ['2026-12-25T09:00:00', true],
+  ] as const)('fiktive Planung ist fehlerfrei (%s, Feiertage %s)', async (d, mitFeiertagen) => {
     const { erstelleTestdaten } = await import('../seed/testprojekt');
+    const fe = await import('./feiertage');
+    fe.setzeFeiertage(mitFeiertagen ? fe.STANDARD_FEIERTAG_EINSTELLUNG : null);
     const { gefaehrdetDurch } = await import('./planung');
     const jetzt = new Date(d);
     const heute = d.slice(0, 10);
@@ -305,6 +310,7 @@ describe('Testdaten Planung', () => {
     expect(nr('P-05').faelligAm).toBe(heute);
     expect(istImVerzug(nr('P-02'), heute)).toBe(true);
     expect(istImVerzug(nr('P-06'), heute)).toBe(false);
+    fe.setzeFeiertage(null);
   });
 });
 

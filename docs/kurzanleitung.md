@@ -107,7 +107,7 @@ Es gibt nur **Aufgaben**, in drei Arten:
   Status ändern: Karte ziehen oder Menü **…**. Mit der Tastatur: Karte mit Tab wählen, **Umschalt+F10** öffnet das Menü, Pfeiltasten und Enter wählen den Status.
 - **Wartet auf** ist Pflicht: Beim Wechsel nach «Wartet auf» fragt die App, auf wen gewartet wird (Person oder Lieferant).
 - **Erledigt** setzt «erledigt am» auf heute (änderbar) und einen Vorgang auf 100 %.
-- **Verzug**: überfällig = Fälligkeit vor heute und nicht erledigt; angezeigt in Kalendertagen («3 Tage überfällig»). Bei einem offenen Vorgang mit Start vor heute heisst es «Start verpasst». Dauern rechnet die App in Arbeitstagen (Mo–Fr, ohne Feiertage).
+- **Verzug**: überfällig = Fälligkeit vor heute und nicht erledigt; angezeigt in Kalendertagen («3 Tage überfällig»). Bei einem offenen Vorgang mit Start vor heute heisst es «Start verpasst». Dauern rechnet die App in Arbeitstagen (Mo–Fr ohne Feiertage, siehe unten).
 - **Meilenstein gefährdet** (orange): Ein Vorgänger ist im Verzug.
 - **Vorgänger** (Detail-Panel): Ende → Start. Beginnt ein Vorgang vor dem Ende seines Vorgängers, warnt die App (keine Sperre).
 - **Bezug Kostenelement**: verbindet eine Aufgabe mit der Kostenstruktur. Löschen Sie ein solches Element, fragt die App nach und entfernt den Bezug.
@@ -121,6 +121,20 @@ Es gibt nur **Aufgaben**, in drei Arten:
 - **Vorlage anwenden** (bei leerem Zeitplan): Vorlage wählen (Standard **C&Q erweitert**, ausserdem **C&Q Basis** und eigene), Projektstart eingeben. Die Vorschau zeigt jede Phase und das Ende. Ein Start am Wochenende rückt auf den Montag. Bestehende Pendenzen bleiben.
 - **Als Vorlage speichern**: Die aktuelle Struktur (Phasen, Vorgänge mit Dauer, Meilensteine, Abhängigkeiten) wird als `vorlagen/planung-<name>.json` gespeichert. Daten, Personen, Status und Pendenzen werden nicht übernommen.
 - **Nachfolger verschieben**: Ändern Sie das Ende eines Vorgangs (oder das Datum eines Meilensteins) so, dass Nachfolger zu früh beginnen würden, schlägt die App vor, sie zu verschieben: frühestens am Arbeitstag nach dem Vorgänger, Dauer bleibt, nie nach vorne. Jeder Nachfolger ist einzeln abwählbar; standardmässig sind alle gewählt. Ein Vorgang **in Arbeit** behält seinen Start, nur das Ende rückt. **Erledigte** werden nie verschoben (nur ein Hinweis). «Nur diese Aufgabe speichern» lässt die Nachfolger unverändert.
+
+### Feiertage
+
+Unter **Einstellungen → Allgemein → Feiertage (Planung)** wählen Sie die Feiertage (Standard: Neujahr, Berchtoldstag, Karfreitag, Ostermontag, Auffahrt, Pfingstmontag, 1. August, Weihnachten, Stephanstag) und ergänzen eigene freie Tage, z. B. Betriebsferien oder kantonale Feiertage. Die Vorschau zeigt die Daten für dieses und nächstes Jahr. Feiertage zählen nicht als Arbeitstag: Dauern, Vorlagen und der Verschiebe-Vorschlag berücksichtigen sie, im Zeitplan sind sie grau hinterlegt. Bestehende Termine bleiben beim Ändern unverändert.
+
+### Weitergeben an Outlook und Teams
+
+Im Detail-Panel einer Aufgabe unter **Weitergeben**:
+- **Per Mail**: Outlook öffnet eine Mail an die verantwortliche Person mit Titel, Projekt, Termin, Status, Quelle und Notiz. Gesendet wird erst mit Ihrem Klick in Outlook.
+- **Teams-Chat**: öffnet den Chat mit der Person in Teams, Text vorbereitet (Teams-Adresse = E-Mail bzw. «Teams-Adresse» in Personen).
+- **Kalender (.ics)**: lädt einen ganztägigen Kalendereintrag herunter; in Outlook öffnen und speichern. Outlook erinnert dann selbst.
+
+Im Zeitplan exportiert **Kalender (.ics) …** alle Meilensteine (wahlweise Vorgänge und Pendenzen) in eine Datei. In der Aufgabenliste erscheint bei gewählter Person der Knopf **Offene (n) per Mail an …** mit der Liste ihrer offenen Aufgaben.
+Kostendaten (Beträge, Belege) werden nie in Mails oder Kalendereinträge übernommen. Sehr lange Texte werden gekürzt (Grenze von Outlook).
 
 ## 8. Cockpit, Auswertung und Export
 

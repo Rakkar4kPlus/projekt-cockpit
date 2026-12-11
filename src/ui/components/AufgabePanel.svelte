@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import AufgabeStatus from './AufgabeStatus.svelte';
   import Dialog from './Dialog.svelte';
+  import AufgabeWeitergeben from './AufgabeWeitergeben.svelte';
   import { untrack } from 'svelte';
   import { app, routeZuHash } from '../app.svelte';
   import type { ProjektDaten } from '../../storage/repository';
@@ -322,6 +323,7 @@
 
   // ---- abgeleitete Anzeigen
   const dauer = $derived.by(() => {
+    void app.config?.feiertage;
     const s = parseDatum(start);
     const e = parseDatum(ende);
     if (!s || !e || e < s) return '';
@@ -451,7 +453,7 @@
         {:else}
           <p class="hinweis">Start, Ende und Fortschritt der Phase ergeben sich aus ihren Aufgaben (Zeitplan).</p>
         {/if}
-        <p class="hinweis">Arbeitstage Mo–Fr ohne Feiertage.</p>
+        <p class="hinweis">Arbeitstage Mo–Fr ohne die gewählten Feiertage (Einstellungen).</p>
       </section>
 
       <section>
@@ -533,6 +535,8 @@
       <section>
         <div class="feld"><label for="ap-notiz">Notiz</label><textarea id="ap-notiz" rows="3" bind:value={notiz}></textarea></div>
       </section>
+
+      {#if a}<AufgabeWeitergeben {pd} {a} {ungespeichert} />{/if}
 
       <div class="fuss">
         {#if ungespeichert && !neu}<p class="hinweis">Ungespeicherte Änderungen</p>{/if}

@@ -3,6 +3,7 @@
  * Datum immer ISO «YYYY-MM-DD», gerechnet in UTC (keine Zeitzonen-Effekte).
  */
 import { BP_100, divRound } from './money';
+import { feiertag } from './feiertage';
 import type { Aufgabe, AufgabeArt, AufgabeStatus, Element, Person } from './types';
 
 // ---------------------------------------------------------------- Kalender (T1, T14)
@@ -30,9 +31,17 @@ export function wochentag(d: string): number {
   return new Date(utc(d)).getUTCDay();
 }
 
+/** T1 (Q1): Mo–Fr und kein aktiver Feiertag (feiertage.ts). */
 export function istArbeitstag(d: string): boolean {
   const w = wochentag(d);
-  return w !== 0 && w !== 6;
+  return w !== 0 && w !== 6 && !feiertag(d);
+}
+
+/** Grund, warum d kein Arbeitstag ist (für Warnungen/Anzeige), sonst null. */
+export function keinArbeitstagGrund(d: string): string | null {
+  const w = wochentag(d);
+  if (w === 0 || w === 6) return w === 0 ? 'Sonntag' : 'Samstag';
+  return feiertag(d);
 }
 
 export function plusTage(d: string, n: number): string {
@@ -60,9 +69,8 @@ export function aufArbeitstag(d: string): string {
 export function dauerAT(start: string, ende: string): number {
   const t = tageZwischen(start, ende);
   if (t < 0) throw new RangeError('Ende liegt vor dem Start');
-  const wochen = Math.floor((t + 1) / 7);
-  let n = wochen * 5;
-  for (let i = wochen * 7; i <= t; i++) if (istArbeitstag(plusTage(start, i))) n++;
+  let n = 0;
+  for (let i = 0; i <= t; i++) if (istArbeitstag(plusTage(start, i))) n++;
   return n;
 }
 
@@ -335,15 +343,15 @@ export function pruefeAufgabe(a: Aufgabe, k: PlanungKontext): AufgabePruefung {
       if (a.ende! < a.start!) fehler.push('Ende liegt vor dem Start'); // T2
       else if (dauerAT(a.start!, a.ende!) < 1) fehler.push('Dauer 0 AT – kein Arbeitstag im Zeitraum'); // T2 vor T3
       else {
-        if (!istArbeitstag(a.start!)) warnungen.push('Start ist kein Arbeitstag (Sa/So)'); // T3
-        if (!istArbeitstag(a.ende!)) warnungen.push('Ende ist kein Arbeitstag (Sa/So)');
+        if (!istArbeitstag(a.start!)) warnungen.push(`Start ist kein Arbeitstag (${keinArbeitstagGrund(a.start!)})`); // T3
+        if (!istArbeitstag(a.ende!)) warnungen.push(`Ende ist kein Arbeitstag (${keinArbeitstagGrund(a.ende!)})`);
       }
     }
     if (a.fortschrittBp !== undefined && (!Number.isInteger(a.fortschrittBp) || a.fortschrittBp < 0 || a.fortschrittBp > BP_100))
       fehler.push('% erledigt muss zwischen 0 und 100 liegen');
   } else if (a.art === 'meilenstein') {
     if (!a.datum) fehler.push('Datum fehlt');
-    else if (datumFeld(a.datum, 'Datum') && !istArbeitstag(a.datum)) warnungen.push('Datum ist kein Arbeitstag (Sa/So)');
+    else if (datumFeld(a.datum, 'Datum') && !istArbeitstag(a.datum)) warnungen.push(`Datum ist kein Arbeitstag (${keinArbeitstagGrund(a.datum)})`);
   } else if (a.art === 'pendenz') {
     datumFeld(a.faelligAm, 'Fällig am');
   }

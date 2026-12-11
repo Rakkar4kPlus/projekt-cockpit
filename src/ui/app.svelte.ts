@@ -13,6 +13,7 @@ import type { Aufgabe, Beleg, Config, Element, Lieferant, Lieferanten, Person, P
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { heuteIso, zeitstempel } from '../domain/money';
+import { setzeFeiertage } from '../domain/feiertage';
 import { EINGEBAUTE_PLANUNGSVORLAGEN, type PlanungVorlage } from '../domain/planungVorlage';
 import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
 import { parseHash, routeZuHash, type Route } from './routen';
@@ -213,6 +214,7 @@ class AppZustand {
     try {
       this.repo.ordner.vergiss();
       this.stand = await this.repo.ladeAlles();
+      setzeFeiertage(this.stand.config.feiertage); // Q1
       this.phase = 'bereit';
       for (const w of this.stand.warnungen) this.melde('fehler', w);
     } catch (e) {
@@ -657,6 +659,7 @@ class AppZustand {
     const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereConfig(c, { erzwingen }));
     if (ok) {
       this.stand = { ...this.stand, config: c };
+      setzeFeiertage(c.feiertage); // Q1
       this.melde('ok', 'Einstellungen gespeichert');
     }
     return ok;
@@ -705,7 +708,7 @@ class AppZustand {
   // ---------------------------------------------------------- ZIP
 
   /** Download lokal über Blob-URL (kein Netzwerk). */
-  private herunterladen(daten: BlobPart, name: string, typ: string): void {
+  herunterladen(daten: BlobPart, name: string, typ: string): void {
     const url = URL.createObjectURL(new Blob([daten], { type: typ }));
     const a = document.createElement('a');
     a.href = url;

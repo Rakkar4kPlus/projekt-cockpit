@@ -10,7 +10,7 @@ Stand: 11.12.2026 · Status: freigegeben · Entscheide: D4, D5, M1–M5, N1–N5
 | Zeitplan | Phasen, Vorgänge, Meilensteine, Balken (Gantt), Abhängigkeit Ende → Start, Verschiebe-Vorschlag | P3 |
 | Outlook / Teams Stufe 1 | Mail vorbereiten (`mailto:`), Teams-Chat öffnen (Deep-Link), Kalenderdatei `.ics` | P4 |
 
-Nicht im Umfang: kritischer Pfad, Ressourcen-Auslastung, Feiertage, Graph-API (Stufe 2, siehe `04-ms-schnittstelle.md`).
+Nicht im Umfang: kritischer Pfad, Ressourcen-Auslastung, Graph-API (Stufe 2, siehe `04-ms-schnittstelle.md`).
 
 ## 2. Datei und Datenmodell
 
@@ -73,7 +73,7 @@ Grundsätze wie Modul 1: Datum ISO, abgeleitete Werte (Dauer, Phasen-Start/-Ende
 
 | # | Regel | Verletzung |
 |---|---|---|
-| T1 | Arbeitstage = Mo–Fr, keine Feiertage (M5). `dauerAT(start, ende)` zählt Arbeitstage inklusive beider Daten. `naechsterAT(x)` = erster Arbeitstag **nach** x (ab Sa/So: Montag) | – |
+| T1 | Arbeitstage = Mo–Fr ohne die in `config.json` gewählten Feiertage (Q1, ersetzt «ohne Feiertage» aus M5; Standard [ANNAHME]: Neujahr, Berchtoldstag, Karfreitag, Ostermontag, Auffahrt, Pfingstmontag, 1. August, Weihnachten, Stephanstag; dazu frei wählbare Tage, z. B. Betriebsferien). Die Domäne ohne Einstellung rechnet ohne Feiertage (Tests PL-xx ohne Vermerk). `dauerAT(start, ende)` zählt Arbeitstage inklusive beider Daten. `naechsterAT(x)` = erster Arbeitstag **nach** x (ab Sa/So: Montag) | – |
 | T2 | Vorgang: `ende ≥ start` und Dauer ≥ 1 AT. Hat Vorrang vor T3 (Meldung «Dauer 0 AT – kein Arbeitstag im Zeitraum») | Fehler |
 | T3 | Start oder Ende auf Sa/So | Warnung «kein Arbeitstag» |
 | T4 | Meilenstein: nur `datum`, Dauer 0 | – |
@@ -122,7 +122,7 @@ Heute = Fr 11.12.2026 (KW 50). Alle Werte nachgerechnet (Controlling-Agent).
 | PL-19 | Status → erledigt | Fortschritt 10000 Bp, erledigtAm 2026-12-11 |
 | PL-20 | `.ics` Meilenstein 18.12.2026 «FAT; Abnahme, Teil 1» | `DTSTART;VALUE=DATE:20261218`, `DTEND;VALUE=DATE:20261219`, `SUMMARY:FAT\; Abnahme\, Teil 1` |
 | PL-21 | Vorlage C&Q (Abschnitt 6, Basis), Projektstart Mo 04.01.2027 | 1.1 04.–15.01., 1.2 18.–29.01., 1.3 Fr 29.01., 2.1 01.02.–26.03., 2.2 Fr 26.03., 2.3 29.03.–09.04., 3.1 12.–16.04., 3.2 Fr 16.04., 4.1 19.–30.04., 4.2 Fr 30.04., 5.1 03.–21.05., 5.2 24.–28.05., 6.1 Fr 28.05.2027 |
-| PL-22 | Raute: A 14.–18.12.; B 21.–22.12. und C 21.12. (beide nach A); D nach B und C, 23.–24.12. A Ende → 22.12. | B 23.–24.12., C 23.12., D 25.–28.12.; D genau einmal im Dialog (korrigiert P3: D beginnt am AT nach B = Fr 25.12., keine Feiertage gemäss M5; vorher irrtümlich 28.–29.12.) |
+| PL-22 | Raute: A 14.–18.12.; B 21.–22.12. und C 21.12. (beide nach A); D nach B und C, 23.–24.12. A Ende → 22.12. | ohne Feiertage: B 23.–24.12., C 23.12., D 25.–28.12. · **mit CH-Feiertagen (Q1): D 28.–29.12.**; D genau einmal im Dialog |
 | PL-23 | wie PL-22, D liegt bereits 04.–05.01.2027 | B und C verschoben, D nicht |
 | PL-24 | A Ende 18.12. → 23.12.; Nachfolger B (21.–22.12.) erledigt | B nicht verschoben, Hinweis «Nachfolger B bereits erledigt» |
 | PL-25 | Vorgang Start = Ende = Sa 12.12.2026 | Fehler T2 (Vorrang vor T3) |
@@ -202,4 +202,4 @@ Weitere mögliche Schritte (nicht in der Vorlage, nur Hinweis): Qualifizierungsp
 
 ## 7. Später (nicht im Umfang)
 
-Basisplan / Soll-Ist-Vergleich der Termine (analog SAP-PS Ecktermine Basis/Prognose), Feiertagskalender, Ressourcenauslastung.
+Basisplan / Soll-Ist-Vergleich der Termine (analog SAP-PS Ecktermine Basis/Prognose), Ressourcenauslastung.
