@@ -128,3 +128,8 @@ npm run lint
 | 11.12.2026 | M3: Board-Spalten fest Offen / In Arbeit / Wartet auf / Erledigt | Nils |
 | 11.12.2026 | M4: Planungsvorlage C&Q (Engineering → Lieferung → IQ → OQ → PQ → Übergabe), änderbar, eigene Vorlagen | Nils |
 | 11.12.2026 | M5: Zeitachse Wochen (KW), Zoom Monate; Arbeitstage Mo–Fr ohne Feiertage | Nils |
+| 11.12.2026 | N1: Vorlage C&Q erweitert (FAT als Vorgang + Meilenstein, Phase Inbetriebnahme mit SAT, Protokoll erstellen/freigeben je IQ/OQ/PQ) | Nils |
+| 11.12.2026 | N2: Nummern automatisch vorgeschlagen (Vorgang je Phase, Pendenz P-01), immer änderbar | Nils |
+| 11.12.2026 | N3: Meilenstein «gefährdet» bei Vorgänger im Verzug, mit eigener Farbe (orange) + Icon/Text | Nils |
+| 11.12.2026 | N4: Nachfolger im Verschiebe-Vorschlag einzeln abwählbar (Standard alle) | Nils |
+| 11.12.2026 | N5: Board Erledigte letzte 30 Tage; Verzug in Kalendertagen angezeigt [ANNAHME aus «einfach Tag»], Dauern weiter in AT (M5); «Wartet auf» Pflichtfeld | Nils |

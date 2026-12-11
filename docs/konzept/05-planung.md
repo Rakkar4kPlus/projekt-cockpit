@@ -1,6 +1,6 @@
 # Modul 2 «Planung» – Konzept (P1)
 
-Stand: 11.12.2026 · Status: Entwurf zur Freigabe · Entscheide: D4, D5, M1–M5
+Stand: 11.12.2026 · Status: freigegeben · Entscheide: D4, D5, M1–M5, N1–N5
 
 ## 1. Umfang
 
@@ -23,7 +23,7 @@ Sie ist automatisch in ZIP-Export/-Import und in den Tageskopien `.backup/` (K7)
   "aufgaben": [
     {
       "id": "uuid",
-      "nr": "4.2",                 // frei änderbar, Vorschlag fortlaufend je Phase
+      "nr": "4.2",                 // Vorschlag automatisch (N2): Vorgang je Phase «<Phase>.<n>», Pendenz «P-01»; immer änderbar
       "titel": "IQ Durchführung",
       "art": "vorgang",            // phase | vorgang | meilenstein | pendenz   (M2)
       "parentId": "uuid-phase",    // nur eine Phase (eine Ebene) oder null
@@ -82,11 +82,12 @@ Grundsätze wie Modul 1: Datum ISO, abgeleitete Werte (Dauer, Phasen-Start/-Ende
 | T5b | Ist ein Vorgänger **erledigt**, zählt `erledigtAm` statt geplantem Ende | – |
 | T6 | Zyklen in den Abhängigkeiten | Fehler |
 | T7 | Phase: Start = min(start/datum), Ende = max(ende/datum) der Kinder. Fortschritt = Σ (Fortschritt × Dauer AT) / Σ Dauer AT der Vorgänge, einmal kaufmännisch gerundet auf Bp; nur Meilensteine → Anteil erledigter Meilensteine; leere Phase → «–». Phase hat keine eigenen Daten und keine Vorgänger | – |
-| T8 | Verschieben (M1): Wird Ende bzw. Datum später, berechnet die App in **topologischer Reihenfolge** für jeden direkten oder indirekten Nachfolger den frühesten zulässigen Start nach T5/T5a über **alle** seine Vorgänger (Raute: jeder Nachfolger genau einmal). Verschoben wird nur, wenn der heutige Start davor liegt; Dauer in AT bleibt. Vorgezogene Vorgänge ziehen Nachfolger **nicht** nach [ANNAHME: Puffer bleibt] | Dialog «Übernehmen / Nur diesen Vorgang» |
+| T8 | Verschieben (M1): Wird Ende bzw. Datum später, berechnet die App in **topologischer Reihenfolge** für jeden direkten oder indirekten Nachfolger den frühesten zulässigen Start nach T5/T5a über **alle** seine Vorgänger (Raute: jeder Nachfolger genau einmal). Verschoben wird nur, wenn der heutige Start davor liegt; Dauer in AT bleibt. Vorgezogene Vorgänge ziehen Nachfolger **nicht** nach [ANNAHME: Puffer bleibt] | Dialog «Übernehmen / Nur diesen Vorgang»; jeder Nachfolger einzeln abwählbar, Standard alle gewählt (N4). Abgewählte bleiben, ihre Nachfolger werden mit den verbleibenden Daten neu gerechnet |
 | T8a | Nachfolger **erledigt**: nie verschieben, Hinweis «Nachfolger X bereits erledigt». **In Arbeit**: Start (Ist) bleibt, nur das Ende wird um die nötigen AT verschoben, mit Hinweis | – |
 | T9 | Status `erledigt` ⇒ Fortschritt 100 %, `erledigtAm` = heute (änderbar). Zurück auf nicht erledigt ⇒ `erledigtAm` = null, Fortschritt bleibt bis zur Änderung. Fortschritt 100 % ⇒ Vorschlag «erledigt»; Fortschritt > 0 bei «offen» ⇒ Vorschlag «In Arbeit» | – |
-| T10 | Verzug: Vorgang `ende < heute` und nicht erledigt = **überfällig**; `start < heute` und Status offen = **Start verpasst**; Meilenstein/Pendenz Datum < heute und nicht erledigt = **überfällig** | Anzeige mit Icon + Text |
-| T11 | `wartet` ohne «Wartet auf» | Warnung |
+| T10 | Verzug: Vorgang `ende < heute` und nicht erledigt = **überfällig**; `start < heute` und Status offen = **Start verpasst**; Meilenstein/Pendenz Datum < heute und nicht erledigt = **überfällig**. Angezeigt in **Kalendertagen** (N5, «3 Tage überfällig»); Dauern bleiben in AT | Anzeige mit Icon + Text |
+| T10a | Meilenstein **gefährdet** (N3): nicht erledigt, nicht selbst überfällig, und ein direkter oder indirekter Vorgänger ist im Verzug (T10). Eigene Farbe orange + Icon + Text «gefährdet» | Anzeige |
+| T11 | `wartet` ohne «Wartet auf» (N5: Pflichtfeld beim Statuswechsel) | Fehler |
 | T12 | Verantwortlich inaktiv bzw. Element nicht vorhanden | Warnung bzw. Fehler |
 | T13 | Löschen: Vorgang mit Nachfolgern → Bestätigung, Abhängigkeiten werden entfernt; Phase nur leer | Bestätigung / Fehler |
 | T14 | Kalenderwoche nach ISO 8601 (2026 hat **KW 53**: 28.12.2026–03.01.2027) | – |
@@ -136,7 +137,7 @@ Heute = Fr 11.12.2026 (KW 50). Alle Werte nachgerechnet (Controlling-Agent).
 
 ## 5. Bildschirme
 
-Entwürfe: `screens-planung.html` und `screens/planung-*.png` (Design-Agent). Register **Zeitplan | Aufgaben | Board**, Detail-Panel rechts wie im Kostenbaum, Cockpit-Karten «Nächste Meilensteine» und «Überfällige Pendenzen».
+Entwürfe: `screens-planung.html` und `screens/planung-*.png` (Design-Agent). Register **Zeitplan | Aufgaben | Board**, Detail-Panel rechts wie im Kostenbaum, Cockpit-Karten «Nächste Meilensteine» und «Überfällige Pendenzen». Board: Spalte Erledigt zeigt die letzten 30 Tage (N5, nach `erledigtAm`), ältere über die Liste.
 
 ## 6. Vorlage C&Q (M4)
 
@@ -164,7 +165,7 @@ Entwürfe: `screens-planung.html` und `screens/planung-*.png` (Design-Agent). Re
 | 6 | Übergabe | Phase | | |
 | 6.1 | Übergabe an Betrieb | Meilenstein | 0 | 5.2 |
 
-**Erweiterungsvorschlag** (Controlling-Agent, nur nach Bestätigung): FAT als Vorgang (3 AT) + Meilenstein «FAT bestanden»; eigene Phase **Inbetriebnahme (Commissioning)** mit SAT; je IQ/OQ/PQ ein Vorgang «Protokoll erstellen/freigeben» vor der Durchführung (parallel zur Fertigung). Ab Mo 04.01.2027 ergäbe das Übergabe Mo 21.06.2027 statt Fr 28.05.2027.
+**Erweitert – aktive Standardvorlage (N1)**, Basis bleibt als zweite Vorlage: FAT als Vorgang (3 AT) + Meilenstein «FAT bestanden»; eigene Phase **Inbetriebnahme (Commissioning)** mit SAT; je IQ/OQ/PQ ein Vorgang «Protokoll erstellen/freigeben» vor der Durchführung (parallel zur Fertigung). Ab Mo 04.01.2027 ergäbe das Übergabe Mo 21.06.2027 statt Fr 28.05.2027.
 Weitere mögliche Schritte (nicht in der Vorlage, nur Hinweis): Qualifizierungsplan/VMP-Eintrag, Change Control, Kalibrierung vor OQ, SOPs/Schulung vor PQ, Abweichungen/CAPA vor Freigabe, Rückverfolgbarkeitsmatrix.
 
 ## 7. Später (nicht im Umfang)
