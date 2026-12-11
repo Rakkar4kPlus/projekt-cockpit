@@ -19,7 +19,7 @@ import { erstelleXlsx } from '../storage/xlsx';
 
 export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 

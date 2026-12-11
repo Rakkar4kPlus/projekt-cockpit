@@ -58,7 +58,8 @@ export function projektAusVorlage(
   for (const e of vorlage.elemente) idMap.set(e.id, idGen());
   const elemente: Element[] = vorlage.elemente.map((e) => {
     const kopie: Element = {
-      ...structuredClone(e),
+      // JSON-Kopie statt structuredClone: Vorlagen aus dem App-Zustand sind Svelte-Proxys (Hotfix 1.0.1)
+      ...(JSON.parse(JSON.stringify(e)) as Element),
       id: idMap.get(e.id)!,
       parentId: e.parentId === null ? null : (idMap.get(e.parentId) ?? null),
       nummer: nr + e.nummer,

@@ -3,7 +3,7 @@ import { STANDARD_VORLAGE, leeresProjekt, ordnerName, projektAusVorlage, vorlage
 import { StrukturFehler, baueIndex, validiereStruktur } from './struktur';
 import { berechneKennzahlen } from './kennzahlen';
 import { CFG_NETTO, PNR, strukturG } from './__fixtures__/i12578';
-import type { Projekt } from './types';
+import type { Element, Projekt } from './types';
 
 const idGen = () => {
   let n = 0;
@@ -46,6 +46,17 @@ describe('VOR – Vorlage (eigene IDs, nicht in 03-testfaelle)', () => {
     expect(STANDARD_VORLAGE).toEqual(vorher);
   });
 
+  it('VOR-05 Vorlage als Proxy (wie Svelte-$state) → Projekt wird angelegt (Hotfix 1.0.1)', () => {
+    const proxy = new Proxy(STANDARD_VORLAGE, {
+      get: (t, k) => {
+        const v = Reflect.get(t, k);
+        return k === 'elemente' ? (v as Element[]).map((e) => new Proxy(e, {})) : v;
+      },
+    });
+    const p = projektAusVorlage(proxy, { projektNr: 'X.1', bezeichnung: 'Proxy' });
+    expect(p.elemente).toHaveLength(13);
+    expect(p.elemente[0]!.nummer).toBe('X.1');
+  });
   it('VOR-04 Projektnummer/Bezeichnung leer → Fehler', () => {
     expect(() => projektAusVorlage(STANDARD_VORLAGE, { projektNr: ' ', bezeichnung: 'x' })).toThrow(StrukturFehler);
     expect(() => projektAusVorlage(STANDARD_VORLAGE, { projektNr: 'P', bezeichnung: '' })).toThrow(StrukturFehler);
