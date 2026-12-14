@@ -1,6 +1,6 @@
 # Modul 3 «Dokumente» – Konzept (D1)
 
-Stand: 14.12.2026 · Status: freigegeben, D2 abgenommen (U1), D3 umgesetzt · Entscheide: S1–S5, T1–T5, U1
+Stand: 14.12.2026 · Status: umgesetzt, Modul abgeschlossen (V1, Version 1.3.0) · Entscheide: S1–S5, T1–T5, U1, V1
 
 Grundlage: Firmen-SOP C&Q (Planung, Prüfung, Dokumentation) von Nils. Die SOP liegt **nicht** im Repo. Übernommen wird nur die allgemeine Fachlogik (Ablauf nach Systemeinstufung, Status, Abweichungsklassen). Firmenname, SOP- und Vorlagennummern, Werkzeugnamen und die Freigabematrix stehen nur in einer **lokalen Vorlage** im Datenordner (siehe Kap. 6).
 
