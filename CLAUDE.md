@@ -142,3 +142,4 @@ npm run lint
 | 14.12.2026 | S1: Nächstes Modul = 3 «Dokumente»; S2: Typen/Status nach Firmen-SOP C&Q (SOP selbst nicht im Repo; firmenspezifische Angaben nur als lokale Vorlage); S3: Matrix System × Dokumenttyp; S4: Abweichungen zu Tests/Dokumenten im Modul; S5: Modul «Risiken» später, 3×3, ohne Kostenwirkung | Nils |
 | 14.12.2026 | T1: lokale Vorlage nach Firmen-SOP (ausserhalb Repo) i.O.; T2: Warnung statt Sperre – kein GMP-System, Ziel Abweichungen verfolgen; T3: einfach·nicht direkt = COTS URS/RA/DQ, Testprotokoll, COTS Report; T4: Punchliste später (sinnvoll); T5: Textskizzen reichen; Konzept D1 freigegeben | Nils |
 | 14.12.2026 | T6 (vorgemerkt): Dashboard über alle Projekte – Kosten, Verzug, im Soll ja/nein | Nils |
+| 14.12.2026 | U1: D2 freigegeben (QA B1–B3, B5, B7, B9 behoben; B4, B6, B8, B10 mit D3); Matrix-Filter zeilenweise mit Abblenden i.O.; Werkzeugnamen auch aus Agent-Beschreibungen entfernt; Start D3 | Nils |
