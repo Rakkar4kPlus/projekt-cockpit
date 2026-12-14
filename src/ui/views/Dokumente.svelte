@@ -1,10 +1,12 @@
 <script lang="ts">
-  // Modul 3 «Dokumente»: Register Matrix | Liste | Systeme, Detail-Panel rechts (06-dokumente.md §7).
+  // Modul 3 «Dokumente»: Register Matrix | Liste | Abweichungen | Systeme, Detail-Panel rechts (06-dokumente.md §7).
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import Icon from '../components/Icon.svelte';
   import DokMatrix from './DokMatrix.svelte';
   import DokListe from './DokListe.svelte';
   import DokSysteme from './DokSysteme.svelte';
+  import DokAbweichungen from './DokAbweichungen.svelte';
+  import AbweichungPanel from '../components/AbweichungPanel.svelte';
   import DokumentPanel from '../components/DokumentPanel.svelte';
   import SystemPanel from '../components/SystemPanel.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
@@ -14,7 +16,7 @@
   import { heuteIso } from '../../domain/money';
   import { ablaufVon, dokVerzugTage, istErledigt } from '../../domain/dokumente';
 
-  let { pd, tab, auswahl, system, typ }: { pd: ProjektDaten; tab?: DokTab; auswahl?: string; system?: string; typ?: string } = $props();
+  let { pd, tab, auswahl, system, typ, dok }: { pd: ProjektDaten; tab?: DokTab; auswahl?: string; system?: string; typ?: string; dok?: string } = $props();
 
   const aktiv = $derived<DokTab>(tab ?? 'matrix');
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
@@ -33,24 +35,38 @@
     return { total: pd.cq.dokumente.length, offen, verzug, abw };
   });
 
-  function route(t: DokTab, a?: string, vorbelegung?: { system?: string; typ?: string }): Route {
+  function route(t: DokTab, a?: string, vorbelegung?: { system?: string; typ?: string; dok?: string }): Route {
     return { seite: 'projekt', ordner: pd.ordner, ansicht: 'dokumente', dokTab: t, ...(a ? { auswahl: a } : {}), ...(a === 'neu' ? vorbelegung : {}) };
   }
   function darfWechseln(): boolean {
     return !app.dokUngespeichert || confirm('Ungespeicherte Änderungen verwerfen?');
   }
+  /** QA D2 B4: Element, das das Panel geöffnet hat – bekommt beim Schliessen den Fokus zurück */
+  let zurueck: HTMLElement | null = null;
+  function merkeFokus() {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && !el.closest('aside.panel')) zurueck = el;
+  }
   function oeffne(id: string | null, t: DokTab = aktiv) {
     if (id === auswahl && t === aktiv) return;
     if (!darfWechseln()) return;
     app.dokUngespeichert = false;
+    merkeFokus();
     const r = route(t, id ?? undefined);
     if (auswahl && id && t === aktiv) app.ersetze(r);
     else app.gehe(r);
   }
-  function neu(vorbelegung: { system?: string; typ?: string } = {}, t: DokTab = aktiv === 'systeme' ? 'liste' : aktiv) {
+  function neu(vorbelegung: { system?: string; typ?: string } = {}, t: DokTab = aktiv === 'systeme' || aktiv === 'abweichungen' ? 'liste' : aktiv) {
     if (!darfWechseln()) return;
     app.dokUngespeichert = false;
+    merkeFokus();
     app.gehe(route(t, 'neu', vorbelegung));
+  }
+  function neueAbweichung(dokumentId?: string) {
+    if (!darfWechseln()) return;
+    app.dokUngespeichert = false;
+    merkeFokus();
+    app.gehe(route('abweichungen', 'neu', dokumentId ? { dok: dokumentId } : {}));
   }
   function neuesSystem() {
     if (!darfWechseln()) return;
@@ -62,20 +78,37 @@
     app.ersetze(route(aktiv));
     setTimeout(() => {
       const ziel = id ? document.querySelector<HTMLElement>(`[data-zeile="${CSS.escape(id)}"]`) : null;
-      (ziel ?? document.querySelector<HTMLElement>('.register a.aktiv'))?.focus();
+      (ziel ?? (zurueck?.isConnected ? zurueck : null) ?? document.querySelector<HTMLElement>('.register a.aktiv'))?.focus();
+      zurueck = null;
     });
+  }
+
+  // QA D2 B6: Links ausserhalb der Register (Seitenleiste, Protokoll-Link …) fragen bei ungespeicherten Änderungen nach
+  function linkKlick(e: MouseEvent) {
+    if (!app.dokUngespeichert || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const a = (e.target as Element | null)?.closest?.('a[href^="#"]');
+    if (!a || a.closest('.register')) return;
+    if (confirm('Ungespeicherte Änderungen verwerfen?')) app.dokUngespeichert = false;
+    else {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   }
 
   const tabs: { id: DokTab; text: string }[] = [
     { id: 'matrix', text: 'Matrix' },
     { id: 'liste', text: 'Liste' },
+    { id: 'abweichungen', text: 'Abweichungen' },
     { id: 'systeme', text: 'Systeme' },
   ];
 </script>
 
+<svelte:window onclickcapture={linkKlick} />
+
 <Seitenkopf pfad={projektPfad(pp)} titel="Dokumente" testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <button class="btn" onclick={neuesSystem}><Icon name="plus" /> System</button>
+    <button class="btn" onclick={() => neueAbweichung()} disabled={!pd.cq.dokumente.length} title={pd.cq.dokumente.length ? undefined : 'Zuerst ein Dokument anlegen'}><Icon name="plus" /> Abweichung</button>
     <button class="btn btn-primary" onclick={() => neu()}><Icon name="plus" /> Dokument</button>
   {/snippet}
 </Seitenkopf>
@@ -84,7 +117,7 @@
   <nav class="register" aria-label="Dokumente">
     {#each tabs as t (t.id)}
       <a href={routeZuHash(route(t.id))} onclick={(e) => { if (!darfWechseln()) e.preventDefault(); else app.dokUngespeichert = false; }} class:aktiv={t.id === aktiv} aria-current={t.id === aktiv ? 'page' : undefined}>
-        {t.text}{#if t.id === 'liste'}<span class="anz">{zaehler.total}</span>{:else if t.id === 'systeme'}<span class="anz">{pd.cq.systeme.length}</span>{/if}
+        {t.text}{#if t.id === 'liste'}<span class="anz">{zaehler.total}</span>{:else if t.id === 'abweichungen'}<span class="anz">{zaehler.abw}<span class="sr-only"> offen</span></span>{:else if t.id === 'systeme'}<span class="anz">{pd.cq.systeme.length}</span>{/if}
       </a>
     {/each}
   </nav>
@@ -109,6 +142,8 @@
       {#key pd.ordner}<DokMatrix {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} onneu={(s, t) => neu({ system: s, typ: t })} onsystem={neuesSystem} />{/key}
     {:else if aktiv === 'liste'}
       {#key pd.ordner}<DokListe {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} />{/key}
+    {:else if aktiv === 'abweichungen'}
+      {#key pd.ordner}<DokAbweichungen {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} onneu={() => neueAbweichung()} />{/key}
     {:else}
       {#key pd.ordner}<DokSysteme {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} onneu={neuesSystem} />{/key}
     {/if}
@@ -117,8 +152,19 @@
     {#key `${aktiv}|${auswahl}`}
       {#if aktiv === 'systeme'}
         <SystemPanel {pd} systemId={auswahl} onschliessen={schliessen} ongeoeffnet={(id) => app.ersetze(route('systeme', id))} onneuesDokument={(s) => neu({ system: s }, 'matrix')} />
+      {:else if aktiv === 'abweichungen'}
+        <AbweichungPanel {pd} abweichungId={auswahl} vorgabeDokument={dok} onschliessen={schliessen} ongeoeffnet={(id) => app.ersetze(route('abweichungen', id))} ondokument={(id) => app.gehe(route('liste', id))} />
       {:else}
-        <DokumentPanel {pd} dokumentId={auswahl} vorgabeSystem={system} vorgabeTyp={typ} onschliessen={schliessen} ongeoeffnet={(id) => app.ersetze(route(aktiv, id))} />
+        <DokumentPanel
+          {pd}
+          dokumentId={auswahl}
+          vorgabeSystem={system}
+          vorgabeTyp={typ}
+          onschliessen={schliessen}
+          ongeoeffnet={(id) => app.ersetze(route(aktiv, id))}
+          onabweichung={(id) => oeffne(id, 'abweichungen')}
+          onneueAbweichung={(id) => neueAbweichung(id)}
+        />
       {/if}
     {/key}
   {/if}

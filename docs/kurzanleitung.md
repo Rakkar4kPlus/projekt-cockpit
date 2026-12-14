@@ -172,13 +172,31 @@ Die App **warnt** (einmal bestätigen, keine Sperre), wenn ein Wechsel Stufen ü
 
 Im Dokument entweder ein eigenes **Fällig am** setzen oder einen **Termin aus Planung** wählen: Dann folgt die Fälligkeit dem Vorgang bzw. Meilenstein, auch wenn er verschoben wird.
 
+Wird in der Planung eine Aufgabe gelöscht, an der Dokumente hängen, fragt die App nach: Der Bezug wird entfernt, das letzte Datum bleibt als festes **Fällig am**.
+
+### Abweichungen
+
+Register **Abweichungen** (oder im Dokument **Neue Abweichung**): Nummer (Vorschlag ABW-001 …), Dokument, Prüfpunkt, Beschreibung, Klasse, Status, Verantwortlich, Fällig am.
+
+| Klasse | Bedeutung | Hinweis der App |
+|---|---|---|
+| Minor | kein Retest | – |
+| Major | Retest nach Abschluss der Massnahmen («Retest nötig» vorbelegt) | Warnung, wenn «Geschlossen» ohne erledigten Retest |
+| Kritisch | Qualitätsdatensatz im operativen Abweichungsprozess | Warnung, solange die Nummer des Qualitätsdatensatzes fehlt |
+
+Status: Offen → In Bearbeitung → Zur Genehmigung → Geschlossen. Warnungen gelten nach einem zweiten Klick auf Speichern als bestätigt.
+
+- **Pendenz erzeugen** legt in der Planung eine Pendenz «ABW-001: …» mit Verantwortlichem, Fälligkeit und Quelle (Dokument · Prüfpunkt) an; die Abweichung zeigt sie danach mit Status.
+- **Weitergeben**: Mail oder Teams-Chat mit vorbereitetem Text (wie bei Aufgaben).
+- Das **Cockpit** zeigt «Dokumente überfällig» und «Offene Abweichungen» (Kritisch und Major zuerst).
+
 ### Eigene Vorlage (z. B. nach Firmen-SOP)
 
 Dokumenttypen, Soll-Regeln und Voraussetzungen kommen aus einer **Dokumentvorlage**. Eine eigene Vorlage mit Vorlagennummern und Rollen (Autor / Prüfer / Freigeber) als `vorlagen/dokumente-<name>.json` in den Datenordner legen und die App neu laden; dann unter **Dokumente → Systeme** wählen (nur solange das Projekt noch keine Dokumente hat). Firmenspezifische Vorlagen gehören nur in den eigenen Datenordner.
 
 ## 9. Cockpit, Auswertung und Export
 
-- **Cockpit**: Kennzahlen des Projekts, Kostenverlauf je Monat (Rechnungen nach Belegdatum, Personalkosten nach Monat), kumuliertes Ist gegen Budget, Top-Lieferanten und offene/überfällige Rechnungen.
+- **Cockpit**: Kennzahlen des Projekts, nächste Meilensteine, überfällige Pendenzen, überfällige Dokumente, offene Abweichungen, Kostenverlauf je Monat (Rechnungen nach Belegdatum, Personalkosten nach Monat), kumuliertes Ist gegen Budget, Top-Lieferanten und offene/überfällige Rechnungen.
   Liegen Elemente über Budget, weist ein Hinweis oben darauf hin.
   Im Diagramm zeigt die Maus oder die Pfeiltasten die Werte eines Monats. **Tabelle** zeigt dieselben Werte als Tabelle.
 - **Export**: Kostenstruktur, Belege, Personalkosten und Protokoll als **CSV** (Semikolon, UTF-8) oder **Excel**; **Alles als Excel** erzeugt eine Datei mit allen Blättern.

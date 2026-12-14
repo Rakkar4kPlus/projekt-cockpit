@@ -13,6 +13,9 @@
   import Faelligkeit from '../components/Faelligkeit.svelte';
   import AufgabeStatus from '../components/AufgabeStatus.svelte';
   import { gefaehrdetDurch, istImVerzug, kalenderwoche, sortiereAufgaben, tageZwischen, verzug } from '../../domain/planung';
+  import DokStatus from '../components/DokStatus.svelte';
+  import { ablaufVon, dokFaelligkeit, dokVerzugTage, dokumentName, typVon } from '../../domain/dokumente';
+  import { ABW_STATUS_TEXT, KLASSE_TEXT, abwVerzugTage, offeneNachSchwere } from '../../domain/abweichungen';
 
   let { pd }: { pd: ProjektDaten } = $props();
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
@@ -40,6 +43,22 @@
   const personKz = (id?: string) => (id ? app.stand?.personen.personen.find((p) => p.id === id)?.kuerzel : undefined);
   const planLink = (tab: 'zeitplan' | 'aufgaben' | 'board', aufgabe?: string) =>
     routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'planung', planTab: tab, ...(aufgabe ? { aufgabe } : {}) });
+
+  // Dokumente (Modul 3, D3): überfällige Dokumente, offene Abweichungen (Major/Kritisch zuerst)
+  const vorlage = $derived(app.dokVorlageFuer(pd));
+  const dokVerzug = $derived(
+    pd.cq.dokumente
+      .map((d) => ({ d, ablauf: ablaufVon(vorlage, d), tage: dokVerzugTage(d, ablaufVon(vorlage, d), aufgaben, heute), faellig: dokFaelligkeit(d, aufgaben) }))
+      .filter((x) => x.tage > 0)
+      .sort((a, b) => b.tage - a.tage),
+  );
+  const abwOffen = $derived(offeneNachSchwere(pd.cq.abweichungen));
+  const dokName = (id: string) => {
+    const d = pd.cq.dokumente.find((x) => x.id === id);
+    return d ? dokumentName(d, vorlage, pd.cq.systeme) : '?';
+  };
+  const dokLink = (tab: 'matrix' | 'liste' | 'abweichungen', auswahl?: string) =>
+    routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'dokumente', dokTab: tab, ...(auswahl ? { auswahl } : {}) });
 
   const EXPORTE: { art: Exclude<ExportArt, 'alles'>; name: string; text: string }[] = [
     { art: 'struktur', name: 'Strukturbaum', text: 'Elemente mit Budget, Offeriert, Obligo, Ist, Rest, Ausschöpfung' },
@@ -173,6 +192,62 @@
           {#if heuteFaellig.length && vorgaengeVerzug.length} · {/if}
           {#if vorgaengeVerzug.length}<span class="rot"><Icon name="alert" size={12} /> Vorgang im Verzug:</span> {#each vorgaengeVerzug as a, i (a.id)}{i ? ', ' : ''}<a href={planLink('aufgaben', a.id)}>{a.nr} {a.titel}</a>{/each}{/if}
         </p>
+      {/if}
+    </section>
+  </div>
+{/if}
+
+{#if pd.cq.dokumente.length}
+  <div class="raster">
+    <section class="karte" aria-labelledby="dv-titel">
+      <div class="karte-kopf">
+        <h2 id="dv-titel">Dokumente überfällig</h2>
+        <a class="btn btn-sm" href={dokLink('matrix')}>Matrix</a>
+      </div>
+      {#if dokVerzug.length}
+        <table class="daten">
+          <thead><tr><th>Dokument</th><th>Status</th><th><abbr title="Verantwortlich">Verantw.</abbr></th><th>Fällig</th></tr></thead>
+          <tbody>
+            {#each dokVerzug.slice(0, 6) as x (x.d.id)}
+              <tr>
+                <td><a href={dokLink('liste', x.d.id)}>{dokumentName(x.d, vorlage, pd.cq.systeme)}</a> <span class="hinweis">· {typVon(vorlage, x.d.typ)?.kurz ?? x.d.typ}</span></td>
+                <td><DokStatus status={x.d.status} ablauf={x.ablauf} kurz /></td>
+                <td>{personKz(x.d.verantwortlich) ?? '–'}</td>
+                <td class="nw rot"><Icon name="alert" size={12} /> {formatDatum(x.faellig)} <span class="hinweis">· {x.tage} T.</span></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        {#if dokVerzug.length > 6}<p class="hinweis mehr">… und {dokVerzug.length - 6} weitere</p>{/if}
+      {:else}
+        <p class="karte-inhalt muted"><Icon name="checkCircle" size={14} /> Keine überfälligen Dokumente.</p>
+      {/if}
+    </section>
+
+    <section class="karte" aria-labelledby="ab-titel">
+      <div class="karte-kopf">
+        <h2 id="ab-titel">Offene Abweichungen <span class="hinweis">· Major/Kritisch zuerst</span></h2>
+        <a class="btn btn-sm" href={dokLink('abweichungen')}>Alle</a>
+      </div>
+      {#if abwOffen.length}
+        <table class="daten">
+          <thead><tr><th>Nr.</th><th>Abweichung</th><th>Klasse</th><th>Status</th><th>Fällig</th></tr></thead>
+          <tbody>
+            {#each abwOffen.slice(0, 6) as a (a.id)}
+              {@const vz = abwVerzugTage(a, heute)}
+              <tr>
+                <td class="mono nw">{a.nr}</td>
+                <td><a href={dokLink('abweichungen', a.id)}>{a.titel}</a><br /><span class="hinweis">{dokName(a.dokumentId)}{a.pruefpunkt ? ` · PP ${a.pruefpunkt}` : ''}</span></td>
+                <td class="nw" class:rot={a.klasse === 'kritisch'} class:gelb={a.klasse === 'major'}>{#if a.klasse !== 'minor'}<Icon name="alert" size={12} /> {/if}{KLASSE_TEXT[a.klasse]}</td>
+                <td>{ABW_STATUS_TEXT[a.status]}</td>
+                <td class="nw" class:rot={vz > 0}>{#if a.faelligAm}{formatDatum(a.faelligAm)}{#if vz}<span class="hinweis"> · {vz} T. überfällig</span>{/if}{:else}–{/if}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        {#if abwOffen.length > 6}<p class="hinweis mehr">… und {abwOffen.length - 6} weitere</p>{/if}
+      {:else}
+        <p class="karte-inhalt muted"><Icon name="checkCircle" size={14} /> Keine offenen Abweichungen.</p>
       {/if}
     </section>
   </div>

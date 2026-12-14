@@ -23,6 +23,8 @@ describe('Routing K1', () => {
       ['#/p/I.1/dokumente/matrix/d1', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'matrix', auswahl: 'd1' }],
       ['#/p/I.1/dokumente/systeme/s1', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'systeme', auswahl: 's1' }],
       ['#/p/I.1/dokumente/matrix/neu?system=s1&typ=oq', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'matrix', auswahl: 'neu', system: 's1', typ: 'oq' }],
+      ['#/p/I.1/dokumente/abweichungen/a1', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'abweichungen', auswahl: 'a1' }],
+      ['#/p/I.1/dokumente/abweichungen/neu?dok=d1', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'abweichungen', auswahl: 'neu', dok: 'd1' }],
       ['#/einstellungen', { seite: 'einstellungen', tab: 'allgemein' }],
       ['#/einstellungen/vorlagen', { seite: 'einstellungen', tab: 'vorlagen' }],
       ['#/einstellungen/datenordner', { seite: 'einstellungen', tab: 'datenordner' }],

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   // Detail-Panel eines Systems (06-dokumente.md §1): System-ID, Name, Einstufung, GAMP, Part 11, Kostenelement.
   import Icon from './Icon.svelte';
   import { app } from '../app.svelte';
@@ -92,11 +93,14 @@
     onschliessen();
   }
   const kurz = (k: string) => vorlage.typen.find((t) => t.key === k)?.kurz ?? k;
+  // QA D2 B4: Fokus ins Panel
+  let panelEl: HTMLElement | undefined = $state();
+  onMount(() => panelEl?.focus({ preventScroll: true }));
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) schliessen(); }} />
 
-<aside class="karte panel" aria-label={neu ? 'Neues System' : `System ${s?.nr ?? ''}`}>
+<aside class="karte panel" bind:this={panelEl} tabindex="-1" aria-label={neu ? 'Neues System' : `System ${s?.nr ?? ''}`}>
   <div class="kopf">
     <div>
       <h2>{neu ? 'Neues System' : s ? `${s.nr} ${s.name}` : 'System nicht gefunden'}</h2>
@@ -170,6 +174,12 @@
     top: 0;
     max-height: calc(100vh - var(--h-header) - 48px);
     overflow-y: auto;
+  }
+  .panel:focus {
+    outline: none;
+  }
+  .panel:focus-visible {
+    outline: 2px solid var(--c-primary);
   }
   @media (max-width: 1599px) {
     .panel {

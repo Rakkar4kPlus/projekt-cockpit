@@ -69,6 +69,12 @@
       laeuft = false;
     }
   }
+  // QA D2 B8: gewählte Zelle in den sichtbaren Bereich der Tabelle scrollen
+  $effect(() => {
+    const id = gewaehlt;
+    if (!id) return;
+    setTimeout(() => document.querySelector(`table.matrix [data-zeile="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  });
   const typName = (k: string) => vorlage.typen.find((t) => t.key === k)?.name ?? k;
 </script>
 
@@ -210,6 +216,8 @@
     padding: 0 4px;
   }
   .rahmen {
+    /* sticky Systemspalte links und Fortschritt rechts beim Hineinscrollen der gewählten Zelle berücksichtigen */
+    scroll-padding-inline: 270px 150px;
     overflow-x: auto;
     /* Bezugsrahmen für sr-only-Texte (position: absolute), sonst ragen sie aus dem Scrollbereich */
     position: relative;
@@ -354,6 +362,15 @@
     white-space: nowrap;
     min-width: 130px;
     padding-left: var(--sp-3);
+  }
+  /* QA D2 B8: Fortschritt und «fehlende anlegen» bleiben rechts sichtbar, wenn die Tabelle scrollt */
+  .kopf-fort,
+  .fort {
+    position: sticky;
+    right: 0;
+    background: var(--c-surface);
+    z-index: 1;
+    box-shadow: -1px 0 0 var(--c-border);
   }
   .balken {
     display: block;

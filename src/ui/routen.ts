@@ -2,7 +2,7 @@
 
 export type EinstellungenTab = 'allgemein' | 'vorlagen' | 'datenordner';
 export type PlanungTab = 'zeitplan' | 'aufgaben' | 'board';
-export type DokTab = 'matrix' | 'liste' | 'systeme';
+export type DokTab = 'matrix' | 'liste' | 'abweichungen' | 'systeme';
 export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung' | 'dokumente';
 
 /** K1: «uebersicht» = Projektliste (#/projekte); Ansicht baum/belege/personal = Register im Bereich «Kosten». */
@@ -34,6 +34,8 @@ export type Route =
       /** dokumente/…/neu: Vorbelegung System (Id oder «projekt») und Typ */
       system?: string;
       typ?: string;
+      /** dokumente/abweichungen/neu: Vorbelegung Dokument */
+      dok?: string;
     };
 
 /** Liest einen Hash; alte Adressen (Phase 1–4: #/uebersicht, #/vorlagen, #/p/x/baum|belege|personal) werden umgedeutet. */
@@ -90,10 +92,11 @@ export function parseHash(h: string): Route {
           return { seite: 'projekt', ordner: o, ansicht: 'planung', ...(tab ? { planTab: tab } : {}), ...(tab && t[4] ? { aufgabe: t[4] } : {}) };
         }
         case 'dokumente': {
-          const tab = t[3] === 'matrix' || t[3] === 'liste' || t[3] === 'systeme' ? t[3] : undefined;
+          const tab = t[3] === 'matrix' || t[3] === 'liste' || t[3] === 'abweichungen' || t[3] === 'systeme' ? t[3] : undefined;
           const a = tab ? t[4] || undefined : undefined;
           const sy = q.get('system');
           const ty = q.get('typ');
+          const dk = q.get('dok');
           return {
             seite: 'projekt',
             ordner: o,
@@ -102,6 +105,7 @@ export function parseHash(h: string): Route {
             ...(a ? { auswahl: a } : {}),
             ...(a === 'neu' && sy ? { system: sy } : {}),
             ...(a === 'neu' && ty ? { typ: ty } : {}),
+            ...(a === 'neu' && dk ? { dok: dk } : {}),
           };
         }
         case 'protokoll':
@@ -141,6 +145,7 @@ export function routeZuHash(r: Route): string {
           const q = new URLSearchParams();
           if (r.auswahl === 'neu' && r.system) q.set('system', r.system);
           if (r.auswahl === 'neu' && r.typ) q.set('typ', r.typ);
+          if (r.auswahl === 'neu' && r.dok) q.set('dok', r.dok);
           const qs = q.toString();
           return `${basis}/dokumente/${r.dokTab}${r.auswahl ? '/' + e(r.auswahl) : ''}${qs ? '?' + qs : ''}`;
         }

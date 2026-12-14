@@ -159,6 +159,7 @@ function testPlanung(ts: string, heute: string, el: (suffix: string) => string):
     x('p05', { nr: 'P-05', titel: 'Zahlung R-4711 freigeben', art: 'pendenz', faelligAm: K(0), verantwortlich: 'p-muster', elementId: el('.01.699.01'), quelle: 'Beleg R-4711' }),
     x('p06', { nr: 'P-06', titel: 'Schulung Bedienpersonal planen', art: 'pendenz', faelligAm: K(35), verantwortlich: 'p-beispiel', elementId: el('.01.789.12'), quelle: sitzung2 }),
     x('p07', { nr: 'P-07', titel: 'Risikoanalyse aktualisieren', art: 'pendenz', faelligAm: K(-14), status: 'erledigt', erledigtAm: K(-14), verantwortlich: 'p-beispiel', quelle: `Sitzung ${ch(K(-22))}` }),
+    x('p08', { nr: 'P-08', titel: 'ABW-001: Förderrate ausserhalb Toleranz (fiktiv)', art: 'pendenz', faelligAm: K(3), status: 'inArbeit', verantwortlich: 'p-muster', quelle: 'CT-P301 · PP 4.2' }),
   ];
 }
 
@@ -220,8 +221,9 @@ function testDokumente(ts: string, heute: string, el: (suffix: string) => string
     ...f,
   });
   const abweichungen: Abweichung[] = [
-    a('1', { nr: 'ABW-001', dokumentId: 'd-ctest', pruefpunkt: 'PP 4.2', titel: 'Förderrate ausserhalb Toleranz (fiktiv)', klasse: 'major', status: 'inBearbeitung', verantwortlich: 'p-muster', faelligAm: K(3), erfasstAm: K(-3), retestErledigtAm: null }),
-    a('2', { nr: 'ABW-002', dokumentId: 'd-ctest', pruefpunkt: 'PP 2.1', titel: 'Zertifikat mit falscher Instrumentennummer referenziert (fiktiv)', klasse: 'minor', status: 'offen', verantwortlich: 'p-beispiel', faelligAm: K(-1), erfasstAm: K(-4) }),
+    a('1', { nr: 'ABW-001', dokumentId: 'd-ctest', pruefpunkt: '4.2', titel: 'Förderrate ausserhalb Toleranz (fiktiv)', klasse: 'major', status: 'inBearbeitung', verantwortlich: 'p-muster', faelligAm: K(3), erfasstAm: K(-3), retestErledigtAm: null, pendenzId: 'a-p08' }),
+    a('2', { nr: 'ABW-002', dokumentId: 'd-ctest', pruefpunkt: '2.1', titel: 'Zertifikat mit falscher Instrumentennummer referenziert (fiktiv)', klasse: 'minor', status: 'offen', verantwortlich: 'p-beispiel', faelligAm: K(-1), erfasstAm: K(-4) }),
+    a('4', { nr: 'ABW-004', dokumentId: 'd-ksat', pruefpunkt: '3.1', titel: 'Not-Aus-Kreis ohne Rückmeldung an Leitsystem (fiktiv)', klasse: 'kritisch', retest: true, status: 'offen', verantwortlich: 'p-beispiel', faelligAm: K(5), erfasstAm: K(-1) }),
     a('3', { nr: 'ABW-003', dokumentId: 'd-dq', titel: 'Werkstoffnachweis nachgereicht (fiktiv)', klasse: 'minor', status: 'geschlossen', verantwortlich: 'p-muster', erfasstAm: K(-12), geschlossenAm: K(-7) }),
   ];
   return { schemaVersion: 1, vorlage: 'cq-standard', systeme, dokumente, abweichungen };

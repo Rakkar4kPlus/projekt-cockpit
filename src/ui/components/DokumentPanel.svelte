@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   // Detail-Panel eines C&Q-Dokuments (06-dokumente.md §3, §7): bearbeiten, neu anlegen, Status, Revision, löschen.
   import Icon from './Icon.svelte';
   import DokStatus from './DokStatus.svelte';
@@ -24,6 +25,7 @@
     voraussetzungText,
   } from '../../domain/dokumente';
   import { dokumentLoeschen, dokumentSpeichern } from '../dokumente';
+  import { ABW_STATUS_TEXT, KLASSE_TEXT, sortiereAbweichungen } from '../../domain/abweichungen';
 
   let {
     pd,
@@ -32,7 +34,18 @@
     vorgabeTyp,
     onschliessen,
     ongeoeffnet,
-  }: { pd: ProjektDaten; dokumentId: string; vorgabeSystem?: string; vorgabeTyp?: string; onschliessen: () => void; ongeoeffnet?: (id: string) => void } = $props();
+    onabweichung,
+    onneueAbweichung,
+  }: {
+    pd: ProjektDaten;
+    dokumentId: string;
+    vorgabeSystem?: string;
+    vorgabeTyp?: string;
+    onschliessen: () => void;
+    ongeoeffnet?: (id: string) => void;
+    onabweichung?: (id: string) => void;
+    onneueAbweichung?: (dokumentId: string) => void;
+  } = $props();
 
   const heute = $derived(heuteIso(app.jetzt));
   const vorlage = $derived(app.dokVorlageFuer(pd));
@@ -83,7 +96,7 @@
   const statusOptionen = $derived([...statusListe(ablauf), 'entfaellt'] as Status[]);
   const naechster = $derived(f.status === 'entfaellt' ? null : naechsterStatus(f.status, ablauf));
   const system = $derived(f.systemId ? pd.cq.systeme.find((s) => s.id === f.systemId) : undefined);
-  const abw = $derived(d ? pd.cq.abweichungen.filter((a) => a.dokumentId === d.id) : []);
+  const abw = $derived(d ? sortiereAbweichungen(pd.cq.abweichungen.filter((a) => a.dokumentId === d.id)) : []);
 
   let fehler = $state<string[]>([]);
   let warnungen = $state<string[]>([]);
@@ -212,13 +225,14 @@
     }
   }
   const personName = (id?: string) => personen.find((p) => p.id === id)?.kuerzel ?? '–';
-  const ABW_KLASSE: Record<string, string> = { minor: 'Minor', major: 'Major', kritisch: 'Kritisch' };
-  const ABW_STATUS: Record<string, string> = { offen: 'offen', inBearbeitung: 'in Bearbeitung', zurGenehmigung: 'zur Genehmigung', geschlossen: 'geschlossen' };
+  // QA D2 B4: Fokus ins Panel
+  let panelEl: HTMLElement | undefined = $state();
+  onMount(() => panelEl?.focus({ preventScroll: true }));
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) schliessen(); }} />
 
-<aside class="karte panel" aria-label={neu ? 'Neues Dokument' : `Dokument ${d?.nr ?? ''}`}>
+<aside class="karte panel" bind:this={panelEl} tabindex="-1" aria-label={neu ? 'Neues Dokument' : `Dokument ${d?.nr ?? ''}`}>
   <div class="kopf">
     <div>
       {#if d}
@@ -354,17 +368,22 @@
 
       {#if d}
         <section>
-          <h3>Abweichungen ({abw.length})</h3>
+          <div class="h3zeile">
+            <h3>Abweichungen ({abw.length})</h3>
+            {#if onneueAbweichung}<button type="button" class="btn btn-sm" onclick={() => onneueAbweichung(d.id)}><Icon name="plus" size={13} /> Neue Abweichung</button>{/if}
+          </div>
           {#if abw.length}
-            <ul class="liste">
+            <ul class="liste abwliste">
               {#each abw as a (a.id)}
-                <li><span class="mono">{a.nr}</span> {a.titel} <span class="muted">· {ABW_KLASSE[a.klasse]} · {ABW_STATUS[a.status]}{a.pruefpunkt ? ` · ${a.pruefpunkt}` : ''} · {personName(a.verantwortlich)}</span></li>
+                <li>
+                  <button type="button" class="btn-link" onclick={() => onabweichung?.(a.id)}><span class="mono">{a.nr}</span> {a.titel}</button>
+                  <span class="muted">· {KLASSE_TEXT[a.klasse]} · {ABW_STATUS_TEXT[a.status]}{a.pruefpunkt ? ` · PP ${a.pruefpunkt}` : ''} · {personName(a.verantwortlich)}</span>
+                </li>
               {/each}
             </ul>
           {:else}
             <p class="hinweis">Keine Abweichungen.</p>
           {/if}
-          <p class="hinweis">Erfassen und bearbeiten folgt mit Schritt D3.</p>
         </section>
       {/if}
 
@@ -410,6 +429,12 @@
     max-height: calc(100vh - var(--h-header) - 48px);
     overflow-y: auto;
   }
+  .panel:focus {
+    outline: none;
+  }
+  .panel:focus-visible {
+    outline: 2px solid var(--c-primary);
+  }
   @media (max-width: 1599px) {
     .panel {
       position: fixed;
@@ -443,6 +468,7 @@
   .titel {
     font-family: var(--font, inherit);
     font-weight: 400;
+    margin-left: 0.4em;
   }
   .schliessen {
     border: 0;
@@ -523,6 +549,12 @@
     flex-direction: column;
     gap: 4px;
     font-size: var(--fs-sm);
+  }
+  .h3zeile {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--sp-2);
   }
   .liste .warn {
     color: var(--c-warn-text);

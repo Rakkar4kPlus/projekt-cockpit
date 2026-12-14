@@ -123,7 +123,7 @@
         {:else if r.ansicht === 'planung'}
           <Planung {pd} tab={r.planTab} aufgabe={r.aufgabe} />
         {:else if r.ansicht === 'dokumente'}
-          <Dokumente {pd} tab={r.dokTab} auswahl={r.auswahl} system={r.system} typ={r.typ} />
+          <Dokumente {pd} tab={r.dokTab} auswahl={r.auswahl} system={r.system} typ={r.typ} dok={r.dok} />
         {:else if r.ansicht === 'protokoll'}
           {#key pd.ordner}<ProtokollAnsicht {pd} />{/key}
         {:else if r.ansicht === 'personal'}

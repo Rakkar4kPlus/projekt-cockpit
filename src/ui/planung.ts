@@ -5,6 +5,8 @@ import type { Aufgabe, AufgabeStatus, ProtokollEintrag } from '../domain/types';
 import { verschiebeVorschlag, verschiebt, verschiebungenAnwenden, wirksamesEnde, type Verschiebung } from '../domain/planung';
 import { artwechselFolgen, aufgabeDiff, aufgabeEntfernen, bereinige, vorgaengerVerweiseEntfernen, loeschFolgen, pruefeAufgabe, ART_TEXT, STATUS_TEXT, statusSetzen, type AufgabePruefung } from '../domain/planung';
 import { heuteIso, zeitstempel } from '../domain/money';
+import { aufgabeBezugEntfernen, dokumenteAnAufgabe, dokumentName, feldDiff } from '../domain/dokumente';
+import { abweichungenAnPendenz, pendenzBezugEntfernen } from '../domain/abweichungen';
 
 export function kontext(pd: ProjektDaten, alle: readonly Aufgabe[] = pd.planung.aufgaben) {
   return { alle, personen: app.stand?.personen.personen ?? [], elemente: pd.projekt.elemente };
@@ -128,8 +130,32 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     return false;
   }
   const zusatz = f.betroffene.length ? `\n\nDer Verweis wird entfernt bei: ${f.betroffene.map((x) => x.nr).join(', ')}` : '';
-  if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}`)) return false;
+  // D3: Löschschutz – Dokumente mit Termin aus dieser Aufgabe, Abweichungen mit dieser Pendenz
+  const docs = dokumenteAnAufgabe(id, pd.cq);
+  const abws = abweichungenAnPendenz(id, pd.cq);
+  const v = app.dokVorlageFuer(pd);
+  const zusatzDok = [
+    ...(docs.length ? [`\n\nTermin aus dieser Aufgabe bei ${docs.length} Dokument${docs.length === 1 ? '' : 'en'} (${docs.map((d) => dokumentName(d, v, pd.cq.systeme)).join(', ')}): der Bezug wird entfernt, das Datum bleibt als fester Termin.`] : []),
+    ...(abws.length ? [`\n\nVerknüpft mit Abweichung ${abws.map((x) => x.nr).join(', ')}: der Verweis wird entfernt.`] : []),
+  ].join('');
+  if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}${zusatzDok}`)) return false;
   const jetzt = zeitstempel();
+  if (docs.length || abws.length) {
+    if (pd.cqFehler) {
+      app.melde('fehler', 'dokumente.json ist fehlerhaft – Aufgabe mit verknüpften Dokumenten kann erst nach der Korrektur gelöscht werden');
+      return false;
+    }
+    let cq = aufgabeBezugEntfernen(a, pd.cq, jetzt);
+    cq = pendenzBezugEntfernen(id, cq, jetzt);
+    const altDok = new Map(pd.cq.dokumente.map((d) => [d.id, d]));
+    const altAbw = new Map(pd.cq.abweichungen.map((x) => [x.id, x]));
+    const eintraege = [
+      ...cq.dokumente.filter((d) => altDok.get(d.id) !== d).map((d) => ({ objekt: 'dokument' as const, objektId: d.id, aktion: 'geaendert' as const, ...feldDiff(altDok.get(d.id)!, d) })),
+      ...cq.abweichungen.filter((x) => altAbw.get(x.id) !== x).map((x) => ({ objekt: 'abweichung' as const, objektId: x.id, aktion: 'geaendert' as const, ...feldDiff(altAbw.get(x.id)!, x) })),
+    ];
+    if (!(await app.cqSchreiben(pd.ordner, cq, eintraege))) return false;
+    pd = app.stand?.projekte.find((p) => p.ordner === pd.ordner) ?? pd;
+  }
   const liste = aufgabeEntfernen(id, pd.planung.aufgaben, jetzt);
   const neuNachId = new Map(liste.map((x) => [x.id, x]));
   return app.planungSchreiben(
