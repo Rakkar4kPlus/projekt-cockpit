@@ -146,3 +146,4 @@ npm run lint
 | 14.12.2026 | V1: D3 freigegeben (QA B1–B4, B6, B8, B9 behoben), Modul 3 abgeschlossen, Version 1.3.0; Retest nur bei Major vorbelegt (bestätigt); Kostenstruktur-Vorlagen der echten SAP-Projekte nur lokal (nicht im Repo) | Nils |
 | 14.12.2026 | W1: echte Projektnummern/-bezeichnungen (I.12577, I.12464, I.12578) im Repo zulässig – mit IT/OT geklärt; Projekte I.12577/I.12464/I.12578 als fertige Projektordner (ausserhalb Repo) geliefert | Nils |
 | 14.12.2026 | X1: Annahmen SAP-Projekte bestätigt (Budgets leer 0 CHF, Status Eröffnet); Start Modul 4 «Risiken», Konzept R1 in docs/konzept/07-risiken.md | Nils |
+| 14.12.2026 | Y1: Konzept Risiken R1 – F1 Skala/Stufen i.O., F2 Kategorien i.O., F3 kein Restrisiko, F4 Massnahmenliste mit optionaler Pendenz i.O., F5 keine Chancen; Start R2 [ANNAHME: Antworten = Freigabe R1] | Nils |
