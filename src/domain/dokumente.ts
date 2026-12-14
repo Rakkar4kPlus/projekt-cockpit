@@ -193,7 +193,7 @@ export function fehlendeVoraussetzungen(
   if (!typ?.voraussetzungen?.length || statusAnnahme === 'entfaellt') return [];
   if (rang(statusAnnahme, typ.ablauf) < rang(pruefeVoraussetzungenAb(typ.ablauf), typ.ablauf)) return [];
   const system = dok.systemId ? (daten.systeme.find((s) => s.id === dok.systemId) ?? null) : null;
-  const soll = new Set(sollTypen(v, system));
+  const soll = new Set(dok.systemId && !system ? [] : sollTypen(v, system));
   const zeile = daten.dokumente.filter((x) => x.systemId === dok.systemId && x.id !== dok.id);
   const fehlend: FehlendeVoraussetzung[] = [];
   for (const vs of typ.voraussetzungen) {
@@ -241,6 +241,8 @@ export interface MatrixZeile {
   zellen: Map<string, MatrixZelle>;
   erledigt: number;
   total: number;
+  /** Zeile für Dokumente, deren System fehlt (gelöscht/unbekannt); `system` ist dann ein Platzhalter (QA B1) */
+  verwaist?: boolean;
 }
 
 export interface Matrix {
@@ -291,20 +293,24 @@ export function zelleFuer(
 
 /** Fortschritt einer Zeile: je Typ (Soll ∪ vorhanden) eine Einheit; erledigt, wenn alle Dokumente erledigt (DK-01, DK-04). */
 export function erstelleMatrix(v: DokVorlage, daten: CqDokumente, aufgaben: readonly Aufgabe[], heute: string): Matrix {
-  const zeilenSys: (CqSystem | null)[] = [null, ...sortiereSysteme(daten.systeme)];
+  const verwaist = new Set(verwaisteSystemIds(daten));
+  const platzhalter = [...verwaist].map((id): CqSystem => ({ id, nr: '?', name: 'System fehlt', impact: 'nichtDirekt', komplexitaet: 'einfach', erstellt: '', geaendert: '' }));
+  const zeilenSys: (CqSystem | null)[] = [null, ...sortiereSysteme(daten.systeme), ...platzhalter];
   const genutzt = new Set<string>();
   const zeilen: MatrixZeile[] = zeilenSys.map((system) => {
     const sysId = system?.id ?? null;
-    const typen = new Set([...sollTypen(v, system), ...daten.dokumente.filter((d) => d.systemId === sysId).map((d) => d.typ)]);
+    const istVerwaist = sysId !== null && verwaist.has(sysId);
+    const typen = new Set([...(istVerwaist ? [] : sollTypen(v, system)), ...daten.dokumente.filter((d) => d.systemId === sysId).map((d) => d.typ)]);
     const zellen = new Map<string, MatrixZelle>();
     let erledigt = 0;
     for (const t of typen) {
       genutzt.add(t);
       const z = zelleFuer(v, daten, system, t, aufgaben, heute);
+      if (istVerwaist) z.soll = false;
       zellen.set(t, z);
       if (z.erledigt) erledigt++;
     }
-    return { system, zellen, erledigt, total: typen.size };
+    return { system, zellen, erledigt, total: typen.size, ...(istVerwaist ? { verwaist: true } : {}) };
   });
   // unbekannte Typen (nicht in der Vorlage) als Spalte hinten anfügen
   const spalten: DokTyp[] = v.typen.filter((t) => genutzt.has(t.key));
@@ -469,16 +475,52 @@ export function dokumentName(d: CqDokument, v: DokVorlage, systeme: readonly CqS
   if (d.nr) return d.nr;
   const kurz = typVon(v, d.typ)?.kurz ?? d.typ;
   const s = d.systemId ? systeme.find((x) => x.id === d.systemId) : null;
-  return `${kurz} ${s ? s.nr : 'Projekt'}`;
+  return `${kurz} ${s ? s.nr : d.systemId ? '(System fehlt)' : 'Projekt'}`;
 }
 
-/** Ladeprüfung einer dokumente.json: Grundstruktur (Felder vorhanden). */
-export function pruefeDokumenteDatei(d: unknown): string[] {
-  const x = d as Partial<CqDokumente> | null;
-  const f: string[] = [];
-  if (!x || typeof x !== 'object') return ['kein Objekt'];
-  for (const k of ['systeme', 'dokumente', 'abweichungen'] as const) if (!Array.isArray(x[k])) f.push(`Feld «${k}» fehlt`);
-  return f;
+/**
+ * Lädt eine dokumente.json nachsichtig (QA B2/B3): fehlende Listen → leer, fehlende Pflichtfelder
+ * werden ergänzt. Strukturfehler (Feld keine Liste, Eintrag ohne ID) landen in `fehler` – das Modul
+ * ist dann schreibgeschützt, damit beim Speichern nichts verloren geht; der Rest des Projekts lädt.
+ */
+export function ladeCqDatei(roh: unknown): { cq: CqDokumente; fehler: string[] } {
+  const fehler: string[] = [];
+  const x = (roh && typeof roh === 'object' ? roh : {}) as Record<string, unknown>;
+  if (!roh || typeof roh !== 'object') fehler.push('kein Objekt');
+  const liste = (k: 'systeme' | 'dokumente' | 'abweichungen'): Record<string, unknown>[] => {
+    const v = x[k];
+    if (v === undefined) return [];
+    if (!Array.isArray(v)) {
+      fehler.push(`Feld «${k}» ist keine Liste`);
+      return [];
+    }
+    const ok = v.filter((e): e is Record<string, unknown> => !!e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string');
+    if (ok.length < v.length) fehler.push(`«${k}»: ${v.length - ok.length} Eintrag/Einträge ohne ID`);
+    return ok;
+  };
+  const text = (v: unknown, std = ''): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : std);
+  const systeme = liste('systeme').map((s) => ({ ...s, nr: text(s.nr, '?'), name: text(s.name) }) as unknown as CqSystem);
+  const dokumente = liste('dokumente').map((d) => {
+    const revision = text(d.revision, '01');
+    const status = text(d.status, 'entwurf') as DokStatus;
+    return {
+      ...d,
+      typ: text(d.typ, '?'),
+      nr: text(d.nr),
+      systemId: typeof d.systemId === 'string' ? d.systemId : null,
+      revision,
+      status,
+      verlauf: Array.isArray(d.verlauf) ? d.verlauf.filter((v) => !!v && typeof v === 'object') : [],
+    } as unknown as CqDokument;
+  });
+  const abweichungen = liste('abweichungen') as unknown as Abweichung[];
+  return { cq: { ...(x as object), schemaVersion: 1, systeme, dokumente, abweichungen } as CqDokumente, fehler };
+}
+
+/** IDs von Systemen, auf die Dokumente zeigen, die es aber nicht (mehr) gibt (QA B1). */
+export function verwaisteSystemIds(daten: CqDokumente): string[] {
+  const ids = new Set(daten.systeme.map((s) => s.id));
+  return [...new Set(daten.dokumente.map((d) => d.systemId).filter((id): id is string => id !== null && !ids.has(id)))];
 }
 
 /** Anzahl überfälliger Dokumente eines Projekts (Seitenleiste/Cockpit). */

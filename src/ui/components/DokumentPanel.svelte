@@ -216,6 +216,8 @@
   const ABW_STATUS: Record<string, string> = { offen: 'offen', inBearbeitung: 'in Bearbeitung', zurGenehmigung: 'zur Genehmigung', geschlossen: 'geschlossen' };
 </script>
 
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) schliessen(); }} />
+
 <aside class="karte panel" aria-label={neu ? 'Neues Dokument' : `Dokument ${d?.nr ?? ''}`}>
   <div class="kopf">
     <div>
@@ -259,6 +261,7 @@
             <select id="dp-sys" bind:value={f.systemId}>
               <option value="">Projekt (projektweit)</option>
               {#each systeme as s (s.id)}<option value={s.id}>{s.nr} {s.name}</option>{/each}
+              {#if f.systemId && !system}<option value={f.systemId}>⚠ System fehlt (gelöscht oder unbekannt)</option>{/if}
             </select>
           </div>
         </div>

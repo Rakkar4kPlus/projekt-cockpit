@@ -497,6 +497,10 @@ class AppZustand {
   ): Promise<boolean> {
     const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
     if (!pd || !this.repo || !this.stand) return false;
+    if (pd.cqFehler) {
+      this.melde('fehler', 'dokumente.json ist fehlerhaft – Dokumente sind schreibgeschützt. Datei korrigieren und neu laden.');
+      return false;
+    }
     const neuPd: ProjektDaten = { ...pd, cq };
     const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereCq(neuPd, { erzwingen }));
     if (!ok) return false;

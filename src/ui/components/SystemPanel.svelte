@@ -94,6 +94,8 @@
   const kurz = (k: string) => vorlage.typen.find((t) => t.key === k)?.kurz ?? k;
 </script>
 
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) schliessen(); }} />
+
 <aside class="karte panel" aria-label={neu ? 'Neues System' : `System ${s?.nr ?? ''}`}>
   <div class="kopf">
     <div>

@@ -155,7 +155,7 @@ Unter **Dokumente → Systeme** die Systeme des Projekts erfassen: System-ID, Na
 
 ### Matrix
 
-Zeilen = Projekt und Systeme, Spalten = Dokumenttypen. Eine Zelle zeigt Status und Revision. **fehlt** (gestrichelt) heisst: Soll, aber noch nicht angelegt; ein Klick legt das Dokument an. **fehlende anlegen** am Zeilenende legt alle fehlenden Soll-Dokumente der Zeile als Entwurf an. Rot = überfällig, «2 Abw.» = offene Abweichungen, ⚠ = Voraussetzung fehlt. Rechts der Fortschritt (erledigt / Soll).
+Zeilen = Projekt und Systeme, Spalten = Dokumenttypen. Eine Zelle zeigt Status und Revision. **fehlt** (gestrichelt) heisst: Soll, aber noch nicht angelegt; ein Klick legt das Dokument an. **fehlende anlegen** am Zeilenende legt alle fehlenden Soll-Dokumente der Zeile als Entwurf an. Rot = überfällig, «2 Abw.» = offene Abweichungen, ⚠ = Voraussetzung fehlt. Rechts der Fortschritt: erledigte Typen / (Soll-Typen plus zusätzlich angelegte Typen); «Entfällt» zählt als erledigt. Filter oben: System, Status, Verantwortlich (nicht passende Zellen werden abgeblendet), nur unvollständige, nur überfällige, nur mit offenen Abweichungen. Zeigt ein Dokument auf ein gelöschtes System, erscheint es in der Zeile **System fehlt** – im Dokument ein anderes System wählen. Escape schliesst das Panel.
 
 ### Status
 

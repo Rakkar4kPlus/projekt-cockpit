@@ -6,9 +6,9 @@
   import type { ProjektDaten } from '../../storage/repository';
   import { heuteIso, zeitstempel } from '../../domain/money';
   import { neueId } from '../../domain/struktur';
-  import { einstufungText, erstelleMatrix, neuesDokument, type MatrixZeile } from '../../domain/dokumente';
+  import { einstufungText, erstelleMatrix, neuesDokument, statusText, type MatrixZeile, type MatrixZelle } from '../../domain/dokumente';
   import { dokumenteAnlegen } from '../dokumente';
-  import type { CqDokument } from '../../domain/types';
+  import type { CqDokument, DokStatus as Status } from '../../domain/types';
 
   let {
     pd,
@@ -22,12 +22,25 @@
   const vorlage = $derived(app.dokVorlageFuer(pd));
   const matrix = $derived(erstelleMatrix(vorlage, pd.cq, pd.planung.aufgaben, heute));
   let nurVerzug = $state(false);
+  // QA B5: Filter wie §4 – System, Status, verantwortlich (zeilenweise; nicht passende Zellen werden abgeblendet)
+  let fSystem = $state('');
+  let fStatus = $state('');
+  let fPerson = $state('');
+  const personen = $derived(app.stand?.personen.personen ?? []);
+  const ALLE_STATUS: Status[] = ['entwurf', 'inPruefung', 'freigegeben', 'inAusfuehrung', 'nachgenehmigung', 'abgeschlossen', 'entfaellt'];
+  const zellFilter = $derived(!!(fStatus || fPerson));
+  function passt(c: MatrixZelle | undefined): boolean {
+    if (!c) return false;
+    return c.dokumente.some((d) => (!fStatus || d.status === fStatus) && (!fPerson || (fPerson === '-' ? !d.verantwortlich : d.verantwortlich === fPerson)));
+  }
   let nurAbw = $state(false);
   let nurOffen = $state(false);
 
   const zeilen = $derived(
     matrix.zeilen.filter((z) => {
       const zellen = [...z.zellen.values()];
+      if (fSystem && (z.system?.id ?? 'projekt') !== fSystem) return false;
+      if (zellFilter && !zellen.some(passt)) return false;
       if (nurVerzug && !zellen.some((c) => c.verzugTage > 0)) return false;
       if (nurAbw && !zellen.some((c) => c.offeneAbw > 0)) return false;
       if (nurOffen && z.erledigt === z.total) return false;
@@ -36,7 +49,7 @@
   );
 
   function zeilenName(z: MatrixZeile): string {
-    return z.system ? z.system.nr : 'Projekt';
+    return z.verwaist ? 'System fehlt' : z.system ? z.system.nr : 'Projekt';
   }
   function fehlende(z: MatrixZeile): string[] {
     return [...z.zellen.values()].filter((c) => c.soll && !c.dokumente.length).map((c) => c.typ);
@@ -70,6 +83,25 @@
 {/if}
 
 <div class="filter" role="group" aria-label="Filter Matrix">
+  <label>System
+    <select bind:value={fSystem}>
+      <option value="">Alle</option>
+      {#each matrix.zeilen as z (z.system?.id ?? 'projekt')}<option value={z.system?.id ?? 'projekt'}>{z.verwaist ? '⚠ System fehlt' : z.system ? `${z.system.nr} ${z.system.name}` : 'Projekt (projektweit)'}</option>{/each}
+    </select>
+  </label>
+  <label>Status
+    <select bind:value={fStatus}>
+      <option value="">Alle</option>
+      {#each ALLE_STATUS as st (st)}<option value={st}>{statusText(st)}</option>{/each}
+    </select>
+  </label>
+  <label>Verantwortlich
+    <select bind:value={fPerson}>
+      <option value="">Alle</option>
+      <option value="-">– offen –</option>
+      {#each personen as p (p.id)}<option value={p.id}>{p.kuerzel} – {p.name}</option>{/each}
+    </select>
+  </label>
   <label><input type="checkbox" bind:checked={nurOffen} /> nur unvollständige</label>
   <label><input type="checkbox" bind:checked={nurVerzug} /> nur mit überfälligen</label>
   <label><input type="checkbox" bind:checked={nurAbw} /> nur mit offenen Abweichungen</label>
@@ -91,7 +123,10 @@
         {@const fehl = fehlende(z)}
         <tr>
           <th scope="row" class="sys">
-            {#if z.system}
+            {#if z.verwaist}
+              <span class="vs-fehlt"><Icon name="alert" size={13} /> System fehlt</span>
+              <span class="einst">gelöscht oder unbekannt – Dokumente einem System zuordnen</span>
+            {:else if z.system}
               <span class="mono">{z.system.nr}</span> <span class="sysname">{z.system.name}</span>
               <span class="einst">{einstufungText(z.system)}{z.system.gamp ? ` · GAMP ${z.system.gamp}` : ''}</span>
             {:else}
@@ -100,7 +135,7 @@
           </th>
           {#each matrix.spalten as s (s.key)}
             {@const c = z.zellen.get(s.key)}
-            <td class:soll={c?.soll}>
+            <td class:soll={c?.soll} class:gedimmt={zellFilter && !passt(c)}>
               {#if c && c.dokumente.length}
                 {@const d = c.dokumente[0]!}
                 <button
@@ -119,7 +154,7 @@
                 </button>
               {:else if c?.soll}
                 <button class="fehlt" onclick={() => onneu(z.system?.id ?? 'projekt', s.key)} aria-label="{typName(s.key)} für {zeilenName(z)} anlegen (fehlt)">fehlt</button>
-              {:else}
+              {:else if !z.verwaist}
                 <button class="leer-plus" onclick={() => onneu(z.system?.id ?? 'projekt', s.key)} aria-label="{typName(s.key)} für {zeilenName(z)} anlegen (kein Soll)"><Icon name="plus" size={12} /></button>
               {/if}
             </td>
@@ -158,6 +193,12 @@
     display: inline-flex;
     gap: 6px;
     align-items: center;
+  }
+  .filter select {
+    font-size: var(--fs-sm);
+  }
+  td.gedimmt > :global(*) {
+    opacity: 0.35;
   }
   .legende {
     margin-left: auto;
@@ -221,6 +262,10 @@
   }
   .projekt {
     font-weight: 600;
+  }
+  .vs-fehlt {
+    font-weight: 600;
+    color: var(--c-warn-text);
   }
   .einst {
     display: block;

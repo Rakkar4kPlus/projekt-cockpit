@@ -6,6 +6,7 @@ import {
   dokVerzugTage,
   dokumentLoeschbar,
   erstelleMatrix,
+  ladeCqDatei,
   fehlendeVoraussetzungen,
   naechsteRevision,
   naechsterStatus,
@@ -19,6 +20,7 @@ import {
   statusText,
   systemLoeschbar,
   uebersprungeneStufen,
+  verwaisteSystemIds,
 } from './dokumente';
 import type { Abweichung, Aufgabe, CqDokument, CqDokumente, CqSystem, DokStatus } from './types';
 
@@ -299,5 +301,31 @@ describe('Vorlage prüfen (DK-16)', () => {
   it('ohne gültige Typen → unbrauchbar', () => {
     expect(bereinigeDokVorlage({ schemaVersion: 1, typ: 'dokumente', name: 'x', typen: [] }).fatal).toBe(true);
     expect(bereinigeDokVorlage({ schemaVersion: 1, typ: 'planung', name: 'x' }).fatal).toBe(true);
+  });
+});
+
+describe('Robustheit Laden (QA B1–B3)', () => {
+  it('fehlende Listen und Pflichtfelder werden ergänzt, ohne Fehler', () => {
+    const r = ladeCqDatei({ schemaVersion: 1, dokumente: [{ id: 'd1', typ: 'urs', systemId: null }] });
+    expect(r.fehler).toEqual([]);
+    expect(r.cq.systeme).toEqual([]);
+    expect(r.cq.abweichungen).toEqual([]);
+    expect(r.cq.dokumente[0]).toMatchObject({ verlauf: [], revision: '01', status: 'entwurf', nr: '' });
+  });
+  it('Feld keine Liste oder Eintrag ohne ID → Fehler (Modul schreibgeschützt)', () => {
+    expect(ladeCqDatei({ schemaVersion: 1, systeme: {} }).fehler).toEqual(['Feld «systeme» ist keine Liste']);
+    const r = ladeCqDatei({ schemaVersion: 1, dokumente: [{ id: 'd1', typ: 'urs' }, { typ: 'oq' }, 'x'] });
+    expect(r.cq.dokumente).toHaveLength(1);
+    expect(r.fehler).toEqual(['«dokumente»: 2 Eintrag/Einträge ohne ID']);
+  });
+  it('Dokument mit gelöschtem System → eigene Zeile «System fehlt» ohne Soll', () => {
+    const dt = daten([sys('s1', 'R-1', 'komplex', 'direkt')], [dok('d1', 's-weg', 'oq', 'entwurf'), dok('d2', 's1', 'urs')]);
+    expect(verwaisteSystemIds(dt)).toEqual(['s-weg']);
+    const m = erstelleMatrix(V, dt, [], H);
+    const z = m.zeilen.find((x) => x.verwaist)!;
+    expect(z.system!.id).toBe('s-weg');
+    expect(z.total).toBe(1);
+    expect([...z.zellen.values()].every((c) => !c.soll)).toBe(true);
+    expect(m.zeilen).toHaveLength(3);
   });
 });

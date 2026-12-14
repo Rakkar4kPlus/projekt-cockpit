@@ -96,6 +96,13 @@
   </div>
 </div>
 
+{#if pd.cqFehler}
+  <div class="banner banner-fehler" role="alert">
+    <Icon name="alert" />
+    <div><strong>dokumente.json ist fehlerhaft – Dokumente sind nur lesbar.</strong> {pd.cqFehler}. Datei im Datenordner korrigieren (oder aus .backup/ wiederherstellen) und neu laden. Kosten und Planung sind davon nicht betroffen.</div>
+  </div>
+{/if}
+
 <div class="flaeche" class:mit-panel={!!auswahl}>
   <div class="haupt">
     {#if aktiv === 'matrix'}

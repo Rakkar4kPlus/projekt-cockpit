@@ -55,7 +55,7 @@
         if (fStatus === 'offen' ? z.erledigt : fStatus && z.d.status !== fStatus) return false;
         if (fPerson && (fPerson === '-' ? !!z.d.verantwortlich : z.d.verantwortlich !== fPerson)) return false;
         if (fVerzug && !z.verzug) return false;
-        if (q && !`${z.d.nr} ${z.d.titel ?? ''} ${z.typ?.kurz ?? z.d.typ} ${z.typ?.name ?? ''} ${z.system?.nr ?? 'Projekt'} ${z.system?.name ?? ''} ${z.d.notiz ?? ''}`.toLowerCase().includes(q)) return false;
+        if (q && !`${z.d.nr} ${z.d.titel ?? ''} ${z.typ?.kurz ?? z.d.typ} ${z.typ?.name ?? ''} ${z.system?.nr ?? (z.d.systemId ? 'System fehlt' : 'Projekt')} ${z.system?.name ?? ''} ${z.d.notiz ?? ''}`.toLowerCase().includes(q)) return false;
         return true;
       });
     l.sort(
@@ -124,7 +124,7 @@
         <tr class:gewaehlt={z.d.id === gewaehlt} class:erledigt={z.erledigt} onclick={() => onoeffne(z.d.id)}>
           <td class="mono nr"><button class="zeilenlink" data-zeile={z.d.id} onclick={(e) => { e.stopPropagation(); onoeffne(z.d.id); }}>{z.d.nr || '(ohne Nr.)'}</button></td>
           <td title={z.typ?.name ?? 'unbekannter Typ'}>{z.typ?.kurz ?? z.d.typ}{#if z.d.titel}<span class="muted klein"> · {z.d.titel}</span>{/if}</td>
-          <td>{#if z.system}<span class="mono">{z.system.nr}</span>{:else}<span class="muted">Projekt</span>{/if}</td>
+          <td>{#if z.system}<span class="mono">{z.system.nr}</span>{:else if z.d.systemId}<span class="warn-text">⚠ System fehlt</span>{:else}<span class="muted">Projekt</span>{/if}</td>
           <td class="mono">{z.d.revision}</td>
           <td><DokStatus status={z.d.status} ablauf={z.ablauf} /></td>
           <td>{#if p}<span class="kuerzel" title={p.name}>{p.kuerzel}</span>{:else}<span class="muted">–</span>{/if}</td>
@@ -205,6 +205,10 @@
   .abw {
     font-weight: 700;
     color: var(--c-warn-text);
+  }
+  .warn-text {
+    color: var(--c-warn-text);
+    font-weight: 600;
   }
   .abw.schwer {
     color: var(--c-danger-text);

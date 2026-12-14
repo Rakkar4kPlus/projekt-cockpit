@@ -12,6 +12,7 @@ import { zeitstempel } from '../domain/money';
 import { bereinigeFeiertage } from '../domain/feiertage';
 import { istPlanungVorlage, pruefePlanungVorlage, type PlanungVorlage } from '../domain/planungVorlage';
 import { bereinigeDokVorlage, istDokVorlage, type DokVorlage } from '../domain/dokumentVorlage';
+import { ladeCqDatei } from '../domain/dokumente';
 import {
   STANDARD_CONFIG,
   type Belege,
@@ -55,6 +56,8 @@ export interface ProjektDaten {
   planung: Planung;
   /** C&Q-Dokumente (Modul 3); leer, wenn Datei fehlt */
   cq: CqDokumente;
+  /** Strukturfehler in dokumente.json: Modul 3 ist dann schreibgeschützt (QA B3) */
+  cqFehler?: string;
 }
 
 export interface Gesamtstand {
@@ -147,6 +150,7 @@ export class Repository {
     }
     projekte.sort((a, b) => a.projekt.projektNr.localeCompare(b.projekt.projektNr, 'de-CH', { numeric: true }));
     for (const p of projekte) {
+      if (p.cqFehler) warnungen.push(`Projekt «${p.projekt.projektNr}»: dokumente.json fehlerhaft (${p.cqFehler}) – Dokumente nur lesbar, Rest geladen`);
       const f = validiereStruktur(p.projekt.elemente);
       if (f.length) warnungen.push(`Projekt «${p.projekt.projektNr}»: ${f.join('; ')}`);
       const blaetter = new Set(p.projekt.elemente.filter((e) => !p.projekt.elemente.some((x) => x.parentId === e.id)).map((e) => e.id));
@@ -189,14 +193,20 @@ export class Repository {
       if (!Array.isArray(planung.aufgaben)) throw new Error(`«${PFAD.planung(o)}»: Feld «aufgaben» fehlt`);
     }
     let cq: CqDokumente = { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [] };
+    let cqFehler: string | undefined;
     if (await this.ordner.existiert(PFAD.cq(o))) {
-      const roh = await this.ordner.liesJson<Partial<CqDokumente>>(PFAD.cq(o));
-      pruefeVersion(roh, PFAD.cq(o));
-      for (const k of ['systeme', 'dokumente', 'abweichungen'] as const)
-        if (roh[k] !== undefined && !Array.isArray(roh[k])) throw new Error(`«${PFAD.cq(o)}»: Feld «${k}» ist keine Liste`);
-      cq = { ...roh, schemaVersion: 1, systeme: roh.systeme ?? [], dokumente: roh.dokumente ?? [], abweichungen: roh.abweichungen ?? [] };
+      // QA B3: Fehler in dokumente.json sperren nur Modul 3 (schreibgeschützt), nicht das ganze Projekt
+      try {
+        const roh = await this.ordner.liesJson<unknown>(PFAD.cq(o));
+        pruefeVersion(roh as { schemaVersion?: number }, PFAD.cq(o));
+        const r = ladeCqDatei(roh);
+        cq = r.cq;
+        if (r.fehler.length) cqFehler = r.fehler.join('; ');
+      } catch (e) {
+        cqFehler = (e as Error).message;
+      }
     }
-    return { ordner: o, projekt, belege, personal, planung, cq };
+    return { ordner: o, projekt, belege, personal, planung, cq, ...(cqFehler ? { cqFehler } : {}) };
   }
 
   async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten, planung?: Planung, cq?: CqDokumente): Promise<ProjektDaten> {
