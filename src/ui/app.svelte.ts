@@ -21,7 +21,7 @@ import { parseHash, routeZuHash, type Route } from './routen';
 
 export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
 
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 
@@ -119,9 +119,10 @@ class AppZustand {
 
   async start(): Promise<void> {
     this.routeUebernehmen();
-    window.addEventListener('hashchange', () => this.routeUebernehmen());
+    window.addEventListener('hashchange', () => this.adresseGeaendert());
     window.addEventListener('beforeunload', (e) => {
-      if (this.speichertGerade) e.preventDefault(); // Browser fragt nach, solange gespeichert wird
+      // Browser fragt nach, solange gespeichert wird oder ein Panel ungespeicherte Änderungen hat (QA R2 B6)
+      if (this.speichertGerade || this.ungespeichert) e.preventDefault();
     });
     setInterval(() => (this.jetzt = new Date()), 30_000);
     const b = browserUnterstuetzt();
@@ -227,6 +228,28 @@ class AppZustand {
   }
 
   // ---------------------------------------------------------- Navigation
+
+  /** Irgendein Detail-Panel (Aufgabe, Dokument, System, Abweichung, Risiko) hat ungespeicherte Änderungen. */
+  get ungespeichert(): boolean {
+    return this.planungUngespeichert || this.dokUngespeichert;
+  }
+
+  /**
+   * QA R2 B6 (app-weit): Adresswechsel ohne gehe()/ersetze() – Zurück/Vorwärts im Browser, Link, Eingabe in der Adresszeile.
+   * Bei ungespeicherten Änderungen nachfragen; bei «Abbrechen» die bisherige Adresse wiederherstellen.
+   */
+  private adresseGeaendert(): void {
+    const bisher = routeZuHash(this.route);
+    if (this.ungespeichert && routeZuHash(parseHash(location.hash)) !== bisher) {
+      if (!confirm('Ungespeicherte Änderungen verwerfen?')) {
+        history.pushState(history.state, '', bisher); // löst kein hashchange aus
+        return;
+      }
+      this.planungUngespeichert = false;
+      this.dokUngespeichert = false;
+    }
+    this.routeUebernehmen();
+  }
 
   /** Hash lesen; alte oder unvollständige Adressen auf die kanonische Form umschreiben (ohne neuen Verlaufseintrag). */
   private routeUebernehmen(): void {

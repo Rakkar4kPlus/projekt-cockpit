@@ -2,7 +2,7 @@
 
 Persönliches, modulares Projektmanagement-Tool (Arbeitstitel «Projekt-Cockpit» [ANNAHME]).
 Modul 1: Budget, Kostenstruktur (PSP-artig), Belegerfassung.
-Spätere Module nur als Navigationsplatzhalter «geplant»: Termine, Aufgaben/Pendenzen, Dokumente, Risiken.
+Weitere Module: Planung (2), Dokumente (3), Risiken (4); als Nächstes Übersicht über alle Projekte (T6).
 
 ## Kommunikation
 - Deutsch (Schweiz, «ss» statt «ß»), kurz, strukturiert.
@@ -53,6 +53,9 @@ Spätere Module nur als Navigationsplatzhalter «geplant»: Termine, Aufgaben/Pe
   protokoll-stammdaten.json              Änderungen an Personen/Lieferanten (H1)
   projekte/<Projektnr>/protokoll.json    Änderungsprotokoll [ANNAHME: eigene Datei]
   projekte/<Projektnr>/personalkosten.json  Personalkosten je Monat (Ist)
+  projekte/<Projektnr>/planung.json       Zeitplan, Aufgaben, Pendenzen (Modul 2)
+  projekte/<Projektnr>/dokumente.json     C&Q-Systeme, Dokumente, Abweichungen (Modul 3)
+  projekte/<Projektnr>/risiken.json       Risikoregister (Modul 4)
   projekte/<Projektnr>/dokumente/        <Datum>_<Typ>_<Lieferant>_<Nr>.pdf
 ```
 
@@ -147,3 +150,4 @@ npm run lint
 | 14.12.2026 | W1: echte Projektnummern/-bezeichnungen (I.12577, I.12464, I.12578) im Repo zulässig – mit IT/OT geklärt; Projekte I.12577/I.12464/I.12578 als fertige Projektordner (ausserhalb Repo) geliefert | Nils |
 | 14.12.2026 | X1: Annahmen SAP-Projekte bestätigt (Budgets leer 0 CHF, Status Eröffnet); Start Modul 4 «Risiken», Konzept R1 in docs/konzept/07-risiken.md | Nils |
 | 14.12.2026 | Y1: Konzept Risiken R1 – F1 Skala/Stufen i.O., F2 Kategorien i.O., F3 kein Restrisiko, F4 Massnahmenliste mit optionaler Pendenz i.O., F5 keine Chancen; Start R2 [ANNAHME: Antworten = Freigabe R1] | Nils |
+| 14.12.2026 | Z1: R2 freigegeben (QA B1–B5, B7 behoben), Modul 4 abgeschlossen, Version 1.4.0; Z2: B6 app-weit behoben (Zurück/Vorwärts, Adresswechsel und Neuladen fragen bei ungespeicherten Änderungen nach); Z3: nächstes Modul = Übersicht über alle Projekte (T6) | Nils |
