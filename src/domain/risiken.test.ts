@@ -15,6 +15,7 @@ import {
   risikenAn,
   risikoBezugEntfernen,
   risikoNachricht,
+  sortiereRisiken,
   stufe,
   stufeVon,
   topRisiken,
@@ -108,10 +109,25 @@ describe('Risiken (RK-01 … RK-12)', () => {
     expect(ladeRisikoDatei({ risiken: 'x' }).fehler).toEqual(['Feld «risiken» ist keine Liste']);
     expect(ladeRisikoDatei({}).daten.risiken).toEqual([]);
     expect(ladeRisikoDatei(null).fehler).toEqual(['kein Objekt']);
-    const l = ladeRisikoDatei({ risiken: [{ id: 'a', w: 7, kategorie: 'xy', massnahmen: [{ id: 'm' }, 5] }, { nr: 'ohne' }] });
-    expect(l.fehler).toEqual(['«risiken»: 1 Eintrag/Einträge ohne ID']);
-    expect(l.daten.risiken[0]).toMatchObject({ nr: '?', titel: '', w: 2, a: 2, kategorie: 'sonstiges', status: 'offen', strategie: 'vermindern' });
-    expect(l.daten.risiken[0]!.massnahmen).toEqual([{ id: 'm', text: '' }]);
+    const ok = ladeRisikoDatei({ risiken: [{ id: 'a', nr: 'R-01', w: 1, a: 3, naechstePruefung: '2027-01-15', massnahmen: [{ id: 'm', faelligAm: '2027-01-10' }] }] });
+    expect(ok.fehler).toEqual([]);
+    expect(ok.daten.risiken[0]).toMatchObject({ nr: 'R-01', titel: '', w: 1, a: 3, kategorie: 'sonstiges', status: 'offen', strategie: 'vermindern', naechstePruefung: '2027-01-15' });
+    expect(ok.daten.risiken[0]!.massnahmen).toEqual([{ id: 'm', text: '', faelligAm: '2027-01-10' }]);
+    const l = ladeRisikoDatei({ risiken: [{ id: 'a', w: 7, a: 2, kategorie: 'xy', massnahmen: [{ id: 'm' }, 5] }, { nr: 'ohne' }] });
+    expect(l.fehler).toEqual(['«risiken»: 1 Eintrag/Einträge ohne ID', 'Risiko «?»: 1 Massnahme(n) ohne ID', 'Risiko «?»: Kategorie «xy» unbekannt', 'Risiko «?»: Wahrscheinlichkeit ungültig (1–3)']);
+  });
+
+  it('QA R2 B1/B2: ungültige Datumswerte und Massnahmen melden, kein Absturz bei Sortierung', () => {
+    const l = ladeRisikoDatei({ risiken: [{ id: 'a', nr: 'R-01', w: 2, a: 2, naechstePruefung: 20270115, massnahmen: [{ id: 'm', text: 'x', faelligAm: 5 }] }, { id: 'b', nr: 'R-02', w: 2, a: 2, massnahmen: {} }] });
+    expect(l.fehler).toEqual(['Risiko «R-01», Massnahme: Datum ungültig', 'Risiko «R-01»: Datum ungültig', 'Risiko «R-02»: «massnahmen» ist keine Liste']);
+    expect(l.daten.risiken[0]!.naechstePruefung).toBeUndefined();
+    expect(() => sortiereRisiken(l.daten.risiken)).not.toThrow();
+    expect(massnahmeVerzugTage(l.daten.risiken[0]!.massnahmen[0]!, H)).toBe(0);
+  });
+
+  it('QA R2 B3: Massnahme mit Pendenz ohne Text → Warnung', () => {
+    const x = { ...r('a', { w: 1, a: 1 }), massnahmen: [m('m1', { text: ' ', pendenzId: 'p' })] };
+    expect(pruefeRisiko(x, [x]).warnungen).toEqual(['1 Massnahme mit Pendenz ohne Text – wird entfernt, die Pendenz in der Planung bleibt bestehen']);
   });
 
   it('Nummernvorschlag, Bereinigung, Matrix, Verzug, Nachricht', () => {

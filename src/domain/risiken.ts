@@ -1,5 +1,5 @@
 // Modul 4 «Risiken» (07-risiken.md, R2). Reine Logik, ohne Browser-APIs.
-import { nummernVorschlag, neueAufgabe, tageZwischen, vergleicheNr } from './planung';
+import { istIsoDatum, nummernVorschlag, neueAufgabe, tageZwischen, vergleicheNr } from './planung';
 import type {
   Aufgabe,
   Massnahme,
@@ -154,6 +154,8 @@ export function pruefeRisiko(r: Risiko, alle: readonly Risiko[]): RisikoPruefung
   if (nr && alle.some((x) => x.id !== r.id && x.nr.trim().toLowerCase() === nr)) warnungen.push(`Nummer «${r.nr.trim()}» kommt im Projekt bereits vor`);
   const mit = r.massnahmen.filter((m) => m.text.trim());
   if (istOffen(r) && stufe(r) === 'hoch' && r.strategie !== 'akzeptieren' && mit.length === 0) warnungen.push('Risiko «hoch» ohne Massnahme (RR1)');
+  const leerMitPendenz = r.massnahmen.filter((m) => !m.text.trim() && m.pendenzId).length;
+  if (leerMitPendenz) warnungen.push(`${leerMitPendenz} Massnahme${leerMitPendenz === 1 ? '' : 'n'} mit Pendenz ohne Text – wird entfernt, die Pendenz in der Planung bleibt bestehen`);
   if (r.status === 'geschlossen') {
     const n = mit.filter((m) => !m.erledigtAm).length;
     if (n) warnungen.push(`Geschlossen mit ${n} offener Massnahme${n === 1 ? '' : 'n'} (RR2)`);
@@ -285,27 +287,63 @@ export function ladeRisikoDatei(roh: unknown): { daten: Risiken; fehler: string[
     }
   }
   const text = (v: unknown, std = ''): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : std);
-  const skala = (v: unknown): Skala => (v === 1 || v === 2 || v === 3 ? v : 2);
+  // QA R2 B1/B2: ungültige Werte nicht still ersetzen, sondern als Fehler melden (Modul schreibgeschützt, Datei bleibt unverändert)
+  const datum = (v: unknown, wo: string): string | undefined => {
+    if (v === undefined || v === null || v === '') return undefined;
+    if (istIsoDatum(v)) return v;
+    fehler.push(`${wo}: Datum ungültig`);
+    return undefined;
+  };
   const risiken = roheListe.map((r) => {
-    const massnahmen = Array.isArray(r.massnahmen)
-      ? r.massnahmen
-          .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object' && typeof (m as { id?: unknown }).id === 'string')
-          .map((m) => ({ ...m, text: text(m.text) }) as unknown as Massnahme)
-      : [];
-    return {
+    const nr = text(r.nr, '?');
+    const wo = `Risiko «${nr}»`;
+    const skala = (v: unknown, feld: string): Skala => {
+      if (v === 1 || v === 2 || v === 3) return v;
+      fehler.push(`${wo}: ${feld} ungültig (1–3)`);
+      return 2;
+    };
+    const auswahl = <T extends string>(v: unknown, liste: readonly T[], std: T, feld: string): T => {
+      if (v === undefined) return std;
+      if (liste.includes(v as T)) return v as T;
+      fehler.push(`${wo}: ${feld} «${String(v)}» unbekannt`);
+      return std;
+    };
+    let massnahmen: Massnahme[] = [];
+    if (Array.isArray(r.massnahmen)) {
+      const ok = r.massnahmen.filter((m): m is Record<string, unknown> => !!m && typeof m === 'object' && typeof (m as { id?: unknown }).id === 'string');
+      if (ok.length < r.massnahmen.length) fehler.push(`${wo}: ${r.massnahmen.length - ok.length} Massnahme(n) ohne ID`);
+      massnahmen = ok.map((m) => {
+        const n = { ...m, text: text(m.text) } as unknown as Massnahme;
+        const f = datum(m.faelligAm, `${wo}, Massnahme`);
+        if (f) n.faelligAm = f;
+        else delete n.faelligAm;
+        const e = datum(m.erledigtAm, `${wo}, Massnahme`);
+        if (e) n.erledigtAm = e;
+        else delete n.erledigtAm;
+        return n;
+      });
+    } else if (r.massnahmen !== undefined) fehler.push(`${wo}: «massnahmen» ist keine Liste`);
+    const n = {
       ...r,
-      nr: text(r.nr, '?'),
+      nr,
       titel: text(r.titel),
-      kategorie: KATEGORIEN.includes(r.kategorie as RisikoKategorie) ? r.kategorie : 'sonstiges',
-      w: skala(r.w),
-      a: skala(r.a),
-      strategie: STRATEGIEN.includes(r.strategie as RisikoStrategie) ? r.strategie : 'vermindern',
-      status: RISIKO_STATUS.includes(r.status as RisikoStatus) ? r.status : 'offen',
+      kategorie: auswahl(r.kategorie, KATEGORIEN, 'sonstiges', 'Kategorie'),
+      w: skala(r.w, 'Wahrscheinlichkeit'),
+      a: skala(r.a, 'Auswirkung'),
+      strategie: auswahl(r.strategie, STRATEGIEN, 'vermindern', 'Strategie'),
+      status: auswahl(r.status, RISIKO_STATUS, 'offen', 'Status'),
       massnahmen,
       erfasstAm: text(r.erfasstAm),
       erstellt: text(r.erstellt),
       geaendert: text(r.geaendert),
     } as unknown as Risiko;
+    const np = datum(r.naechstePruefung, wo);
+    if (np) n.naechstePruefung = np;
+    else delete n.naechstePruefung;
+    const gz = datum(r.geschlossenAm, wo);
+    if (gz) n.geschlossenAm = gz;
+    else delete n.geschlossenAm;
+    return n;
   });
   return { daten: { ...(x as object), schemaVersion: 1, risiken } as Risiken, fehler };
 }

@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte';
   import DokStatus from './DokStatus.svelte';
   import { app, routeZuHash } from '../app.svelte';
-  import { risikoLoeschHinweis } from '../risiken';
+  import { risikoLoeschHinweis, risikoLoeschSperre } from '../risiken';
   import type { ProjektDaten } from '../../storage/repository';
   import type { CqDokument, DokStatus as Status } from '../../domain/types';
   import { formatDatum, heuteIso, parseDatum, zeitstempel } from '../../domain/money';
@@ -201,6 +201,12 @@
     const l = dokumentLoeschbar(d.id, pd.cq);
     if (!l.ok) {
       app.melde('fehler', l.grund!);
+      return;
+    }
+    // QA R2 B4: Sperre (fehlerhafte risiken.json) vor der Rückfrage melden
+    const sperreRisiko = risikoLoeschSperre(pd);
+    if (sperreRisiko) {
+      app.melde('fehler', sperreRisiko);
       return;
     }
     if (!confirm(`Dokument «${d.nr || typ?.kurz || d.typ}» löschen?${risikoLoeschHinweis(pd, 'dokument', d.id)}`)) return;

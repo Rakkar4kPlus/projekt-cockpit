@@ -7,7 +7,7 @@ import type { Abweichung, CqDokument, CqDokumente, CqSystem, ProtokollEintrag } 
 import { bereinigeAbweichung, pendenzAusAbweichung } from '../domain/abweichungen';
 import { heuteIso } from '../domain/money';
 import { neueId } from '../domain/struktur';
-import { risikoLoeschSperre, risikoVerweiseEntfernen } from './risiken';
+import { risikoLoeschHinweis, risikoLoeschSperre, risikoVerweiseEntfernen } from './risiken';
 
 type Eintrag = Omit<ProtokollEintrag, 'ts' | 'benutzer'>;
 
@@ -46,8 +46,12 @@ export async function systemLoeschen(pd: ProjektDaten, id: string): Promise<bool
     app.melde('fehler', l.grund!);
     return false;
   }
+  const mitRisiko = !!risikoLoeschHinweis(pd, 'system', id);
   if (!(await risikoVorLoeschen(pd, 'system', id))) return false;
-  return app.cqSchreiben(pd.ordner, { ...aktuell(pd), systeme: aktuell(pd).systeme.filter((x) => x.id !== id) }, [{ objekt: 'system', objektId: id, aktion: 'geloescht', alt: { ...s } }], `System ${s.nr} gelöscht`);
+  const ok = await app.cqSchreiben(pd.ordner, { ...aktuell(pd), systeme: aktuell(pd).systeme.filter((x) => x.id !== id) }, [{ objekt: 'system', objektId: id, aktion: 'geloescht', alt: { ...s } }], `System ${s.nr} gelöscht`);
+  // QA R2 B7: Verweise sind schon entfernt – darauf hinweisen
+  if (!ok && mitRisiko) app.melde('info', `System ${s.nr} nicht gelöscht; der Verweis im Risiko wurde bereits entfernt.`);
+  return ok;
 }
 
 export async function dokumentSpeichern(pd: ProjektDaten, d: CqDokument, bestaetigteWarnungen: string[] = []): Promise<boolean> {
@@ -71,8 +75,12 @@ export async function dokumentLoeschen(pd: ProjektDaten, id: string): Promise<bo
     app.melde('fehler', l.grund!);
     return false;
   }
+  const mitRisiko = !!risikoLoeschHinweis(pd, 'dokument', id);
   if (!(await risikoVorLoeschen(pd, 'dokument', id))) return false;
-  return app.cqSchreiben(pd.ordner, { ...aktuell(pd), dokumente: aktuell(pd).dokumente.filter((x) => x.id !== id) }, [{ objekt: 'dokument', objektId: id, aktion: 'geloescht', alt: { ...d } }], 'Dokument gelöscht');
+  const ok = await app.cqSchreiben(pd.ordner, { ...aktuell(pd), dokumente: aktuell(pd).dokumente.filter((x) => x.id !== id) }, [{ objekt: 'dokument', objektId: id, aktion: 'geloescht', alt: { ...d } }], 'Dokument gelöscht');
+  // QA R2 B7: Verweise sind schon entfernt – darauf hinweisen
+  if (!ok && mitRisiko) app.melde('info', `Dokument ${d.nr || d.typ} nicht gelöscht; der Verweis im Risiko wurde bereits entfernt.`);
+  return ok;
 }
 
 /** Vorlage des Projekts wechseln: nur ohne Dokumente (06-dokumente.md §6). */

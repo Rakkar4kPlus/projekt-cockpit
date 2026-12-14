@@ -166,12 +166,15 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
       ...cq.dokumente.filter((d) => altDok.get(d.id) !== d).map((d) => ({ objekt: 'dokument' as const, objektId: d.id, aktion: 'geaendert' as const, ...feldDiff(altDok.get(d.id)!, d) })),
       ...cq.abweichungen.filter((x) => altAbw.get(x.id) !== x).map((x) => ({ objekt: 'abweichung' as const, objektId: x.id, aktion: 'geaendert' as const, ...feldDiff(altAbw.get(x.id)!, x) })),
     ];
-    if (!(await app.cqSchreiben(pd.ordner, cq, eintraege))) return false;
+    if (!(await app.cqSchreiben(pd.ordner, cq, eintraege))) {
+      if (zusatzRisiko) app.melde('info', `${a.nr} nicht gelöscht; der Verweis im Risiko wurde bereits entfernt.`);
+      return false;
+    }
     pd = app.stand?.projekte.find((p) => p.ordner === pd.ordner) ?? pd;
   }
   const liste = aufgabeEntfernen(id, pd.planung.aufgaben, jetzt);
   const neuNachId = new Map(liste.map((x) => [x.id, x]));
-  return app.planungSchreiben(
+  const ok = await app.planungSchreiben(
     pd.ordner,
     liste,
     [
@@ -180,6 +183,9 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     ],
     `Gelöscht: ${a.nr} ${a.titel}`,
   );
+  // QA R2 B7
+  if (!ok && zusatzRisiko) app.melde('info', `${a.nr} nicht gelöscht; der Verweis im Risiko wurde bereits entfernt.`);
+  return ok;
 }
 
 /** Namen für «Wartet auf» (Vorschläge): aktive Personen und Lieferanten. */

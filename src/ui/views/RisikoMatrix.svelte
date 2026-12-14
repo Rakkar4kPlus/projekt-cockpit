@@ -36,7 +36,7 @@
                 <span class="n">{n}</span>{#if !kompakt}<span class="k">{w * a} {STUFE_TEXT[s]}</span>{/if}
               </button>
             {:else}
-              <span class="inhalt"><span class="n">{n || '·'}</span>{#if !kompakt}<span class="k">{w * a} {STUFE_TEXT[s]}</span>{/if}</span>
+              <span class="inhalt" title={kompakt ? `W${w} × A${a} = ${w * a} ${STUFE_TEXT[s]}: ${n} Risik${n === 1 ? 'o' : 'en'}` : undefined}><span class="n">{n || '·'}</span>{#if !kompakt}<span class="k">{w * a} {STUFE_TEXT[s]}</span>{:else}<span class="sr-only">&nbsp;Risik{n === 1 ? 'o' : 'en'}, Stufe {w * a} {STUFE_TEXT[s]}</span>{/if}</span>
             {/if}
           </td>
         {/each}
@@ -44,7 +44,7 @@
     {/each}
   </tbody>
 </table>
-{#if !kompakt}<p class="hinweis legende">Wahrscheinlichkeit: 1 &lt; 10 % · 2 = 10–50 % · 3 &gt; 50 %. Auswirkung: 1 Verzug &lt; 1 Woche · 2 Verzug 1–4 Wochen oder Nacharbeit · 3 Verzug &gt; 4 Wochen, Meilenstein gefährdet, GMP/HSE betroffen.</p>{/if}
+{#if kompakt}<p class="hinweis legende-k" aria-hidden="true"><span class="lk s-hoch">hoch 6–9</span><span class="lk s-mittel">mittel 3–4</span><span class="lk s-niedrig">niedrig 1–2</span></p>{:else}<p class="hinweis legende">Wahrscheinlichkeit: 1 &lt; 10 % · 2 = 10–50 % · 3 &gt; 50 %. Auswirkung: 1 Verzug &lt; 1 Woche · 2 Verzug 1–4 Wochen oder Nacharbeit · 3 Verzug &gt; 4 Wochen, Meilenstein gefährdet, GMP/HSE betroffen.</p>{/if}
 
 <style>
   .matrix {
@@ -142,6 +142,18 @@
   td.aktiv {
     outline: 3px solid var(--c-primary);
     outline-offset: 1px;
+  }
+  .legende-k {
+    margin: 4px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--fs-xs);
+  }
+  .lk {
+    border: 1px solid;
+    border-radius: 4px;
+    padding: 0 4px;
   }
   .legende {
     max-width: 560px;
