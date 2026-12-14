@@ -43,7 +43,7 @@ export interface ProjektLage {
   status: Status;
   testdaten: boolean;
   kosten: Bereich;
-  termine: Bereich & { vorgaengeVerzug: number; meilensteineVerzug: number; meilensteineGefaehrdet: number; pendenzenUeberfaellig: number; naechsterMeilenstein?: Aufgabe };
+  termine: Bereich & { vorgaengeVerzug: number; meilensteineVerzug: number; meilensteineGefaehrdet: number; pendenzenUeberfaellig: number; naechsterMeilenstein?: Aufgabe; naechsterGefaehrdet: boolean };
   dokumente: Bereich & { ueberfaellig: number; abwKritisch: number; abwMajorUeberfaellig: number; abwOffen: number };
   risiken: Bereich & { hoch: number; pruefungFaellig: number };
   /** F3: kein Bereich rot */
@@ -59,9 +59,9 @@ const prozent = (bp: number) => `${Math.round(bp / 100)} %`;
 export function kostenBereich(k: Kennzahlen | undefined): Bereich {
   if (!k) return { ampel: 'neutral', text: 'keine Struktur', gruende: [], rot: [] };
   const verbrauch = k.obligo + k.ist;
-  if (k.budget === 0 && verbrauch === 0) return { ampel: 'neutral', text: 'kein Budget', gruende: [], rot: [] };
+  if (k.budget === 0 && verbrauch === 0 && k.roteBlaetter === 0) return { ampel: 'neutral', text: 'kein Budget', gruende: [], rot: [] };
   const gruende: string[] = [];
-  const quote = k.ausschoepfungBp === null ? 'ohne Budget' : prozent(k.ausschoepfungBp);
+  const quote = k.ausschoepfungBp === null ? (k.budget === 0 && verbrauch === 0 ? 'kein Budget' : 'ohne Budget') : prozent(k.ausschoepfungBp);
   let ampel: LageAmpel = k.ampel === 'neutral' ? 'gruen' : k.ampel;
   if (k.ampel === 'rot') gruende.push(k.budget === 0 ? 'Kosten ohne Budget' : `Ausschöpfung ${quote}`);
   if (k.roteBlaetter > 0) {
@@ -90,7 +90,8 @@ export function termineBereich(aufgaben: readonly Aufgabe[], heute: string): Pro
   if (pendenzenUeberfaellig) gruende.push(`${n(pendenzenUeberfaellig, 'Pendenz', 'Pendenzen')} überfällig`);
   const rot = vorgaengeVerzug + meilensteineVerzug;
   const ampel: LageAmpel = !aufgaben.length ? 'neutral' : rot ? 'rot' : pendenzenUeberfaellig || meilensteineGefaehrdet ? 'orange' : 'gruen';
-  const text = !aufgaben.length ? 'keine Planung' : rot ? `${rot} im Verzug` : meilensteineGefaehrdet ? `${meilensteineGefaehrdet} gefährdet` : pendenzenUeberfaellig ? `${pendenzenUeberfaellig} überfällig` : 'im Plan';
+  const text = !aufgaben.length ? 'keine Planung' : (gruende[0] ?? 'im Plan');
+  const naechsterGefaehrdet = !!naechsterMeilenstein && !!gefaehrdetDurch(naechsterMeilenstein, aufgaben, heute);
   return {
     ampel,
     text,
@@ -100,6 +101,7 @@ export function termineBereich(aufgaben: readonly Aufgabe[], heute: string): Pro
     meilensteineVerzug,
     meilensteineGefaehrdet,
     pendenzenUeberfaellig,
+    naechsterGefaehrdet,
     ...(naechsterMeilenstein ? { naechsterMeilenstein } : {}),
   };
 }
@@ -132,7 +134,7 @@ export function risikenBereich(r: Risiken, fehler: string | undefined, heute: st
   if (hoch) gruende.push(`${n(hoch, 'Risiko', 'Risiken')} «hoch»`);
   if (pf) gruende.push(`${n(pf, 'Überprüfung', 'Überprüfungen')} fällig`);
   const ampel: LageAmpel = hoch ? 'rot' : pf ? 'orange' : 'gruen';
-  return { ampel, text: hoch ? `${hoch} hoch` : pf ? `${pf} Überprüfung fällig` : `${offen.length} offen`, gruende, rot: hoch ? [gruende[0]!] : [], hoch, pruefungFaellig: pf };
+  return { ampel, text: gruende[0] ?? `${offen.length} offen`, gruende, rot: hoch ? [gruende[0]!] : [], hoch, pruefungFaellig: pf };
 }
 
 export function lageProjekt(e: LageEingabe, heute: string): ProjektLage {
@@ -164,6 +166,7 @@ export interface Kopfzahlen {
   ist: number;
   rest: number;
   pendenzenUeberfaellig: number;
+  /** Meilensteine in Gefahr: gefährdet oder selbst im Verzug */
   meilensteineGefaehrdet: number;
   risikenHoch: number;
 }
@@ -180,7 +183,7 @@ export function kopfzahlen(l: readonly ProjektLage[], kosten: ReadonlyMap<string
       z.rest += k.rest;
     }
     z.pendenzenUeberfaellig += x.termine.pendenzenUeberfaellig;
-    z.meilensteineGefaehrdet += x.termine.meilensteineGefaehrdet;
+    z.meilensteineGefaehrdet += x.termine.meilensteineGefaehrdet + x.termine.meilensteineVerzug;
     z.risikenHoch += x.risiken.hoch;
   }
   return z;

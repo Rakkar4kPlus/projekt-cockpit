@@ -70,6 +70,7 @@
     return basis.filter((b) => sichtbar.has(b.lage.ordner)).map((b) => b.liste);
   });
   const kz = $derived(kopfzahlen(lagen, kostenNach));
+  const totalObligo = $derived(lagen.reduce((t, l) => t + (kostenNach.get(l.ordner)?.obligo ?? 0), 0));
 
   const passt = (v: string | undefined) => !fPerson || v === fPerson;
   const meilensteine = $derived(naechsteMeilensteine(listenProjekte, heute).filter((z) => passt(z.aufgabe.verantwortlich)));
@@ -92,22 +93,31 @@
     }
   };
   const kuerzel = (id: string | undefined) => (id ? (personNach.get(id)?.kuerzel ?? '') : '');
-  const kurzDatum = (iso: string) => formatDatum(iso).slice(0, 6);
+  /** QA B5g: Jahr nur weglassen, wenn es das laufende ist */
+  const kurzDatum = (iso: string) => (iso.slice(0, 4) === heute.slice(0, 4) ? formatDatum(iso).slice(0, 6) : formatDatum(iso));
+  const grenzen = $derived({ orange: Math.round((app.config?.ampel.orangeAbBp ?? 8000) / 100), rot: Math.round((app.config?.ampel.rotUeberBp ?? 10000) / 100) });
 </script>
 
 {#snippet zelle(l: ProjektLage, bereich: 'kosten' | 'termine' | 'dokumente' | 'risiken')}
   {@const b = l[bereich]}
-  <a class="lage lage-{b.ampel}" href={routeZuHash(ziel(l, bereich))} title={b.gruende.length ? b.gruende.join(' · ') : undefined}>
+  {@const weitere = bereich === 'kosten' ? [] : b.gruende.filter((g) => g !== b.text)}
+  <a class="lage lage-{b.ampel}" href={routeZuHash(ziel(l, bereich))}>
     {#if b.ampel === 'fehler'}
-      <span class="fehler-i" aria-hidden="true"><Icon name="alert" /></span><span class="sr-only">{LAGE_TEXT.fehler}:&nbsp;</span>
+      <span class="fehler-i" aria-hidden="true"><Icon name="alert" /></span>
     {:else}
       <AmpelIcon ampel={b.ampel} label={LAGE_TEXT[b.ampel]} />
     {/if}
     <span class="lage-t">{b.text}</span>
   </a>
+  {#if weitere.length}
+    <ul class="gruende">
+      {#each weitere as g (g)}<li>{g}</li>{/each}
+    </ul>
+  {/if}
   {#if bereich === 'termine' && l.termine.naechsterMeilenstein}
     {@const m = l.termine.naechsterMeilenstein}
-    <div class="hinweis nm" title="nächster Meilenstein: {m.nr} {m.titel}">◆&nbsp;{kurzDatum(m.datum!)} {m.titel}</div>
+    <div class="hinweis nm" title="nächster Meilenstein: {m.nr} {m.titel}, {formatDatum(m.datum)}">◆&nbsp;{kurzDatum(m.datum!)} {m.titel}</div>
+    {#if l.termine.naechsterGefaehrdet}<div class="warn-t ge"><Icon name="alert" />gefährdet</div>{/if}
   {/if}
 {/snippet}
 
@@ -141,8 +151,9 @@
       <span class="kpi-w">{kz.pendenzenUeberfaellig}</span>
     </li>
     <li class="karte kpi" class:warn={kz.meilensteineGefaehrdet > 0}>
-      <span class="kpi-l">{#if kz.meilensteineGefaehrdet}<Icon name="alert" />{/if}Meilensteine gefährdet</span>
+      <span class="kpi-l">{#if kz.meilensteineGefaehrdet}<Icon name="alert" />{/if}Meilensteine in Gefahr</span>
       <span class="kpi-w">{kz.meilensteineGefaehrdet}</span>
+      <span class="hinweis">gefährdet oder im Verzug</span>
     </li>
     <li class="karte kpi" class:rot={kz.risikenHoch > 0}>
       <span class="kpi-l">{#if kz.risikenHoch}<Icon name="alert" />{/if}Risiken «hoch»</span>
@@ -157,7 +168,7 @@
 
   <div class="karte tabelle-karte">
     <table class="daten lagen">
-      <caption class="sr-only">Lage je Projekt: Teilampeln, im Soll, Budget, Ist und Rest in CHF</caption>
+      <caption class="sr-only">Lage je Projekt: Teilampeln, im Soll, Budget, Obligo, Ist und Rest in CHF</caption>
       <thead>
         <tr>
           <th>Projekt</th>
@@ -167,6 +178,7 @@
           <th>Risiken</th>
           <th>im Soll</th>
           <th class="num">Budget</th>
+          <th class="num">Obligo</th>
           <th class="num">Ist</th>
           <th class="num">Rest</th>
         </tr>
@@ -193,22 +205,21 @@
               {#if l.imSoll}
                 <span class="soll-ja"><AmpelIcon ampel="gruen" label="im Soll" /> ja</span>
               {:else}
-                <span class="soll-nein"><AmpelIcon ampel="rot" label="nicht im Soll" /> nein</span>
-                <ul class="gruende">
-                  {#each l.gruendeRot as g (g)}<li>{g}</li>{/each}
-                </ul>
+                <span class="soll-nein" title={l.gruendeRot.join(' · ')}><AmpelIcon ampel="rot" label="nicht im Soll" /> nein</span>
+                <span class="sr-only">: {l.gruendeRot.join(', ')}</span>
               {/if}
             </td>
             {#if k}
               <td class="num">{formatBetrag(k.budget)}</td>
+              <td class="num">{formatBetrag(k.obligo)}</td>
               <td class="num">{formatBetrag(k.ist)}</td>
               <td class="num" class:neg={k.rest < 0}>{formatBetrag(k.rest)}</td>
             {:else}
-              <td colspan="3" class="muted">keine Struktur</td>
+              <td colspan="4" class="muted">keine Struktur</td>
             {/if}
           </tr>
         {:else}
-          <tr><td colspan="9" class="muted">{nurNichtImSoll ? 'Alle angezeigten Projekte sind im Soll.' : 'Keine Projekte (abgeschlossene ausgeblendet).'}</td></tr>
+          <tr><td colspan="10" class="muted">{nurNichtImSoll ? 'Alle angezeigten Projekte sind im Soll.' : 'Keine Projekte (abgeschlossene ausgeblendet).'}</td></tr>
         {/each}
       </tbody>
       {#if lagen.length > 1}
@@ -216,6 +227,7 @@
           <tr>
             <th scope="row" colspan="6">Total {lagen.length} angezeigte Projekte</th>
             <td class="num">{formatBetrag(kz.budget)}</td>
+            <td class="num">{formatBetrag(totalObligo)}</td>
             <td class="num">{formatBetrag(kz.ist)}</td>
             <td class="num" class:neg={kz.rest < 0}>{formatBetrag(kz.rest)}</td>
           </tr>
@@ -223,7 +235,7 @@
       {/if}
     </table>
     <p class="hinweis legende">
-      «im Soll» = kein Bereich rot. Rot: Kosten &gt; 100&nbsp;% oder Element über Budget · Vorgang/Meilenstein im Verzug · kritische Abweichung offen · Risiko «hoch» offen. Klick auf eine Ampel öffnet das Modul. Beträge CHF {app.config?.vergleichsbasis}.
+      «im Soll» = kein Bereich rot. Rot: Ausschöpfung (Obligo + Ist) / Budget &gt; {grenzen.rot}&nbsp;% oder Element über Budget · Vorgang/Meilenstein im Verzug · kritische Abweichung offen · Risiko «hoch» offen. Orange: Ausschöpfung ab {grenzen.orange}&nbsp;%, Pendenz oder Dokument überfällig, Meilenstein gefährdet, Überprüfung fällig. «Datei fehlerhaft» zählt nicht gegen «im Soll». Klick auf eine Ampel öffnet das Modul. Beträge CHF {app.config?.vergleichsbasis}.
     </p>
   </div>
 
@@ -245,7 +257,7 @@
         <ul>
           {#each meilensteine as z (z.ordner + z.aufgabe.id)}
             <li>
-              <span class="d num">{kurzDatum(z.datum)}</span>
+              <span class="d num" title={formatDatum(z.datum)}>{kurzDatum(z.datum)}</span>
               <a href={routeZuHash({ seite: 'projekt', ordner: z.ordner, ansicht: 'planung', planTab: 'aufgaben', aufgabe: z.aufgabe.id })}>
                 <span class="pnr">{z.projektNr}</span> {z.aufgabe.nr} {z.aufgabe.titel}
               </a>
@@ -265,7 +277,7 @@
         <ul>
           {#each ueberfaellig as z (z.ordner + z.art + z.id)}
             <li>
-              <span class="d num">{kurzDatum(z.faellig)}</span>
+              <span class="d num" title="fällig {formatDatum(z.faellig)}">{kurzDatum(z.faellig)}</span>
               <a
                 href={routeZuHash(
                   z.art === 'dokument'
@@ -311,7 +323,7 @@
     margin: 0 0 var(--sp-3);
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: var(--sp-3);
   }
   .kpi {
@@ -329,9 +341,9 @@
     gap: 4px;
   }
   .kpi-w {
-    font-size: var(--fs-xl);
+    font-size: clamp(16px, 1.55vw, var(--fs-xl));
     font-weight: 700;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
     line-height: 1.2;
   }
   .kpi.warn .kpi-l,
@@ -359,6 +371,9 @@
   }
   .lagen td {
     vertical-align: top;
+  }
+  .lagen td {
+    padding-block: 6px;
   }
   .projekt {
     display: inline-flex;
@@ -389,7 +404,7 @@
     gap: 6px;
     color: inherit;
     text-decoration: none;
-    max-width: 18ch;
+    max-width: 14ch;
     font-size: var(--fs-sm);
   }
   .lage :global(.ampel) {
@@ -413,7 +428,7 @@
     color: var(--c-danger-text);
   }
   .nm {
-    max-width: 22ch;
+    max-width: 14ch;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -432,8 +447,10 @@
   .soll-nein {
     color: var(--c-danger-text);
   }
+  .lagen td > .gruende {
+    max-width: 14ch;
+  }
   .gruende {
-    min-width: 18ch;
     margin: 2px 0 0;
     padding-left: 1.1em;
     font-size: var(--fs-sm);

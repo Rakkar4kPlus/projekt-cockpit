@@ -255,15 +255,17 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
 
 | Bereich | orange (Achtung) | rot (kritisch) |
 |---|---|---|
-| Kosten | Ausschöpfung 80–100 % | Ausschöpfung > 100 % oder ein Element über Budget |
+| Kosten | Ausschöpfung 80–100 % (Ampelgrenzen aus den Einstellungen) | Ausschöpfung > 100 % oder ein Element über Budget |
 | Termine | Pendenz überfällig oder Meilenstein gefährdet | Vorgang oder Meilenstein im Verzug |
 | Dokumente | Dokument überfällig oder Abweichung Major überfällig | Abweichung Kritisch offen |
 | Risiken | Überprüfung fällig | Risiko «hoch» offen |
 
-- **im Soll** = kein Bereich rot. Bei «nein» stehen die Gründe darunter.
+- **im Soll** = kein Bereich rot. Bei «nein» steht der rote Grund fett in der jeweiligen Ampelzelle.
 - Grauer Kreis = nichts zu bewerten (kein Budget, keine Planung, keine Dokumente, keine Risiken); zählt als im Soll.
+- «Datei fehlerhaft» (Dokumente oder Risiken nicht lesbar): zählt nicht gegen «im Soll»; die Datei prüfen (Meldung beim Laden).
+- Neben der Ampel stehen alle Gründe als Text; beim nächsten Meilenstein steht «gefährdet», wenn ein Vorgänger im Verzug ist.
 - Ein Klick auf eine Ampel öffnet das passende Modul des Projekts.
-- Oben: Anzahl Projekte und davon im Soll, Budget, Ist und Rest, überfällige Pendenzen, gefährdete Meilensteine, Risiken «hoch».
+- Oben: Anzahl Projekte und davon im Soll, Budget, Ist und Rest, überfällige Pendenzen, Meilensteine in Gefahr (gefährdet oder selbst im Verzug), Risiken «hoch».
 - Filter: **abgeschlossene zeigen** (Standard aus; die Totalzeile zählt nur die angezeigten Projekte) und **nur nicht im Soll**.
 - Darunter drei Listen über alle Projekte: **nächste Meilensteine (30 Tage)**, **überfällige Aufgaben und Dokumente** (am längsten überfällig zuerst) und **Risiken «hoch»**. Mit **Verantwortlich** lassen sie sich auf eine Person einschränken.
 

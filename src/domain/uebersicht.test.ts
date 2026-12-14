@@ -74,6 +74,16 @@ describe('Übersicht – Ampeln je Projekt (08-uebersicht.md §3)', () => {
     const ohne = lageProjekt(e({ kosten: undefined }), H);
     expect(ohne.kosten).toMatchObject({ ampel: 'neutral', text: 'keine Struktur' });
   });
+  it('QA B5a: Budget 0, Blatt über Budget, Wurzel 0/0 (Gutschrift) → rot, nicht «kein Budget»', () => {
+    const l = lageProjekt(e({ kosten: k(0, 0, { roteBlaetter: 1 }) }), H);
+    expect(l.kosten.ampel).toBe('rot');
+    expect(l.kosten.gruende).toEqual(['1 Element über Budget']);
+    expect(l.imSoll).toBe(false);
+  });
+  it('QA B5d: Kopfzahl Meilensteine in Gefahr zählt auch überfällige Meilensteine', () => {
+    const l = lageProjekt(e({ aufgaben: [ms('m0', '2027-03-01'), vg('v1', '2027-03-01', '2027-03-05'), ms('m1', '2027-03-20', { vorgaenger: ['v1'] })] }), H);
+    expect(kopfzahlen([l], new Map()).meilensteineGefaehrdet).toBe(2);
+  });
   it('Budget 0 mit Kosten → rot «Kosten ohne Budget»', () => {
     const l = lageProjekt(e({ kosten: k(0, 500, { roteBlaetter: 0 }) }), H);
     expect(l.kosten.ampel).toBe('rot');
@@ -83,7 +93,7 @@ describe('Übersicht – Ampeln je Projekt (08-uebersicht.md §3)', () => {
     const l = lageProjekt(e({ aufgaben: [vg('v1', '2027-03-01', '2027-03-09', { status: 'inArbeit' })] }), H);
     expect(l.termine.ampel).toBe('rot');
     expect(l.termine.gruende).toEqual(['1 Vorgang im Verzug']);
-    expect(l.termine.text).toBe('1 im Verzug');
+    expect(l.termine.text).toBe('1 Vorgang im Verzug');
     expect(l.imSoll).toBe(false);
   });
   it('UE-06 nur Pendenz überfällig → orange, im Soll ja', () => {
@@ -99,6 +109,7 @@ describe('Übersicht – Ampeln je Projekt (08-uebersicht.md §3)', () => {
     expect(l.termine.meilensteineGefaehrdet).toBe(1);
     expect(l.gruendeRot).toEqual(['1 Vorgang im Verzug']);
     expect(l.termine.naechsterMeilenstein?.id).toBe('m1');
+    expect(l.termine.naechsterGefaehrdet).toBe(true);
   });
   it('Meilenstein überfällig zählt als «Meilenstein im Verzug»; erledigte zählen nicht; keine Planung = neutral', () => {
     const l = lageProjekt(e({ aufgaben: [ms('m1', '2027-03-01'), ms('m2', '2027-03-02', { status: 'erledigt' })] }), H);
@@ -123,7 +134,7 @@ describe('Übersicht – Ampeln je Projekt (08-uebersicht.md §3)', () => {
   });
   it('UE-09 Risiko 3×3 offen → Risiken rot «1 hoch», im Soll nein; geschlossenes zählt nicht', () => {
     const l = lageProjekt(e({ risiken: ris({ w: 3, a: 3 }, { w: 3, a: 3, f: { status: 'geschlossen' } }, { w: 1, a: 2 }) }), H);
-    expect(l.risiken).toMatchObject({ ampel: 'rot', text: '1 hoch', hoch: 1 });
+    expect(l.risiken).toMatchObject({ ampel: 'rot', text: '1 Risiko «hoch»', hoch: 1 });
     expect(l.risiken.gruende).toEqual(['1 Risiko «hoch»']);
     expect(lageProjekt(e({ risiken: ris({ w: 3, a: 3 }, { w: 1, a: 1, f: { naechstePruefung: '2027-03-01' } }) }), H).gruendeRot).toEqual(['1 Risiko «hoch»']);
     expect(l.imSoll).toBe(false);

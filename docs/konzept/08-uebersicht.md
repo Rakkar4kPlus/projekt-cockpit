@@ -77,6 +77,9 @@ Nächste Meilensteine (30 Tage)       Überfällig (Pendenzen, Dokumente)       
 
 ## 6. Entscheide (AA1)
 
+Abweichungen von der Skizze Kap. 4 (Ü2): Status steht unter dem Projektnamen; Ausschöpfung steht im Text der Kosten-Ampel statt in eigener Spalte (Platz bei 1280 px); Kopfzahl «Meilensteine in Gefahr» = gefährdet oder selbst im Verzug.
+
+
 - **F1** Kosten nur über die Ausschöpfungs-Ampel, kein Vergleich mit dem Fortschritt.
 - **F2** Termin-Regeln wie Kap. 3 i.O.; Basisplan später.
 - **F3** «im Soll» = kein Bereich rot (auch Dokumente und Risiken zählen).
