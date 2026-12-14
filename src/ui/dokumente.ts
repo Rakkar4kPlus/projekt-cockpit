@@ -7,11 +7,23 @@ import type { Abweichung, CqDokument, CqDokumente, CqSystem, ProtokollEintrag } 
 import { bereinigeAbweichung, pendenzAusAbweichung } from '../domain/abweichungen';
 import { heuteIso } from '../domain/money';
 import { neueId } from '../domain/struktur';
+import { risikoLoeschSperre, risikoVerweiseEntfernen } from './risiken';
 
 type Eintrag = Omit<ProtokollEintrag, 'ts' | 'benutzer'>;
 
 function aktuell(pd: ProjektDaten): CqDokumente {
   return app.stand?.projekte.find((p) => p.ordner === pd.ordner)?.cq ?? pd.cq;
+}
+
+/** R2 RR6: Risiko-Verweise entfernen, bevor ein System/Dokument gelöscht wird (Rückfrage kommt vom Panel). */
+async function risikoVorLoeschen(pd: ProjektDaten, art: 'system' | 'dokument', id: string): Promise<boolean> {
+  if (app.stand?.projekte.find((p) => p.ordner === pd.ordner)?.cqFehler) return true; // cqSchreiben meldet den Fehler
+  const sperre = risikoLoeschSperre(pd);
+  if (sperre) {
+    app.melde('fehler', sperre);
+    return false;
+  }
+  return risikoVerweiseEntfernen(pd, art, id);
 }
 
 export async function systemSpeichern(pd: ProjektDaten, s: CqSystem): Promise<boolean> {
@@ -34,7 +46,8 @@ export async function systemLoeschen(pd: ProjektDaten, id: string): Promise<bool
     app.melde('fehler', l.grund!);
     return false;
   }
-  return app.cqSchreiben(pd.ordner, { ...cq, systeme: cq.systeme.filter((x) => x.id !== id) }, [{ objekt: 'system', objektId: id, aktion: 'geloescht', alt: { ...s } }], `System ${s.nr} gelöscht`);
+  if (!(await risikoVorLoeschen(pd, 'system', id))) return false;
+  return app.cqSchreiben(pd.ordner, { ...aktuell(pd), systeme: aktuell(pd).systeme.filter((x) => x.id !== id) }, [{ objekt: 'system', objektId: id, aktion: 'geloescht', alt: { ...s } }], `System ${s.nr} gelöscht`);
 }
 
 export async function dokumentSpeichern(pd: ProjektDaten, d: CqDokument, bestaetigteWarnungen: string[] = []): Promise<boolean> {
@@ -58,7 +71,8 @@ export async function dokumentLoeschen(pd: ProjektDaten, id: string): Promise<bo
     app.melde('fehler', l.grund!);
     return false;
   }
-  return app.cqSchreiben(pd.ordner, { ...cq, dokumente: cq.dokumente.filter((x) => x.id !== id) }, [{ objekt: 'dokument', objektId: id, aktion: 'geloescht', alt: { ...d } }], 'Dokument gelöscht');
+  if (!(await risikoVorLoeschen(pd, 'dokument', id))) return false;
+  return app.cqSchreiben(pd.ordner, { ...aktuell(pd), dokumente: aktuell(pd).dokumente.filter((x) => x.id !== id) }, [{ objekt: 'dokument', objektId: id, aktion: 'geloescht', alt: { ...d } }], 'Dokument gelöscht');
 }
 
 /** Vorlage des Projekts wechseln: nur ohne Dokumente (06-dokumente.md §6). */

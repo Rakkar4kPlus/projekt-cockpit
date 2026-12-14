@@ -6,6 +6,7 @@
   import { heuteIso } from '../../domain/money';
   import { anzahlUeberfaellig } from '../../domain/planung';
   import { anzahlDokUeberfaellig } from '../../domain/dokumente';
+  import { anzahlRisikoHinweise } from '../../domain/risiken';
 
   /** Ab dieser Anzahl werden in der Leiste nur noch das gewählte Projekt und «Alle Projekte» gezeigt. */
   const MAX_IN_LEISTE = 6;
@@ -34,11 +35,13 @@
     const pd = projekte.find((p) => p.ordner === o);
     const verzug = pd ? anzahlUeberfaellig(pd.planung.aufgaben, heute) : 0;
     const dokVerzug = pd ? anzahlDokUeberfaellig(pd, app.dokVorlageFuer(pd), heute) : 0;
+    const risHinweis = pd ? anzahlRisikoHinweise(pd.risiken.risiken, heute) : 0;
     return [
       { text: 'Cockpit', icon: 'gauge', route: { seite: 'projekt', ordner: o, ansicht: 'cockpit' }, aktiv: hier && ansicht === 'cockpit' },
       { text: 'Kosten', icon: 'tree', route: { seite: 'projekt', ordner: o, ansicht: 'baum' }, aktiv: hier && (ansicht === 'baum' || ansicht === 'belege' || ansicht === 'personal') },
       { text: 'Planung', icon: 'calendar', route: { seite: 'projekt', ordner: o, ansicht: 'planung' }, aktiv: hier && ansicht === 'planung', ...(verzug ? { alarm: { anzahl: verzug, text: `${verzug} im Verzug` } } : {}) },
       { text: 'Dokumente', icon: 'folder', route: { seite: 'projekt', ordner: o, ansicht: 'dokumente' }, aktiv: hier && ansicht === 'dokumente', ...(dokVerzug ? { alarm: { anzahl: dokVerzug, text: `${dokVerzug} Dokument${dokVerzug === 1 ? '' : 'e'} überfällig` } } : {}) },
+      { text: 'Risiken', icon: 'alert', route: { seite: 'projekt', ordner: o, ansicht: 'risiken' }, aktiv: hier && ansicht === 'risiken', ...(risHinweis ? { alarm: { anzahl: risHinweis, text: `${risHinweis} Risik${risHinweis === 1 ? 'o' : 'en'} hoch oder Überprüfung fällig` } } : {}) },
       { text: 'Protokoll', icon: 'shield', route: { seite: 'projekt', ordner: o, ansicht: 'protokoll' }, aktiv: hier && ansicht === 'protokoll' },
     ];
   };
@@ -53,8 +56,6 @@
     { text: 'Kurzanleitung', icon: 'help', route: { seite: 'hilfe' }, aktiv: r.seite === 'hilfe' },
   ]);
 
-  // Termine/Aufgaben gehören ins Projekt (Planung); global bleiben nur die übrigen geplanten Module [ANNAHME]
-  const geplant = [{ text: 'Risiken', icon: 'alert' }];
 </script>
 
 {#snippet punkt(p: Punkt, unter = false)}
@@ -72,7 +73,7 @@
 <nav class="leiste" aria-label="Hauptnavigation">
   <div class="app">
     <div class="app-titel">Projekt-Cockpit</div>
-    <div class="app-sub">Budget · Kosten · Planung · Dokumente</div>
+    <div class="app-sub">Budget · Kosten · Planung · Dokumente · Risiken</div>
   </div>
 
   <div class="gruppe">PROJEKTE</div>
@@ -101,13 +102,6 @@
 
   <div class="gruppe">STAMMDATEN</div>
   <ul>{#each stammdaten as p (p.text)}{@render punkt(p)}{/each}</ul>
-
-  <div class="gruppe">GEPLANT</div>
-  <ul>
-    {#each geplant as g (g.text)}
-      {@render punkt({ text: g.text, icon: g.icon, route: { seite: 'geplant', modul: g.text }, aktiv: r.seite === 'geplant' && r.modul === g.text, geplant: true })}
-    {/each}
-  </ul>
 
   <ul class="unten">{#each unten as p (p.text)}{@render punkt(p)}{/each}</ul>
 

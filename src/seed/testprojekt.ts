@@ -7,7 +7,7 @@ import { elementAendern } from '../domain/struktur';
 import { STANDARD_VORLAGE, projektAusVorlage } from '../domain/vorlage';
 import { buchungFuer } from '../domain/personal';
 import { plusAT, plusTage } from '../domain/planung';
-import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
+import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Risiken, Risiko, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
 
 export const TEST_PROJEKT_NR = 'I.12578';
 
@@ -36,7 +36,7 @@ const PERSONEN: Person[] = [
   { id: 'p-test', name: 'Test Lukas', kuerzel: 'LT', rolle: 'Projektleitung', email: 'l.test@example.com', sollstundenMonat: 18_200, stundensaetze: [{ abMonat: '2026-01', satzRp: 14_000 }], aktiv: false },
 ].map((p) => ({ ...p, testdaten: true }));
 
-export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten; personen: Personen; personal: Personalkosten; planung: Planung; cq: CqDokumente } {
+export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten; personen: Personen; personal: Personalkosten; planung: Planung; cq: CqDokumente; risiken: Risiken } {
   let n = 0;
   const idGen = () => `test-${(++n).toString().padStart(4, '0')}`;
   let projekt = projektAusVorlage(
@@ -118,6 +118,7 @@ export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; beleg
     personal: { schemaVersion: 1, buchungen },
     planung: { schemaVersion: 1, aufgaben: testPlanung(ts, heuteIso(jetzt), id) },
     cq: testDokumente(ts, heuteIso(jetzt), id),
+    risiken: testRisiken(ts, heuteIso(jetzt)),
   };
 }
 
@@ -160,6 +161,7 @@ function testPlanung(ts: string, heute: string, el: (suffix: string) => string):
     x('p06', { nr: 'P-06', titel: 'Schulung Bedienpersonal planen', art: 'pendenz', faelligAm: K(35), verantwortlich: 'p-beispiel', elementId: el('.01.789.12'), quelle: sitzung2 }),
     x('p07', { nr: 'P-07', titel: 'Risikoanalyse aktualisieren', art: 'pendenz', faelligAm: K(-14), status: 'erledigt', erledigtAm: K(-14), verantwortlich: 'p-beispiel', quelle: `Sitzung ${ch(K(-22))}` }),
     x('p08', { nr: 'P-08', titel: 'ABW-001: Förderrate ausserhalb Toleranz (fiktiv)', art: 'pendenz', faelligAm: K(3), status: 'inArbeit', verantwortlich: 'p-muster', quelle: 'CT-P301 · PP 4.2' }),
+    x('p09', { nr: 'P-09', titel: 'R-01: Zweitlieferant für Gussteile anfragen (fiktiv)', art: 'pendenz', faelligAm: K(-2), status: 'erledigt', erledigtAm: K(-1), verantwortlich: 'p-muster', quelle: 'Risiko R-01' }),
   ];
 }
 
@@ -227,4 +229,52 @@ function testDokumente(ts: string, heute: string, el: (suffix: string) => string
     a('3', { nr: 'ABW-003', dokumentId: 'd-dq', titel: 'Werkstoffnachweis nachgereicht (fiktiv)', klasse: 'minor', status: 'geschlossen', verantwortlich: 'p-muster', erfasstAm: K(-12), geschlossenAm: K(-7) }),
   ];
   return { schemaVersion: 1, vorlage: 'cq-standard', systeme, dokumente, abweichungen };
+}
+
+/**
+ * Fiktives Risikoregister (Modul 4), relativ zum Anlagetag datiert: hoch mit Massnahmen und erledigter Pendenz (RR5),
+ * Überprüfung fällig (RR3), hoch ohne Massnahme (RR1), akzeptiert, geschlossen.
+ */
+function testRisiken(ts: string, heute: string): Risiken {
+  const K = (n: number) => plusTage(heute, n);
+  const r = (id: string, f: Omit<Risiko, 'id' | 'erstellt' | 'geaendert' | 'massnahmen'> & Partial<Pick<Risiko, 'massnahmen'>>): Risiko => ({
+    id: `r-${id}`,
+    massnahmen: [],
+    erstellt: ts,
+    geaendert: ts,
+    testdaten: true,
+    ...f,
+  });
+  return {
+    schemaVersion: 1,
+    risiken: [
+      r('1', {
+        nr: 'R-01', titel: 'Liefertermin Rührwerk verzögert sich (fiktiv)', kategorie: 'lieferant', w: 2, a: 3, strategie: 'vermindern', status: 'inBehandlung',
+        ursache: 'Lieferant meldet Engpass bei Gussteilen', auswirkung: 'FAT und SAT verschieben sich um 4–6 Wochen', verantwortlich: 'p-muster',
+        naechstePruefung: K(14), bezug: { art: 'aufgabe', id: 'a-14' }, erfasstAm: K(-20),
+        massnahmen: [
+          { id: 'm-1a', text: 'Zweitlieferant für Gussteile anfragen (fiktiv)', verantwortlich: 'p-muster', faelligAm: K(-2), pendenzId: 'a-p09' },
+          { id: 'm-1b', text: 'Wöchentlicher Liefer-Statuscall mit Lieferant', faelligAm: K(10) },
+        ],
+      }),
+      r('2', {
+        nr: 'R-02', titel: 'Reinraum-Zutritt für Monteure nicht rechtzeitig (fiktiv)', kategorie: 'ressourcen', w: 2, a: 2, strategie: 'vermindern', status: 'offen',
+        verantwortlich: 'p-beispiel', naechstePruefung: K(-3), erfasstAm: K(-15),
+        massnahmen: [{ id: 'm-2a', text: 'Zutrittsschulung vorziehen', verantwortlich: 'p-beispiel', faelligAm: K(-1) }],
+      }),
+      r('3', {
+        nr: 'R-03', titel: 'Not-Aus-Integration ins Leitsystem unklar (fiktiv)', kategorie: 'technik', w: 3, a: 3, strategie: 'vermindern', status: 'offen',
+        auswirkung: 'SAT nicht abschliessbar, Übergabe gefährdet', verantwortlich: 'p-muster', naechstePruefung: K(7), bezug: { art: 'system', id: 's-k401' }, erfasstAm: K(-1),
+      }),
+      r('4', {
+        nr: 'R-04', titel: 'Ausfall Schlüsselperson QE während OQ (fiktiv)', kategorie: 'ressourcen', w: 1, a: 3, strategie: 'akzeptieren', status: 'ueberwacht',
+        verantwortlich: 'p-beispiel', naechstePruefung: K(30), erfasstAm: K(-25),
+      }),
+      r('5', {
+        nr: 'R-05', titel: 'Werkstoffnachweis fehlt bei Abnahme (fiktiv)', kategorie: 'qualitaet', w: 1, a: 2, strategie: 'vermeiden', status: 'geschlossen',
+        verantwortlich: 'p-muster', erfasstAm: K(-30), geschlossenAm: K(-7),
+        massnahmen: [{ id: 'm-5a', text: 'Nachweis beim Lieferanten anfordern', erledigtAm: K(-7) }],
+      }),
+    ],
+  };
 }

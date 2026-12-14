@@ -3,6 +3,7 @@
   // Detail-Panel eines Systems (06-dokumente.md §1): System-ID, Name, Einstufung, GAMP, Part 11, Kostenelement.
   import Icon from './Icon.svelte';
   import { app } from '../app.svelte';
+  import { risikoLoeschHinweis } from '../risiken';
   import type { ProjektDaten } from '../../storage/repository';
   import type { CqSystem } from '../../domain/types';
   import { zeitstempel } from '../../domain/money';
@@ -81,7 +82,7 @@
       app.melde('fehler', l.grund!);
       return;
     }
-    if (!confirm(`System «${s.nr} ${s.name}» löschen?`)) return;
+    if (!confirm(`System «${s.nr} ${s.name}» löschen?${risikoLoeschHinweis(pd, 'system', s.id)}`)) return;
     if (await systemLoeschen(pd, s.id)) {
       app.dokUngespeichert = false;
       onschliessen();

@@ -1,6 +1,6 @@
 # Modul 4 «Risiken» – Konzept (R1)
 
-Stand: 14.12.2026 · Status: freigegeben (Y1), Umsetzung R2 · Grundlage: S5 (3×3, ohne Kostenwirkung), T2 (Warnung statt Sperre)
+Stand: 14.12.2026 · Status: R1 freigegeben (Y1), R2 umgesetzt – QA offen · Grundlage: S5 (3×3, ohne Kostenwirkung), T2 (Warnung statt Sperre)
 
 Abgrenzung: persönliches **Projekt-Risikoregister** (Termin, Technik, Lieferant, Ressourcen …). Es ersetzt **nicht** die GMP-Qualitätsrisikoanalyse (QRA/FMEA zu Systemen); diese bleibt ein Dokument im Modul «Dokumente». Keine Kostenwirkung (S5): kein Geldbetrag, keine Verbindung zu Budget oder Unvorhergesehenem.
 

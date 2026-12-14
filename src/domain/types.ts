@@ -320,6 +320,58 @@ export interface CqDokumente {
   abweichungen: Abweichung[];
 }
 
+// ---------------------------------------------------------------- Modul 4 «Risiken» (07-risiken.md)
+
+export type RisikoKategorie = 'termin' | 'technik' | 'qualitaet' | 'hse' | 'lieferant' | 'ressourcen' | 'schnittstellen' | 'sonstiges';
+export type RisikoStrategie = 'vermeiden' | 'vermindern' | 'uebertragen' | 'akzeptieren';
+export type RisikoStatus = 'offen' | 'inBehandlung' | 'ueberwacht' | 'eingetreten' | 'geschlossen';
+export type RisikoStufe = 'niedrig' | 'mittel' | 'hoch';
+export type Skala = 1 | 2 | 3;
+
+export interface RisikoBezug {
+  art: 'system' | 'dokument' | 'aufgabe';
+  id: string;
+}
+
+export interface Massnahme {
+  id: string;
+  text: string;
+  verantwortlich?: string;
+  faelligAm?: string;
+  erledigtAm?: string | null;
+  pendenzId?: string;
+}
+
+export interface Risiko {
+  id: string;
+  nr: string;
+  titel: string;
+  kategorie: RisikoKategorie;
+  ursache?: string;
+  auswirkung?: string;
+  /** Wahrscheinlichkeit 1–3 */
+  w: Skala;
+  /** Auswirkung 1–3 */
+  a: Skala;
+  strategie: RisikoStrategie;
+  status: RisikoStatus;
+  verantwortlich?: string;
+  naechstePruefung?: string;
+  bezug?: RisikoBezug;
+  massnahmen: Massnahme[];
+  erfasstAm: string;
+  geschlossenAm?: string | null;
+  notiz?: string;
+  erstellt: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
+export interface Risiken {
+  schemaVersion: 1;
+  risiken: Risiko[];
+}
+
 export type ProtokollObjekt =
   | 'beleg'
   | 'element'
@@ -331,7 +383,8 @@ export type ProtokollObjekt =
   | 'aufgabe'
   | 'system'
   | 'dokument'
-  | 'abweichung';
+  | 'abweichung'
+  | 'risiko';
 export type ProtokollAktion =
   | 'erstellt'
   | 'geaendert'

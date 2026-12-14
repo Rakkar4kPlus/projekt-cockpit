@@ -3,7 +3,8 @@
 export type EinstellungenTab = 'allgemein' | 'vorlagen' | 'datenordner';
 export type PlanungTab = 'zeitplan' | 'aufgaben' | 'board';
 export type DokTab = 'matrix' | 'liste' | 'abweichungen' | 'systeme';
-export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung' | 'dokumente';
+export type RisTab = 'register' | 'matrix';
+export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung' | 'dokumente' | 'risiken';
 
 /** K1: «uebersicht» = Projektliste (#/projekte); Ansicht baum/belege/personal = Register im Bereich «Kosten». */
 export type Route =
@@ -36,6 +37,8 @@ export type Route =
       typ?: string;
       /** dokumente/abweichungen/neu: Vorbelegung Dokument */
       dok?: string;
+      /** risiken: Register (ohne = Register); gewähltes Risiko in «auswahl» */
+      risTab?: RisTab;
     };
 
 /** Liest einen Hash; alte Adressen (Phase 1–4: #/uebersicht, #/vorlagen, #/p/x/baum|belege|personal) werden umgedeutet. */
@@ -108,6 +111,11 @@ export function parseHash(h: string): Route {
             ...(a === 'neu' && dk ? { dok: dk } : {}),
           };
         }
+        case 'risiken': {
+          const tab = t[3] === 'register' || t[3] === 'matrix' ? t[3] : undefined;
+          const a = tab ? t[4] || undefined : undefined;
+          return { seite: 'projekt', ordner: o, ansicht: 'risiken', ...(tab ? { risTab: tab } : {}), ...(a ? { auswahl: a } : {}) };
+        }
         case 'protokoll':
           return p(o, t[2]);
         default:
@@ -149,6 +157,8 @@ export function routeZuHash(r: Route): string {
           const qs = q.toString();
           return `${basis}/dokumente/${r.dokTab}${r.auswahl ? '/' + e(r.auswahl) : ''}${qs ? '?' + qs : ''}`;
         }
+        case 'risiken':
+          return `${basis}/risiken${r.risTab ? '/' + r.risTab + (r.auswahl ? '/' + e(r.auswahl) : '') : ''}`;
         default:
           return `${basis}/${r.ansicht}`;
       }

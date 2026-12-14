@@ -32,6 +32,7 @@
     system: 'System',
     dokument: 'Dokument',
     abweichung: 'Abweichung',
+    risiko: 'Risiko',
   };
   const AKTION_TEXT: Record<string, string> = {
     erstellt: 'erstellt',
@@ -115,6 +116,12 @@
       case 'abweichung': {
         const a = pd.cq.abweichungen.find((x) => x.id === e.objektId);
         if (a) return { text: `${a.nr} ${a.titel}`, href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'dokumente', dokTab: 'abweichungen', auswahl: a.id }) };
+        const alt = altStand(e) as { nr?: string; titel?: string } | undefined;
+        return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
+      }
+      case 'risiko': {
+        const r = pd.risiken.risiken.find((x) => x.id === e.objektId);
+        if (r) return { text: `${r.nr} ${r.titel}`, href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'risiken', risTab: 'register', auswahl: r.id }) };
         const alt = altStand(e) as { nr?: string; titel?: string } | undefined;
         return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
       }

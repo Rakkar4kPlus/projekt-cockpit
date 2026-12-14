@@ -16,6 +16,9 @@
   import DokStatus from '../components/DokStatus.svelte';
   import { ablaufVon, dokFaelligkeit, dokVerzugTage, dokumentName, typVon } from '../../domain/dokumente';
   import { ABW_STATUS_TEXT, KLASSE_TEXT, abwVerzugTage, offeneNachSchwere } from '../../domain/abweichungen';
+  import RisikoStufe from '../components/RisikoStufe.svelte';
+  import RisikoMatrix from './RisikoMatrix.svelte';
+  import { KATEGORIE_TEXT, RISIKO_STATUS_TEXT, istOffen as risikoOffen, kennzahl, pruefungFaellig, topRisiken } from '../../domain/risiken';
 
   let { pd }: { pd: ProjektDaten } = $props();
   const pp = $derived({ ordner: pd.ordner, projektNr: pd.projekt.projektNr });
@@ -53,6 +56,9 @@
       .sort((a, b) => b.tage - a.tage),
   );
   const abwOffen = $derived(offeneNachSchwere(pd.cq.abweichungen));
+  const risTop = $derived(topRisiken(pd.risiken.risiken));
+  const risOffen = $derived(pd.risiken.risiken.filter(risikoOffen).length);
+  const risLink = (auswahl?: string) => routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'risiken', ...(auswahl ? { risTab: 'register' as const, auswahl } : {}) });
   const dokName = (id: string) => {
     const d = pd.cq.dokumente.find((x) => x.id === id);
     return d ? dokumentName(d, vorlage, pd.cq.systeme) : '?';
@@ -253,6 +259,40 @@
   </div>
 {/if}
 
+{#if pd.risiken.risiken.length}
+  <div class="raster">
+    <section class="karte" aria-labelledby="rk-titel">
+      <div class="karte-kopf">
+        <h2 id="rk-titel">Top-Risiken <span class="hinweis">· {risOffen} offen, höchste Kennzahl zuerst</span></h2>
+        <a class="btn btn-sm" href={risLink()}>Alle</a>
+      </div>
+      {#if risTop.length}
+        <div class="ris-inhalt">
+          <table class="daten">
+            <thead><tr><th>Nr.</th><th>Risiko</th><th>Stufe</th><th>Überprüfung</th><th>Status</th></tr></thead>
+            <tbody>
+              {#each risTop as r (r.id)}
+                {@const pf = pruefungFaellig(r, heute)}
+                <tr>
+                  <td class="mono nw">{r.nr}</td>
+                  <td><a href={risLink(r.id)}>{r.titel}</a><br /><span class="hinweis">{KATEGORIE_TEXT[r.kategorie]}</span></td>
+                  <td><RisikoStufe k={kennzahl(r)} kompakt /></td>
+                  <td class="nw" class:rot={pf}>{#if r.naechstePruefung}{#if pf}<Icon name="alert" size={12} />&nbsp;{/if}{formatDatum(r.naechstePruefung)}{#if pf}<span class="hinweis">&nbsp;· fällig</span>{/if}{:else}–{/if}</td>
+                  <td>{RISIKO_STATUS_TEXT[r.status]}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <div class="ris-matrix"><RisikoMatrix risiken={pd.risiken.risiken} kompakt /></div>
+        </div>
+        {#if risOffen > risTop.length}<p class="hinweis mehr">… und {risOffen - risTop.length} weitere</p>{/if}
+      {:else}
+        <p class="karte-inhalt muted"><Icon name="checkCircle" size={14} /> Keine offenen Risiken.</p>
+      {/if}
+    </section>
+  </div>
+{/if}
+
 <Kostenverlauf daten={monate} budget={k?.budget ?? 0} {basis} />
 
 <div class="raster">
@@ -441,6 +481,17 @@
   }
   .raster .karte {
     overflow-x: auto;
+  }
+  .ris-inhalt {
+    display: flex;
+    gap: var(--sp-4);
+    align-items: flex-start;
+  }
+  .ris-inhalt .daten {
+    flex: 1;
+  }
+  .ris-matrix {
+    padding: var(--sp-2) var(--sp-4) var(--sp-2) 0;
   }
   th.anteil,
   td.anteil {

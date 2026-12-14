@@ -55,3 +55,20 @@ describe('SEED-05 Personalkosten (Testdaten)', () => {
     expect(t.personal.buchungen.map((b) => b.betragRp)).toEqual([113_750, 113_750, 88_200, 92_400]);
   });
 });
+
+describe('SEED-06 Risiken (Testdaten)', () => {
+  it('fünf fiktive Risiken, Verweise gültig, als Testdaten markiert', () => {
+    const t = erstelleTestdaten(new Date('2026-12-10T09:00:00+01:00'));
+    const r = t.risiken.risiken;
+    expect(r).toHaveLength(5);
+    expect(r.every((x) => x.testdaten)).toBe(true);
+    const aufgaben = new Set(t.planung.aufgaben.map((a) => a.id));
+    const systeme = new Set(t.cq.systeme.map((s) => s.id));
+    for (const x of r) {
+      if (x.bezug?.art === 'aufgabe') expect(aufgaben.has(x.bezug.id)).toBe(true);
+      if (x.bezug?.art === 'system') expect(systeme.has(x.bezug.id)).toBe(true);
+      for (const m of x.massnahmen) if (m.pendenzId) expect(aufgaben.has(m.pendenzId)).toBe(true);
+    }
+    expect(t.planung.aufgaben.find((a) => a.id === 'a-p09')?.quelle).toBe('Risiko R-01');
+  });
+});

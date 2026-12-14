@@ -18,7 +18,8 @@ Links in der Seitenleiste:
   - **Cockpit**: Kennzahlen, nächste Meilensteine, überfällige Pendenzen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
   - **Kosten**: drei Register, **Struktur** (Kostenstruktur mit Budgets), **Belege** und **Personalkosten**, mit gemeinsamer Kennzahlenzeile.
   - **Planung**: Register **Zeitplan**, **Aufgaben** und **Board**. Die Zahl neben «Planung» zeigt Aufgaben im Verzug.
-  - **Dokumente**: C&Q-Dokumente je System, Register **Matrix**, **Liste** und **Systeme**. Die Zahl neben «Dokumente» zeigt überfällige Dokumente.
+  - **Dokumente**: C&Q-Dokumente je System, Register **Matrix**, **Liste**, **Abweichungen** und **Systeme**. Die Zahl neben «Dokumente» zeigt überfällige Dokumente.
+  - **Risiken**: Risikoregister mit Register **Register** und **Matrix**. Die Zahl neben «Risiken» zeigt offene Risiken «hoch» oder mit fälliger Überprüfung.
   - **Protokoll**.
 - **Stammdaten**: Personen und Lieferanten (für alle Projekte).
 - Unten: **Einstellungen** (Register Allgemein, Vorlagen, Datenordner & Sicherung) und diese **Kurzanleitung**.
@@ -194,9 +195,54 @@ Status: Offen → In Bearbeitung → Zur Genehmigung → Geschlossen. Warnungen 
 
 Dokumenttypen, Soll-Regeln und Voraussetzungen kommen aus einer **Dokumentvorlage**. Eine eigene Vorlage mit Vorlagennummern und Rollen (Autor / Prüfer / Freigeber) als `vorlagen/dokumente-<name>.json` in den Datenordner legen und die App neu laden; dann unter **Dokumente → Systeme** wählen (nur solange das Projekt noch keine Dokumente hat). Firmenspezifische Vorlagen gehören nur in den eigenen Datenordner.
 
-## 9. Cockpit, Auswertung und Export
+## 9. Risiken
 
-- **Cockpit**: Kennzahlen des Projekts, nächste Meilensteine, überfällige Pendenzen, überfällige Dokumente, offene Abweichungen, Kostenverlauf je Monat (Rechnungen nach Belegdatum, Personalkosten nach Monat), kumuliertes Ist gegen Budget, Top-Lieferanten und offene/überfällige Rechnungen.
+Persönliches **Risikoregister** des Projekts (Termin, Technik, Lieferant, Ressourcen …). Es ersetzt nicht die GMP-Risikoanalyse zu einem System (die bleibt ein Dokument im Modul Dokumente) und hat **keine Kostenwirkung**.
+
+**Risiko** (oben rechts) öffnet das Formular: Nummer (Vorschlag R-01 …), Kategorie, Titel, Ursache, Auswirkung, Bewertung, Strategie (Vermeiden, Vermindern, Übertragen, Akzeptieren), Status (Offen, In Behandlung, Überwacht, Eingetreten, Geschlossen), Verantwortlich, nächste Überprüfung und optional ein Bezug zu einem System, Dokument oder einer Aufgabe.
+
+### Bewertung 3 × 3
+
+Kennzahl = Wahrscheinlichkeit × Auswirkung.
+
+| Stufe | Kennzahl |
+|---|---|
+| niedrig | 1–2 |
+| mittel | 3–4 |
+| hoch | 6–9 |
+
+- Wahrscheinlichkeit: 1 = unwahrscheinlich (< 10 %), 2 = möglich (10–50 %), 3 = wahrscheinlich (> 50 %).
+- Auswirkung: 1 = gering (Verzug < 1 Woche, kein Einfluss auf Qualität), 2 = mittel (Verzug 1–4 Wochen oder Nacharbeit), 3 = hoch (Verzug > 4 Wochen, Meilenstein gefährdet, GMP/HSE betroffen).
+- Es gibt nur eine Bewertung: Wirken Massnahmen, die Bewertung anpassen. Frühere Werte stehen im Protokoll.
+
+### Massnahmen
+
+Je Risiko eine Liste: Text, Verantwortlich (leer = wie Risiko), Fällig am, Häkchen = erledigt.
+
+- **Pendenz erzeugen** (nur bei gespeicherten Massnahmen) legt in der Planung eine Pendenz «R-01: …» mit Quelle «Risiko R-01» an.
+- Ist diese Pendenz in der Planung erledigt, bietet die Massnahme **erledigt (Planung) übernehmen** an.
+
+### Hinweise der App
+
+Warnungen gelten nach einem zweiten Klick auf Speichern als bestätigt:
+
+- Risiko «hoch» ohne Massnahme (ausser Strategie «Akzeptieren»).
+- «Geschlossen», obwohl noch Massnahmen offen sind.
+- Doppelte Nummer.
+
+Ohne Bestätigung sichtbar: **Überprüfung fällig** (Datum erreicht, nicht geschlossen) und **überfällige Massnahmen** in Rot.
+
+Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeigt, fragt die App nach und entfernt den Verweis (im Protokoll vermerkt).
+
+### Matrix und Cockpit
+
+- **Matrix**: Anzahl offener Risiken je Feld. Ein Klick auf ein Feld zeigt diese Risiken im Register (Filter oben wieder entfernen mit ×).
+- **Cockpit**: Karte «Top-Risiken» (die fünf offenen Risiken mit der höchsten Kennzahl) mit kleiner Matrix.
+- **Weitergeben**: Mail oder Teams-Chat mit vorbereitetem Text (wie bei Aufgaben).
+
+## 10. Cockpit, Auswertung und Export
+
+- **Cockpit**: Kennzahlen des Projekts, nächste Meilensteine, überfällige Pendenzen, überfällige Dokumente, offene Abweichungen, Top-Risiken, Kostenverlauf je Monat (Rechnungen nach Belegdatum, Personalkosten nach Monat), kumuliertes Ist gegen Budget, Top-Lieferanten und offene/überfällige Rechnungen.
   Liegen Elemente über Budget, weist ein Hinweis oben darauf hin.
   Im Diagramm zeigt die Maus oder die Pfeiltasten die Werte eines Monats. **Tabelle** zeigt dieselben Werte als Tabelle.
 - **Export**: Kostenstruktur, Belege, Personalkosten und Protokoll als **CSV** (Semikolon, UTF-8) oder **Excel**; **Alles als Excel** erzeugt eine Datei mit allen Blättern.
@@ -216,7 +262,7 @@ Dokumenttypen, Soll-Regeln und Voraussetzungen kommen aus einer **Dokumentvorlag
 Beträge werden standardmässig **netto** (exkl. MWST) verglichen; umschaltbar unter **Einstellungen → Allgemein**.
 Offene Rechnungen sind immer brutto (Zahlungssicht).
 
-## 10. Sicherung
+## 11. Sicherung
 
 - **Einstellungen → Datenordner & Sicherung**: **Export** speichert den ganzen Datenordner als ZIP-Datei.
 - **Import** stellt einen ZIP-Stand vollständig wieder her. Vorher legt die App eine Sicherung des aktuellen Stands in `.backup/` ab.
@@ -224,7 +270,7 @@ Offene Rechnungen sind immer brutto (Zahlungssicht).
 - Zusätzlich legt die App **einmal pro Tag und Datei** vor der ersten Änderung eine Kopie in `.backup/` ab (`<Datei>.<Datum>.bak`). Die letzten 30 Tageskopien bleiben erhalten.
 - Lange Listen (Belege, Protokoll) zeigen zuerst 200 Zeilen; **Weitere anzeigen** oder **Alle anzeigen** lädt den Rest.
 
-## 11. Wenn etwas nicht klappt
+## 12. Wenn etwas nicht klappt
 
 | Meldung | Vorgehen |
 |---|---|

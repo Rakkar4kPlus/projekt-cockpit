@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte';
   import DokStatus from './DokStatus.svelte';
   import { app, routeZuHash } from '../app.svelte';
+  import { risikoLoeschHinweis } from '../risiken';
   import type { ProjektDaten } from '../../storage/repository';
   import type { CqDokument, DokStatus as Status } from '../../domain/types';
   import { formatDatum, heuteIso, parseDatum, zeitstempel } from '../../domain/money';
@@ -202,7 +203,7 @@
       app.melde('fehler', l.grund!);
       return;
     }
-    if (!confirm(`Dokument «${d.nr || typ?.kurz || d.typ}» löschen?`)) return;
+    if (!confirm(`Dokument «${d.nr || typ?.kurz || d.typ}» löschen?${risikoLoeschHinweis(pd, 'dokument', d.id)}`)) return;
     const ok = await dokumentLoeschen(pd, d.id);
     if (ok) {
       app.dokUngespeichert = false;

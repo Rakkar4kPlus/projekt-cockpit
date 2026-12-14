@@ -19,6 +19,7 @@
   import ProtokollAnsicht from './views/Protokoll.svelte';
   import Planung from './views/Planung.svelte';
   import Dokumente from './views/Dokumente.svelte';
+  import Risiken from './views/Risiken.svelte';
   import { app } from './app.svelte';
   import { KRUME_PROJEKTE } from './navigation';
 
@@ -124,6 +125,8 @@
           <Planung {pd} tab={r.planTab} aufgabe={r.aufgabe} />
         {:else if r.ansicht === 'dokumente'}
           <Dokumente {pd} tab={r.dokTab} auswahl={r.auswahl} system={r.system} typ={r.typ} dok={r.dok} />
+        {:else if r.ansicht === 'risiken'}
+          <Risiken {pd} tab={r.risTab} auswahl={r.auswahl} />
         {:else if r.ansicht === 'protokoll'}
           {#key pd.ordner}<ProtokollAnsicht {pd} />{/key}
         {:else if r.ansicht === 'personal'}

@@ -7,6 +7,7 @@ import { artwechselFolgen, aufgabeDiff, aufgabeEntfernen, bereinige, vorgaengerV
 import { heuteIso, zeitstempel } from '../domain/money';
 import { aufgabeBezugEntfernen, dokumenteAnAufgabe, dokumentName, feldDiff } from '../domain/dokumente';
 import { abweichungenAnPendenz, pendenzBezugEntfernen } from '../domain/abweichungen';
+import { risikoLoeschHinweis, risikoLoeschSperre, risikoVerweiseEntfernen } from './risiken';
 
 export function kontext(pd: ProjektDaten, alle: readonly Aufgabe[] = pd.planung.aufgaben) {
   return { alle, personen: app.stand?.personen.personen ?? [], elemente: pd.projekt.elemente };
@@ -135,6 +136,11 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     app.melde('fehler', 'dokumente.json ist fehlerhaft – Aufgaben können erst nach der Korrektur gelöscht werden (Termine von Dokumenten könnten verloren gehen)');
     return false;
   }
+  const sperreRisiko = risikoLoeschSperre(pd);
+  if (sperreRisiko) {
+    app.melde('fehler', sperreRisiko);
+    return false;
+  }
   // D3: Löschschutz – Dokumente mit Termin aus dieser Aufgabe, Abweichungen mit dieser Pendenz
   const docs = dokumenteAnAufgabe(id, pd.cq);
   const abws = abweichungenAnPendenz(id, pd.cq);
@@ -143,8 +149,14 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     ...(docs.length ? [`\n\nTermin aus dieser Aufgabe bei ${docs.length} Dokument${docs.length === 1 ? '' : 'en'} (${docs.map((d) => dokumentName(d, v, pd.cq.systeme)).join(', ')}): der Bezug wird entfernt, das Datum bleibt als fester Termin.`] : []),
     ...(abws.length ? [`\n\nVerknüpft mit Abweichung ${abws.map((x) => x.nr).join(', ')}: der Verweis wird entfernt.`] : []),
   ].join('');
-  if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}${zusatzDok}`)) return false;
+  const zusatzRisiko = risikoLoeschHinweis(pd, 'aufgabe', id);
+  if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}${zusatzDok}${zusatzRisiko}`)) return false;
   const jetzt = zeitstempel();
+  // R2 RR6: Risiko-Verweise (Bezug, Pendenz einer Massnahme) zuerst entfernen
+  if (zusatzRisiko) {
+    if (!(await risikoVerweiseEntfernen(pd, 'aufgabe', id))) return false;
+    pd = app.stand?.projekte.find((p) => p.ordner === pd.ordner) ?? pd;
+  }
   if (docs.length || abws.length) {
     let cq = aufgabeBezugEntfernen(a, pd.cq, jetzt);
     cq = pendenzBezugEntfernen(id, cq, jetzt);

@@ -9,7 +9,7 @@ import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repo
 import type { ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
-import type { Aufgabe, Beleg, Config, CqDokumente, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import type { Aufgabe, Beleg, Config, CqDokumente, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Risiken, Vorlage } from '../domain/types';
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { heuteIso, zeitstempel } from '../domain/money';
@@ -371,6 +371,10 @@ class AppZustand {
     return (this.stand?.projekte ?? []).flatMap((p) => [
       ...p.cq.dokumente.map((d) => ({ projektNr: p.projekt.projektNr, nr: d.nr || d.typ, verantwortlich: d.verantwortlich })),
       ...p.cq.abweichungen.map((a) => ({ projektNr: p.projekt.projektNr, nr: a.nr, verantwortlich: a.verantwortlich })),
+      ...p.risiken.risiken.flatMap((r) => [
+        { projektNr: p.projekt.projektNr, nr: r.nr, verantwortlich: r.verantwortlich },
+        ...r.massnahmen.map((m) => ({ projektNr: p.projekt.projektNr, nr: `${r.nr} (Massnahme)`, verantwortlich: m.verantwortlich })),
+      ]),
     ]);
   }
 
@@ -511,6 +515,38 @@ class AppZustand {
     }
     const neuPd: ProjektDaten = { ...pd, cq };
     const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereCq(neuPd, { erzwingen }));
+    if (!ok) return false;
+    this.speichertGerade = true;
+    try {
+      await this.protokolliere(ordner, eintraege);
+    } finally {
+      this.speichertGerade = false;
+    }
+    this.ersetzeProjekt(neuPd);
+    if (erfolg) this.melde('ok', erfolg);
+    return true;
+  }
+
+  // ---------------------------------------------------------- Risiken (Modul 4)
+
+  /**
+   * Risikoregister eines Projekts schreiben: daten = vollständiger Stand nachher.
+   * Reihenfolge: risiken.json → Protokoll → UI-Zustand.
+   */
+  async risikenSchreiben(
+    ordner: string,
+    daten: Risiken,
+    eintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[],
+    erfolg?: string,
+  ): Promise<boolean> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    if (!pd || !this.repo || !this.stand) return false;
+    if (pd.risikenFehler) {
+      this.melde('fehler', 'risiken.json ist fehlerhaft – Risiken sind schreibgeschützt. Datei korrigieren und neu laden.');
+      return false;
+    }
+    const neuPd: ProjektDaten = { ...pd, risiken: daten };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereRisiken(neuPd, { erzwingen }));
     if (!ok) return false;
     this.speichertGerade = true;
     try {
@@ -698,7 +734,7 @@ class AppZustand {
         this.stand = { ...this.stand, lieferanten };
         await this.protokolliereStamm(neueLief.map((l) => ({ objekt: 'lieferant' as const, objektId: l.id, aktion: 'erstellt' as const, neu: { ...l } })));
       }
-      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal, t.planung, t.cq);
+      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal, t.planung, t.cq, t.risiken);
       this.stand = { ...this.stand!, projekte: [...this.stand!.projekte, pd] };
       this.zuletztGespeichert = new Date();
       await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);

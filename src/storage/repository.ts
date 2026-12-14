@@ -13,6 +13,7 @@ import { bereinigeFeiertage } from '../domain/feiertage';
 import { istPlanungVorlage, pruefePlanungVorlage, type PlanungVorlage } from '../domain/planungVorlage';
 import { bereinigeDokVorlage, istDokVorlage, type DokVorlage } from '../domain/dokumentVorlage';
 import { ladeCqDatei } from '../domain/dokumente';
+import { ladeRisikoDatei } from '../domain/risiken';
 import {
   STANDARD_CONFIG,
   type Belege,
@@ -24,6 +25,7 @@ import {
   type Planung,
   type Projekt,
   type Protokoll,
+  type Risiken,
   type ProtokollEintrag,
   type Vorlage,
 } from '../domain/types';
@@ -43,6 +45,8 @@ export const PFAD = {
   /** Modul 3: C&Q-Dokumente (nicht zu verwechseln mit dem PDF-Ordner dokumente/) */
   cq: (o: string) => `projekte/${o}/dokumente.json`,
   dokumente: (o: string) => `projekte/${o}/dokumente`,
+  /** Modul 4: Risikoregister */
+  risiken: (o: string) => `projekte/${o}/risiken.json`,
 } as const;
 
 export interface ProjektDaten {
@@ -58,6 +62,10 @@ export interface ProjektDaten {
   cq: CqDokumente;
   /** Strukturfehler in dokumente.json: Modul 3 ist dann schreibgeschützt (QA B3) */
   cqFehler?: string;
+  /** Risikoregister (Modul 4); leer, wenn Datei fehlt */
+  risiken: Risiken;
+  /** Strukturfehler in risiken.json: Modul 4 schreibgeschützt */
+  risikenFehler?: string;
 }
 
 export interface Gesamtstand {
@@ -151,6 +159,7 @@ export class Repository {
     projekte.sort((a, b) => a.projekt.projektNr.localeCompare(b.projekt.projektNr, 'de-CH', { numeric: true }));
     for (const p of projekte) {
       if (p.cqFehler) warnungen.push(`Projekt «${p.projekt.projektNr}»: dokumente.json fehlerhaft (${p.cqFehler}) – Dokumente nur lesbar, Rest geladen`);
+      if (p.risikenFehler) warnungen.push(`Projekt «${p.projekt.projektNr}»: risiken.json fehlerhaft (${p.risikenFehler}) – Risiken nur lesbar, Rest geladen`);
       const f = validiereStruktur(p.projekt.elemente);
       if (f.length) warnungen.push(`Projekt «${p.projekt.projektNr}»: ${f.join('; ')}`);
       const blaetter = new Set(p.projekt.elemente.filter((e) => !p.projekt.elemente.some((x) => x.parentId === e.id)).map((e) => e.id));
@@ -206,10 +215,24 @@ export class Repository {
         cqFehler = (e as Error).message;
       }
     }
-    return { ordner: o, projekt, belege, personal, planung, cq, ...(cqFehler ? { cqFehler } : {}) };
+    let risiken: Risiken = { schemaVersion: 1, risiken: [] };
+    let risikenFehler: string | undefined;
+    if (await this.ordner.existiert(PFAD.risiken(o))) {
+      // wie QA B3: Fehler sperren nur Modul 4
+      try {
+        const roh = await this.ordner.liesJson<unknown>(PFAD.risiken(o));
+        pruefeVersion(roh as { schemaVersion?: number }, PFAD.risiken(o));
+        const r = ladeRisikoDatei(roh);
+        risiken = r.daten;
+        if (r.fehler.length) risikenFehler = r.fehler.join('; ');
+      } catch (e) {
+        risikenFehler = (e as Error).message;
+      }
+    }
+    return { ordner: o, projekt, belege, personal, planung, cq, risiken, ...(cqFehler ? { cqFehler } : {}), ...(risikenFehler ? { risikenFehler } : {}) };
   }
 
-  async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten, planung?: Planung, cq?: CqDokumente): Promise<ProjektDaten> {
+  async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten, planung?: Planung, cq?: CqDokumente, risiken?: Risiken): Promise<ProjektDaten> {
     const o = ordnerName(projekt.projektNr);
     if (await this.ordner.ordnerExistiert(`${PFAD.projekte}/${o}`))
       throw new Error(`Ein Projekt mit der Nummer «${projekt.projektNr}» existiert bereits`);
@@ -223,8 +246,10 @@ export class Repository {
     if (planung) await this.ordner.schreibeJson(PFAD.planung(o), pl);
     const dk = cq ?? { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [] };
     if (cq) await this.ordner.schreibeJson(PFAD.cq(o), dk);
+    const rk = risiken ?? { schemaVersion: 1, risiken: [] };
+    if (risiken) await this.ordner.schreibeJson(PFAD.risiken(o), rk);
     await this.ordner.schreibeJson(PFAD.protokoll(o), { schemaVersion: 1, eintraege: [] } satisfies Protokoll);
-    return { ordner: o, projekt, belege: b, personal: pk, planung: pl, cq: dk };
+    return { ordner: o, projekt, belege: b, personal: pk, planung: pl, cq: dk, risiken: rk };
   }
 
   async speichereProjekt(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
@@ -245,6 +270,10 @@ export class Repository {
 
   async speichereCq(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
     await this.ordner.schreibeJson(PFAD.cq(pd.ordner), pd.cq, opts);
+  }
+
+  async speichereRisiken(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.risiken(pd.ordner), pd.risiken, opts);
   }
 
   async speicherePersonen(personen: Personen, opts: { erzwingen?: boolean } = {}): Promise<void> {
