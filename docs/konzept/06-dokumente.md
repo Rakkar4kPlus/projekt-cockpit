@@ -13,7 +13,7 @@ Abgrenzung: Das Modul ist ein **persönliches Steuerungswerkzeug**. Es ersetzt w
 | Systemliste | Systeme des Projekts mit Einstufung (direkt / nicht direkt, komplex / einfach, GAMP, Part 11) | D2 |
 | Dokumente & Matrix | Soll-Dokumente je System aus der Einstufung, Status, Revision, verantwortlich, Fälligkeit, Ablage-Verweis; Matrix System × Dokumenttyp | D2 |
 | Abweichungen | je Dokument / Prüfpunkt: Klasse Minor / Major / Kritisch, Status, Retest, Pendenz erzeugen | D3 |
-| Verknüpfungen | Fälligkeit aus Planung, Cockpit-Karten, Voraussetzungs-Hinweise | D3 |
+| Verknüpfungen | Fälligkeit aus Planung und Voraussetzungs-Hinweise (vorgezogen in D2); Löschschutz Planung, Cockpit-Karten | D3 |
 
 Nicht im Umfang: Dokumentinhalte, Prüfpunkte im Detail, Rückverfolgbarkeitsmatrix (URS ↔ Test), Unterschriften, Punchliste der Montage (siehe Kap. 8). Modul «Risiken» folgt separat (Kap. 8).
 

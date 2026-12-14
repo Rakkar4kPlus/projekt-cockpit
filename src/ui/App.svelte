@@ -18,6 +18,7 @@
   import Hilfe from './views/Hilfe.svelte';
   import ProtokollAnsicht from './views/Protokoll.svelte';
   import Planung from './views/Planung.svelte';
+  import Dokumente from './views/Dokumente.svelte';
   import { app } from './app.svelte';
   import { KRUME_PROJEKTE } from './navigation';
 
@@ -121,6 +122,8 @@
           <Cockpit {pd} />
         {:else if r.ansicht === 'planung'}
           <Planung {pd} tab={r.planTab} aufgabe={r.aufgabe} />
+        {:else if r.ansicht === 'dokumente'}
+          <Dokumente {pd} tab={r.dokTab} auswahl={r.auswahl} system={r.system} typ={r.typ} />
         {:else if r.ansicht === 'protokoll'}
           {#key pd.ordner}<ProtokollAnsicht {pd} />{/key}
         {:else if r.ansicht === 'personal'}
@@ -202,8 +205,11 @@
     gap: var(--sp-2);
     z-index: 200;
     max-width: 460px;
+    /* Behälter lässt Klicks durch (verdeckte Panel-Knöpfe); nur die Meldungen selbst sind klickbar */
+    pointer-events: none;
   }
   .meldung {
+    pointer-events: auto;
     display: flex;
     gap: var(--sp-2);
     align-items: flex-start;

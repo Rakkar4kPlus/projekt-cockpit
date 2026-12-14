@@ -18,6 +18,11 @@ describe('Routing K1', () => {
       ['#/p/I.1/planung/aufgaben/a-p01', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'aufgaben', aufgabe: 'a-p01' }],
       ['#/p/I.1/planung/aufgaben/neu', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'aufgaben', aufgabe: 'neu' }],
       ['#/p/I.1/protokoll', { seite: 'projekt', ordner: 'I.1', ansicht: 'protokoll' }],
+      ['#/p/I.1/dokumente', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente' }],
+      ['#/p/I.1/dokumente/liste', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'liste' }],
+      ['#/p/I.1/dokumente/matrix/d1', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'matrix', auswahl: 'd1' }],
+      ['#/p/I.1/dokumente/systeme/s1', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'systeme', auswahl: 's1' }],
+      ['#/p/I.1/dokumente/matrix/neu?system=s1&typ=oq', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'matrix', auswahl: 'neu', system: 's1', typ: 'oq' }],
       ['#/einstellungen', { seite: 'einstellungen', tab: 'allgemein' }],
       ['#/einstellungen/vorlagen', { seite: 'einstellungen', tab: 'vorlagen' }],
       ['#/einstellungen/datenordner', { seite: 'einstellungen', tab: 'datenordner' }],
@@ -39,6 +44,8 @@ describe('Routing K1', () => {
       ['#/p/I.1/personal/2026-11', '#/p/I.1/kosten/personal/2026-11'],
       ['#/irgendwas', '#/projekte'],
       ['#/p/I.1/planung/xyz/a1', '#/p/I.1/planung'],
+      ['#/p/I.1/dokumente/xyz/d1', '#/p/I.1/dokumente'],
+      ['#/p/I.1/dokumente/liste/d1?system=s1', '#/p/I.1/dokumente/liste/d1'],
     ];
     for (const [h, ziel] of alt) expect(routeZuHash(parseHash(h)), h).toBe(ziel);
   });

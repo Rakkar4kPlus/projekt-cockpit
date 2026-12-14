@@ -11,10 +11,12 @@ import { STANDARD_VORLAGE, ordnerName } from '../domain/vorlage';
 import { zeitstempel } from '../domain/money';
 import { bereinigeFeiertage } from '../domain/feiertage';
 import { istPlanungVorlage, pruefePlanungVorlage, type PlanungVorlage } from '../domain/planungVorlage';
+import { bereinigeDokVorlage, istDokVorlage, type DokVorlage } from '../domain/dokumentVorlage';
 import {
   STANDARD_CONFIG,
   type Belege,
   type Config,
+  type CqDokumente,
   type Lieferanten,
   type Personalkosten,
   type Personen,
@@ -37,6 +39,8 @@ export const PFAD = {
   protokoll: (o: string) => `projekte/${o}/protokoll.json`,
   personal: (o: string) => `projekte/${o}/personalkosten.json`,
   planung: (o: string) => `projekte/${o}/planung.json`,
+  /** Modul 3: C&Q-Dokumente (nicht zu verwechseln mit dem PDF-Ordner dokumente/) */
+  cq: (o: string) => `projekte/${o}/dokumente.json`,
   dokumente: (o: string) => `projekte/${o}/dokumente`,
 } as const;
 
@@ -49,6 +53,8 @@ export interface ProjektDaten {
   personal: Personalkosten;
   /** Planung (Modul 2); leer, wenn Datei fehlt */
   planung: Planung;
+  /** C&Q-Dokumente (Modul 3); leer, wenn Datei fehlt */
+  cq: CqDokumente;
 }
 
 export interface Gesamtstand {
@@ -58,6 +64,8 @@ export interface Gesamtstand {
   vorlagen: Vorlage[];
   /** eigene Planungsvorlagen (vorlagen/planung-*.json, typ = planung) */
   planungVorlagen: PlanungVorlage[];
+  /** eigene Dokumentvorlagen (vorlagen/dokumente-*.json, typ = dokumente; nur lokal, T1) */
+  dokVorlagen: DokVorlage[];
   projekte: ProjektDaten[];
   warnungen: string[];
 }
@@ -103,10 +111,17 @@ export class Repository {
 
     const vorlagen: Vorlage[] = [];
     const planungVorlagen: PlanungVorlage[] = [];
+    const dokVorlagen: DokVorlage[] = [];
     for (const name of await this.ordner.dateien(PFAD.vorlagen)) {
       if (!name.endsWith('.json')) continue;
       try {
         const v = await this.ordner.liesJson<Vorlage | PlanungVorlage>(`${PFAD.vorlagen}/${name}`);
+        if (istDokVorlage(v)) {
+          const r = bereinigeDokVorlage(v);
+          if (r.fehler.length) warnungen.push(`Dokumentvorlage «${name}»: ${r.fehler.join('; ')}${r.fatal ? '' : ' – Rest geladen'}`);
+          if (r.vorlage && !r.fatal) dokVorlagen.push(r.vorlage);
+          continue;
+        }
         pruefeVersion(v, name);
         if (istPlanungVorlage(v)) {
           const f = pruefePlanungVorlage(v);
@@ -149,7 +164,7 @@ export class Repository {
       const falsch = p.personal.buchungen.filter((b) => !blaetter.has(b.elementId));
       if (falsch.length) warnungen.push(`Projekt «${p.projekt.projektNr}»: ${falsch.length} Personalkosten-Buchung(en) auf Summen- oder unbekannten Elementen – werden nicht gezählt`);
     }
-    return { config, lieferanten, personen, vorlagen, planungVorlagen, projekte, warnungen };
+    return { config, lieferanten, personen, vorlagen, planungVorlagen, dokVorlagen, projekte, warnungen };
   }
 
   async ladeProjekt(o: string): Promise<ProjektDaten> {
@@ -173,10 +188,18 @@ export class Repository {
       pruefeVersion(planung, PFAD.planung(o));
       if (!Array.isArray(planung.aufgaben)) throw new Error(`«${PFAD.planung(o)}»: Feld «aufgaben» fehlt`);
     }
-    return { ordner: o, projekt, belege, personal, planung };
+    let cq: CqDokumente = { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [] };
+    if (await this.ordner.existiert(PFAD.cq(o))) {
+      const roh = await this.ordner.liesJson<Partial<CqDokumente>>(PFAD.cq(o));
+      pruefeVersion(roh, PFAD.cq(o));
+      for (const k of ['systeme', 'dokumente', 'abweichungen'] as const)
+        if (roh[k] !== undefined && !Array.isArray(roh[k])) throw new Error(`«${PFAD.cq(o)}»: Feld «${k}» ist keine Liste`);
+      cq = { ...roh, schemaVersion: 1, systeme: roh.systeme ?? [], dokumente: roh.dokumente ?? [], abweichungen: roh.abweichungen ?? [] };
+    }
+    return { ordner: o, projekt, belege, personal, planung, cq };
   }
 
-  async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten, planung?: Planung): Promise<ProjektDaten> {
+  async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten, planung?: Planung, cq?: CqDokumente): Promise<ProjektDaten> {
     const o = ordnerName(projekt.projektNr);
     if (await this.ordner.ordnerExistiert(`${PFAD.projekte}/${o}`))
       throw new Error(`Ein Projekt mit der Nummer «${projekt.projektNr}» existiert bereits`);
@@ -188,8 +211,10 @@ export class Repository {
     await this.ordner.schreibeJson(PFAD.personal(o), pk);
     const pl = planung ?? { schemaVersion: 1, aufgaben: [] };
     if (planung) await this.ordner.schreibeJson(PFAD.planung(o), pl);
+    const dk = cq ?? { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [] };
+    if (cq) await this.ordner.schreibeJson(PFAD.cq(o), dk);
     await this.ordner.schreibeJson(PFAD.protokoll(o), { schemaVersion: 1, eintraege: [] } satisfies Protokoll);
-    return { ordner: o, projekt, belege: b, personal: pk, planung: pl };
+    return { ordner: o, projekt, belege: b, personal: pk, planung: pl, cq: dk };
   }
 
   async speichereProjekt(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
@@ -206,6 +231,10 @@ export class Repository {
 
   async speicherePlanung(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
     await this.ordner.schreibeJson(PFAD.planung(pd.ordner), pd.planung, opts);
+  }
+
+  async speichereCq(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.cq(pd.ordner), pd.cq, opts);
   }
 
   async speicherePersonen(personen: Personen, opts: { erzwingen?: boolean } = {}): Promise<void> {

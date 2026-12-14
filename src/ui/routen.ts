@@ -2,7 +2,8 @@
 
 export type EinstellungenTab = 'allgemein' | 'vorlagen' | 'datenordner';
 export type PlanungTab = 'zeitplan' | 'aufgaben' | 'board';
-export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung';
+export type DokTab = 'matrix' | 'liste' | 'systeme';
+export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung' | 'dokumente';
 
 /** K1: «uebersicht» = Projektliste (#/projekte); Ansicht baum/belege/personal = Register im Bereich «Kosten». */
 export type Route =
@@ -26,6 +27,13 @@ export type Route =
       planTab?: PlanungTab;
       /** planung: gewählte Aufgabe (Detail-Panel) oder «neu» */
       aufgabe?: string;
+      /** dokumente: Register (ohne = Matrix) */
+      dokTab?: DokTab;
+      /** dokumente: gewähltes Dokument (matrix/liste) bzw. System (systeme) oder «neu» */
+      auswahl?: string;
+      /** dokumente/…/neu: Vorbelegung System (Id oder «projekt») und Typ */
+      system?: string;
+      typ?: string;
     };
 
 /** Liest einen Hash; alte Adressen (Phase 1–4: #/uebersicht, #/vorlagen, #/p/x/baum|belege|personal) werden umgedeutet. */
@@ -81,6 +89,21 @@ export function parseHash(h: string): Route {
           const tab = t[3] === 'zeitplan' || t[3] === 'aufgaben' || t[3] === 'board' ? t[3] : undefined;
           return { seite: 'projekt', ordner: o, ansicht: 'planung', ...(tab ? { planTab: tab } : {}), ...(tab && t[4] ? { aufgabe: t[4] } : {}) };
         }
+        case 'dokumente': {
+          const tab = t[3] === 'matrix' || t[3] === 'liste' || t[3] === 'systeme' ? t[3] : undefined;
+          const a = tab ? t[4] || undefined : undefined;
+          const sy = q.get('system');
+          const ty = q.get('typ');
+          return {
+            seite: 'projekt',
+            ordner: o,
+            ansicht: 'dokumente',
+            ...(tab ? { dokTab: tab } : {}),
+            ...(a ? { auswahl: a } : {}),
+            ...(a === 'neu' && sy ? { system: sy } : {}),
+            ...(a === 'neu' && ty ? { typ: ty } : {}),
+          };
+        }
         case 'protokoll':
           return p(o, t[2]);
         default:
@@ -113,6 +136,14 @@ export function routeZuHash(r: Route): string {
           return `${basis}/kosten/personal${r.monat ? '/' + e(r.monat) : ''}`;
         case 'planung':
           return `${basis}/planung${r.planTab ? '/' + r.planTab + (r.aufgabe ? '/' + e(r.aufgabe) : '') : ''}`;
+        case 'dokumente': {
+          if (!r.dokTab) return `${basis}/dokumente`;
+          const q = new URLSearchParams();
+          if (r.auswahl === 'neu' && r.system) q.set('system', r.system);
+          if (r.auswahl === 'neu' && r.typ) q.set('typ', r.typ);
+          const qs = q.toString();
+          return `${basis}/dokumente/${r.dokTab}${r.auswahl ? '/' + e(r.auswahl) : ''}${qs ? '?' + qs : ''}`;
+        }
         default:
           return `${basis}/${r.ansicht}`;
       }

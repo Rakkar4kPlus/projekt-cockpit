@@ -9,12 +9,13 @@ import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repo
 import type { ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
-import type { Aufgabe, Beleg, Config, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
+import type { Aufgabe, Beleg, Config, CqDokumente, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Vorlage } from '../domain/types';
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { heuteIso, zeitstempel } from '../domain/money';
 import { setzeFeiertage } from '../domain/feiertage';
 import { EINGEBAUTE_PLANUNGSVORLAGEN, type PlanungVorlage } from '../domain/planungVorlage';
+import { EINGEBAUTE_DOKVORLAGEN, STANDARD_DOKVORLAGE, VORLAGE_CQ_STANDARD, type DokVorlage } from '../domain/dokumentVorlage';
 import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
 import { parseHash, routeZuHash, type Route } from './routen';
 
@@ -73,6 +74,8 @@ class AppZustand {
   fokusSchnellPlanung = $state(false);
   /** Aufgaben-Panel hat ungespeicherte Änderungen (Rückfrage vor Verlassen, QA P2 B1/B2) */
   planungUngespeichert = $state(false);
+  /** Modul 3: Detail-Panel (Dokument/System) mit ungespeicherten Änderungen */
+  dokUngespeichert = $state(false);
   /** Neues Aufgaben-Panel soll den Fokus auf seinen Kopf setzen (QA P2 B7) */
   fokusAufgabeKopf = false;
   private handle: FileSystemDirectoryHandle | null = null;
@@ -480,6 +483,47 @@ class AppZustand {
     return true;
   }
 
+  // ---------------------------------------------------------- Dokumente (Modul 3)
+
+  /**
+   * C&Q-Dokumente eines Projekts schreiben: cq = vollständiger Stand nachher.
+   * Reihenfolge: dokumente.json → Protokoll → UI-Zustand.
+   */
+  async cqSchreiben(
+    ordner: string,
+    cq: CqDokumente,
+    eintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[],
+    erfolg?: string,
+  ): Promise<boolean> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    if (!pd || !this.repo || !this.stand) return false;
+    const neuPd: ProjektDaten = { ...pd, cq };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereCq(neuPd, { erzwingen }));
+    if (!ok) return false;
+    this.speichertGerade = true;
+    try {
+      await this.protokolliere(ordner, eintraege);
+    } finally {
+      this.speichertGerade = false;
+    }
+    this.ersetzeProjekt(neuPd);
+    if (erfolg) this.melde('ok', erfolg);
+    return true;
+  }
+
+  /** Dokumentvorlagen: eingebaute + eigene aus vorlagen/ (gleicher Name ersetzt die eingebaute). */
+  dokVorlagen(): DokVorlage[] {
+    const eigene = this.stand?.dokVorlagen ?? [];
+    const namen = new Set(eigene.map((v) => v.name));
+    return [...EINGEBAUTE_DOKVORLAGEN.filter((v) => !namen.has(v.name)), ...eigene];
+  }
+
+  /** Vorlage eines Projekts (fehlt die gewählte, gilt die Standardvorlage). */
+  dokVorlageFuer(pd: ProjektDaten): DokVorlage {
+    const name = pd.cq.vorlage ?? STANDARD_DOKVORLAGE;
+    return this.dokVorlagen().find((v) => v.name === name) ?? VORLAGE_CQ_STANDARD;
+  }
+
   // ---------------------------------------------------------- Belege
 
   /** Alle Belege aller Projekte (für die projektübergreifende Duplikatprüfung). */
@@ -642,7 +686,7 @@ class AppZustand {
         this.stand = { ...this.stand, lieferanten };
         await this.protokolliereStamm(neueLief.map((l) => ({ objekt: 'lieferant' as const, objektId: l.id, aktion: 'erstellt' as const, neu: { ...l } })));
       }
-      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal, t.planung);
+      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal, t.planung, t.cq);
       this.stand = { ...this.stand!, projekte: [...this.stand!.projekte, pd] };
       this.zuletztGespeichert = new Date();
       await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);

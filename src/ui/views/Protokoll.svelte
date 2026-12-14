@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dokumentName } from '../../domain/dokumente';
   // Änderungsprotokoll (nur lesen): Projekt-Protokoll und globales Stammdaten-Protokoll (H1). Neueste zuerst.
   import { projektPfad } from '../navigation';
   import Seitenkopf from '../components/Seitenkopf.svelte';
@@ -28,6 +29,9 @@
     person: 'Person',
     lieferant: 'Lieferant',
     aufgabe: 'Aufgabe',
+    system: 'System',
+    dokument: 'Dokument',
+    abweichung: 'Abweichung',
   };
   const AKTION_TEXT: Record<string, string> = {
     erstellt: 'erstellt',
@@ -84,6 +88,24 @@
         const a = pd.planung.aufgaben.find((x) => x.id === e.objektId);
         if (a) return { text: `${a.nr} ${a.titel}`, href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'planung', planTab: 'aufgaben', aufgabe: a.id }) };
         const alt = (e.alt ?? e.neu) as { nr?: string; titel?: string } | undefined;
+        return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
+      }
+      case 'system': {
+        const s = pd.cq.systeme.find((x) => x.id === e.objektId);
+        if (s) return { text: `${s.nr} ${s.name}`, href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'dokumente', dokTab: 'systeme', auswahl: s.id }) };
+        const alt = (e.alt ?? e.neu) as { nr?: string; name?: string } | undefined;
+        return { text: alt?.nr ? `${alt.nr} ${alt.name ?? ''}` : e.objektId };
+      }
+      case 'dokument': {
+        const d = pd.cq.dokumente.find((x) => x.id === e.objektId);
+        const v = app.dokVorlageFuer(pd);
+        if (d) return { text: dokumentName(d, v, pd.cq.systeme), href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'dokumente', dokTab: 'liste', auswahl: d.id }) };
+        const alt = (e.alt ?? e.neu) as { nr?: string; typ?: string } | undefined;
+        return { text: alt?.nr || alt?.typ || e.objektId };
+      }
+      case 'abweichung': {
+        const a = pd.cq.abweichungen.find((x) => x.id === e.objektId);
+        const alt = (a ?? e.alt ?? e.neu) as { nr?: string; titel?: string } | undefined;
         return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
       }
       default:

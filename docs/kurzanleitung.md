@@ -17,7 +17,8 @@ Links in der Seitenleiste:
 - Unter dem gewählten Projekt:
   - **Cockpit**: Kennzahlen, nächste Meilensteine, überfällige Pendenzen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
   - **Kosten**: drei Register, **Struktur** (Kostenstruktur mit Budgets), **Belege** und **Personalkosten**, mit gemeinsamer Kennzahlenzeile.
-  - **Planung**: Register **Zeitplan** (folgt), **Aufgaben** und **Board**. Die Zahl neben «Planung» zeigt Aufgaben im Verzug.
+  - **Planung**: Register **Zeitplan**, **Aufgaben** und **Board**. Die Zahl neben «Planung» zeigt Aufgaben im Verzug.
+  - **Dokumente**: C&Q-Dokumente je System, Register **Matrix**, **Liste** und **Systeme**. Die Zahl neben «Dokumente» zeigt überfällige Dokumente.
   - **Protokoll**.
 - **Stammdaten**: Personen und Lieferanten (für alle Projekte).
 - Unten: **Einstellungen** (Register Allgemein, Vorlagen, Datenordner & Sicherung) und diese **Kurzanleitung**.
@@ -136,7 +137,46 @@ Im Detail-Panel einer Aufgabe unter **Weitergeben**:
 Im Zeitplan exportiert **Kalender (.ics) …** alle Meilensteine (wahlweise Vorgänge und Pendenzen) in eine Datei. In der Aufgabenliste erscheint bei gewählter Person der Knopf **Offene (n) per Mail an …** mit der Liste ihrer offenen Aufgaben.
 Kostendaten (Beträge, Belege) werden nie in Mails oder Kalendereinträge übernommen. Sehr lange Texte werden gekürzt (Grenze von Outlook).
 
-## 8. Cockpit, Auswertung und Export
+## 8. Dokumente (C&Q)
+
+Das Modul führt **Status, Termine und Abweichungen** der C&Q-Dokumente. Es ist kein GMP-System: Die gültigen Dokumente und Unterschriften bleiben im Firmensystem; hier stehen nur Nummer, Revision, Status, Termin und ein Verweis (Link oder Pfad).
+
+### Systeme
+
+Unter **Dokumente → Systeme** die Systeme des Projekts erfassen: System-ID, Name und die Einstufung aus der SIA (**direkt / nicht direkt**, **komplex / einfach (COTS)**), dazu GAMP-Kategorie und Part 11. Aus der Einstufung ergeben sich die **Soll-Dokumente**:
+
+| Einstufung | Soll-Dokumente (Vorlage «C&Q Standard») |
+|---|---|
+| komplex · direkt | URS, QRA, DQ, FAT, SAT, IOC, IQ, OQ, PQ, QRA Stufe II, QR |
+| komplex · nicht direkt | URS, SAT, IOC, Inbetriebnahmebericht |
+| einfach · direkt | COTS URS/RA/DQ, COTS Testprotokoll, PQ, COTS Report |
+| einfach · nicht direkt | COTS URS/RA/DQ, COTS Testprotokoll, COTS Report |
+| Projekt (projektweit) | C&Q-Plan, SIA, Summary Report |
+
+### Matrix
+
+Zeilen = Projekt und Systeme, Spalten = Dokumenttypen. Eine Zelle zeigt Status und Revision. **fehlt** (gestrichelt) heisst: Soll, aber noch nicht angelegt; ein Klick legt das Dokument an. **fehlende anlegen** am Zeilenende legt alle fehlenden Soll-Dokumente der Zeile als Entwurf an. Rot = überfällig, «2 Abw.» = offene Abweichungen, ⚠ = Voraussetzung fehlt. Rechts der Fortschritt (erledigt / Soll).
+
+### Status
+
+| Ablauf | Status |
+|---|---|
+| Dokument (Plan, SIA, URS, QRA, DQ, Berichte) | Entwurf → In Prüfung → Freigegeben |
+| Protokoll (FAT, SAT, IOC, IQ, OQ, PQ, COTS-Test) | Entwurf → Vorgenehmigung → Freigegeben → In Ausführung → Nachgenehmigung → Abgeschlossen |
+
+Dazu **Entfällt** (mit Begründung, z. B. PQ nicht nötig) und **Neue Revision** (Revision +1, zurück auf Entwurf). Jeder Wechsel kommt in den Verlauf und ins Protokoll.
+
+Die App **warnt** (einmal bestätigen, keine Sperre), wenn ein Wechsel Stufen überspringt, wenn ein Protokoll mit offenen Abweichungen abgeschlossen wird oder wenn eine **Voraussetzung** fehlt (z. B. OQ erst nach abgeschlossener IQ und IOC, FAT erst nach freigegebener DQ).
+
+### Termin
+
+Im Dokument entweder ein eigenes **Fällig am** setzen oder einen **Termin aus Planung** wählen: Dann folgt die Fälligkeit dem Vorgang bzw. Meilenstein, auch wenn er verschoben wird.
+
+### Eigene Vorlage (z. B. nach Firmen-SOP)
+
+Dokumenttypen, Soll-Regeln und Voraussetzungen kommen aus einer **Dokumentvorlage**. Eine eigene Vorlage mit Vorlagennummern und Rollen (Autor / Prüfer / Freigeber) als `vorlagen/dokumente-<name>.json` in den Datenordner legen und die App neu laden; dann unter **Dokumente → Systeme** wählen (nur solange das Projekt noch keine Dokumente hat). Firmenspezifische Vorlagen gehören nur in den eigenen Datenordner.
+
+## 9. Cockpit, Auswertung und Export
 
 - **Cockpit**: Kennzahlen des Projekts, Kostenverlauf je Monat (Rechnungen nach Belegdatum, Personalkosten nach Monat), kumuliertes Ist gegen Budget, Top-Lieferanten und offene/überfällige Rechnungen.
   Liegen Elemente über Budget, weist ein Hinweis oben darauf hin.
@@ -158,7 +198,7 @@ Kostendaten (Beträge, Belege) werden nie in Mails oder Kalendereinträge übern
 Beträge werden standardmässig **netto** (exkl. MWST) verglichen; umschaltbar unter **Einstellungen → Allgemein**.
 Offene Rechnungen sind immer brutto (Zahlungssicht).
 
-## 9. Sicherung
+## 10. Sicherung
 
 - **Einstellungen → Datenordner & Sicherung**: **Export** speichert den ganzen Datenordner als ZIP-Datei.
 - **Import** stellt einen ZIP-Stand vollständig wieder her. Vorher legt die App eine Sicherung des aktuellen Stands in `.backup/` ab.
@@ -166,7 +206,7 @@ Offene Rechnungen sind immer brutto (Zahlungssicht).
 - Zusätzlich legt die App **einmal pro Tag und Datei** vor der ersten Änderung eine Kopie in `.backup/` ab (`<Datei>.<Datum>.bak`). Die letzten 30 Tageskopien bleiben erhalten.
 - Lange Listen (Belege, Protokoll) zeigen zuerst 200 Zeilen; **Weitere anzeigen** oder **Alle anzeigen** lädt den Rest.
 
-## 10. Wenn etwas nicht klappt
+## 11. Wenn etwas nicht klappt
 
 | Meldung | Vorgehen |
 |---|---|

@@ -7,7 +7,7 @@ import { elementAendern } from '../domain/struktur';
 import { STANDARD_VORLAGE, projektAusVorlage } from '../domain/vorlage';
 import { buchungFuer } from '../domain/personal';
 import { plusAT, plusTage } from '../domain/planung';
-import type { Aufgabe, Beleg, BelegTyp, Belege, Lieferant, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
+import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
 
 export const TEST_PROJEKT_NR = 'I.12578';
 
@@ -36,7 +36,7 @@ const PERSONEN: Person[] = [
   { id: 'p-test', name: 'Test Lukas', kuerzel: 'LT', rolle: 'Projektleitung', email: 'l.test@example.com', sollstundenMonat: 18_200, stundensaetze: [{ abMonat: '2026-01', satzRp: 14_000 }], aktiv: false },
 ].map((p) => ({ ...p, testdaten: true }));
 
-export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten; personen: Personen; personal: Personalkosten; planung: Planung } {
+export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten; personen: Personen; personal: Personalkosten; planung: Planung; cq: CqDokumente } {
   let n = 0;
   const idGen = () => `test-${(++n).toString().padStart(4, '0')}`;
   let projekt = projektAusVorlage(
@@ -117,6 +117,7 @@ export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; beleg
     personen: { schemaVersion: 1, personen: PERSONEN },
     personal: { schemaVersion: 1, buchungen },
     planung: { schemaVersion: 1, aufgaben: testPlanung(ts, heuteIso(jetzt), id) },
+    cq: testDokumente(ts, heuteIso(jetzt), id),
   };
 }
 
@@ -159,4 +160,69 @@ function testPlanung(ts: string, heute: string, el: (suffix: string) => string):
     x('p06', { nr: 'P-06', titel: 'Schulung Bedienpersonal planen', art: 'pendenz', faelligAm: K(35), verantwortlich: 'p-beispiel', elementId: el('.01.789.12'), quelle: sitzung2 }),
     x('p07', { nr: 'P-07', titel: 'Risikoanalyse aktualisieren', art: 'pendenz', faelligAm: K(-14), status: 'erledigt', erledigtAm: K(-14), verantwortlich: 'p-beispiel', quelle: `Sitzung ${ch(K(-22))}` }),
   ];
+}
+
+/**
+ * Fiktive C&Q-Dokumente (Modul 3), relativ zum Anlagetag datiert: drei Systeme (komplex·direkt, einfach·direkt,
+ * komplex·nicht direkt), Dokumente in allen Stufen, ein überfälliges, eine fehlende Voraussetzung, Abweichungen.
+ */
+function testDokumente(ts: string, heute: string, el: (suffix: string) => string): CqDokumente {
+  const K = (n: number) => plusTage(heute, n);
+  const s = (id: string, f: Omit<CqSystem, 'id' | 'erstellt' | 'geaendert'>): CqSystem => ({ id: `s-${id}`, ...f, erstellt: ts, geaendert: ts, testdaten: true });
+  const systeme: CqSystem[] = [
+    s('r201', { nr: 'R-201', name: 'Reaktor 200 L (fiktiv)', impact: 'direkt', komplexitaet: 'komplex', gamp: '4', part11: true, elementId: el('.01.699.01'), sort: 10 }),
+    s('p301', { nr: 'P-301', name: 'Dosierpumpe (fiktiv)', impact: 'direkt', komplexitaet: 'einfach', gamp: '3', sort: 20 }),
+    s('k401', { nr: 'K-401', name: 'Kältemaschine (fiktiv)', impact: 'nichtDirekt', komplexitaet: 'komplex', sort: 30 }),
+  ];
+  const d = (
+    id: string,
+    systemId: string | null,
+    typ: string,
+    nr: string,
+    stufen: [DokStatus, number][],
+    f: Partial<CqDokument> = {},
+  ): CqDokument => {
+    const verlauf = stufen.map(([status, tag]) => ({ status, datum: K(tag), revision: f.revision ?? '01' }));
+    return {
+      id: `d-${id}`,
+      systemId: systemId ? `s-${systemId}` : null,
+      typ,
+      nr,
+      revision: '01',
+      status: stufen[stufen.length - 1]![0],
+      verlauf,
+      erstellt: ts,
+      geaendert: ts,
+      testdaten: true,
+      ...f,
+    };
+  };
+  const dokumente: CqDokument[] = [
+    d('plan', null, 'plan', 'CQP-0001', [['entwurf', -60], ['inPruefung', -50], ['freigegeben', -45]], { verantwortlich: 'p-beispiel', ablage: 'https://dms.example.invalid/CQP-0001' }),
+    d('sia', null, 'sia', 'SIA-0001', [['entwurf', -55], ['inPruefung', -40], ['freigegeben', -38]], { verantwortlich: 'p-beispiel' }),
+    d('urs', 'r201', 'urs', 'URS-R201', [['entwurf', -50], ['inPruefung', -35], ['freigegeben', -30]], { revision: '02', verantwortlich: 'p-muster' }),
+    d('qra', 'r201', 'qra', 'QRA-R201', [['entwurf', -30], ['inPruefung', -22], ['freigegeben', -20]], { verantwortlich: 'p-beispiel' }),
+    d('dq', 'r201', 'dq', 'DQ-R201', [['entwurf', -20], ['inPruefung', -10], ['freigegeben', -6]], { verantwortlich: 'p-muster' }),
+    d('fat', 'r201', 'fat', 'FAT-R201', [['entwurf', -8], ['inPruefung', -3]], { verantwortlich: 'p-muster', aufgabeId: 'a-13', notiz: 'Vorgenehmigung durch Lieferant ausstehend.' }),
+    d('iq', 'r201', 'iq', 'IQ-R201', [['entwurf', -2]], { verantwortlich: 'p-beispiel', aufgabeId: 'a-31' }),
+    d('pq', 'r201', 'pq', '', [['entfaellt', -20]], { entfaelltGrund: 'OQ deckt den Routinebetrieb ab (fiktive Begründung)', verantwortlich: 'p-beispiel' }),
+    d('curs', 'p301', 'cotsUrs', 'COTS-P301', [['entwurf', -25], ['inPruefung', -18], ['freigegeben', -15]], { verantwortlich: 'p-beispiel' }),
+    d('ctest', 'p301', 'cotsTest', 'CT-P301', [['entwurf', -12], ['inPruefung', -9], ['freigegeben', -7], ['inAusfuehrung', -4]], { verantwortlich: 'p-muster', faelligAm: K(5) }),
+    d('kurs', 'k401', 'urs', 'URS-K401', [['entwurf', -15], ['inPruefung', -5]], { verantwortlich: 'p-muster', faelligAm: K(-4) }),
+    d('ksat', 'k401', 'sat', 'SAT-K401', [['entwurf', -6], ['inPruefung', -4], ['freigegeben', -2], ['inAusfuehrung', -1]], { verantwortlich: 'p-muster', faelligAm: K(10), notiz: 'Start ohne freigegebene URS (fiktiv) – Voraussetzung prüfen.' }),
+  ];
+  const a = (id: string, f: Omit<Abweichung, 'id' | 'erstellt' | 'geaendert' | 'retest'> & { retest?: boolean }): Abweichung => ({
+    id: `abw-${id}`,
+    retest: f.klasse === 'major',
+    erstellt: ts,
+    geaendert: ts,
+    testdaten: true,
+    ...f,
+  });
+  const abweichungen: Abweichung[] = [
+    a('1', { nr: 'ABW-001', dokumentId: 'd-ctest', pruefpunkt: 'PP 4.2', titel: 'Förderrate ausserhalb Toleranz (fiktiv)', klasse: 'major', status: 'inBearbeitung', verantwortlich: 'p-muster', faelligAm: K(3), erfasstAm: K(-3), retestErledigtAm: null }),
+    a('2', { nr: 'ABW-002', dokumentId: 'd-ctest', pruefpunkt: 'PP 2.1', titel: 'Zertifikat mit falscher Instrumentennummer referenziert (fiktiv)', klasse: 'minor', status: 'offen', verantwortlich: 'p-beispiel', faelligAm: K(-1), erfasstAm: K(-4) }),
+    a('3', { nr: 'ABW-003', dokumentId: 'd-dq', titel: 'Werkstoffnachweis nachgereicht (fiktiv)', klasse: 'minor', status: 'geschlossen', verantwortlich: 'p-muster', erfasstAm: K(-12), geschlossenAm: K(-7) }),
+  ];
+  return { schemaVersion: 1, vorlage: 'cq-standard', systeme, dokumente, abweichungen };
 }

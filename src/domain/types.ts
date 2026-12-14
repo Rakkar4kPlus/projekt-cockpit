@@ -229,7 +229,109 @@ export interface Planung {
   aufgaben: Aufgabe[];
 }
 
-export type ProtokollObjekt = 'beleg' | 'element' | 'budget' | 'projekt' | 'personalkosten' | 'person' | 'lieferant' | 'aufgabe';
+// ---------------------------------------------------------------- Modul 3 «Dokumente» (06-dokumente.md)
+
+export type SystemImpact = 'direkt' | 'nichtDirekt';
+export type SystemKomplexitaet = 'komplex' | 'einfach';
+
+export interface CqSystem {
+  id: string;
+  /** System-ID, eindeutig im Projekt (z. B. R-201) */
+  nr: string;
+  name: string;
+  impact: SystemImpact;
+  komplexitaet: SystemKomplexitaet;
+  gamp?: '1' | '3' | '4' | '5';
+  part11?: boolean;
+  elementId?: string;
+  sort?: number;
+  notiz?: string;
+  erstellt: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
+export type DokAblauf = 'dokument' | 'protokoll';
+export type DokStatus = 'entwurf' | 'inPruefung' | 'freigegeben' | 'inAusfuehrung' | 'nachgenehmigung' | 'abgeschlossen' | 'entfaellt';
+
+export interface DokVerlauf {
+  status: DokStatus;
+  datum: string;
+  revision: string;
+}
+
+export interface CqDokument {
+  id: string;
+  /** null = projektweit */
+  systemId: string | null;
+  /** Schlüssel des Dokumenttyps aus der Vorlage */
+  typ: string;
+  nr: string;
+  titel?: string;
+  revision: string;
+  status: DokStatus;
+  /** Pflicht bei status = entfaellt */
+  entfaelltGrund?: string;
+  verantwortlich?: string;
+  /** Fälligkeit aus der Planung (Vorgang-Ende / Meilenstein-Datum / Pendenz fällig am) */
+  aufgabeId?: string;
+  /** nur ohne aufgabeId */
+  faelligAm?: string;
+  /** Verweis (Pfad/Link), keine Kopie */
+  ablage?: string;
+  verlauf: DokVerlauf[];
+  notiz?: string;
+  erstellt: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
+export type AbwKlasse = 'minor' | 'major' | 'kritisch';
+export type AbwStatus = 'offen' | 'inBearbeitung' | 'zurGenehmigung' | 'geschlossen';
+
+export interface Abweichung {
+  id: string;
+  nr: string;
+  dokumentId: string;
+  pruefpunkt?: string;
+  titel: string;
+  klasse: AbwKlasse;
+  status: AbwStatus;
+  retest: boolean;
+  retestErledigtAm?: string | null;
+  qualityRecord?: string;
+  verantwortlich?: string;
+  faelligAm?: string;
+  pendenzId?: string;
+  erfasstAm: string;
+  geschlossenAm?: string | null;
+  notiz?: string;
+  erstellt: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
+export interface CqDokumente {
+  schemaVersion: 1;
+  /** Name der Dokumentvorlage (Standard: cq-standard) */
+  vorlage?: string;
+  systeme: CqSystem[];
+  dokumente: CqDokument[];
+  abweichungen: Abweichung[];
+}
+
+export type ProtokollObjekt =
+  | 'beleg'
+  | 'element'
+  | 'budget'
+  | 'projekt'
+  | 'personalkosten'
+  | 'person'
+  | 'lieferant'
+  | 'aufgabe'
+  | 'system'
+  | 'dokument'
+  | 'abweichung';
 export type ProtokollAktion =
   | 'erstellt'
   | 'geaendert'
