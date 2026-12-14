@@ -17,7 +17,7 @@ I.12578 Budget 197'450.00 · offeriert 156'550.00 · Obligo 81'300.00 · Ist 75'
 
 ## 1. Anmutung
 
-- **Kopfzeile** über volle Breite im Kneat-Stil: dunkelblau, links Home + Projektauswahl (Dropdown), Titel mittig, rechts Suche + Kürzel-Badge.
+- **Kopfzeile** über volle Breite (dunkel): dunkelblau, links Home + Projektauswahl (Dropdown), Titel mittig, rechts Suche + Kürzel-Badge.
 - **Seitenleiste** im 3D-Druck-Cockpit-Stil: Navy, Gruppen in Versalien, Zähler-Badges, geplante Module ausgegraut mit Pille «geplant», Fusszeile mit Speicherstatus und Datenordner.
 - **Inhalt** hellgrau, weisse Karten mit 1-px-Rahmen, keine Verläufe/Effekte, ein Schatten nur für schwebende Elemente (Detail-Panel, Menüs).
 
