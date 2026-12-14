@@ -140,3 +140,5 @@ npm run lint
 | 11.12.2026 | R1: Feiertage Basel-Landschaft als Standard [ANNAHME: ohne Berchtoldstag]; bestehende Daten ohne Hinweis; Anrede «Hallo <Vorname>» i.O.; P4 abgenommen, Modul 2 abgeschlossen, Version 1.2.0 | Nils |
 | 11.12.2026 | R2: MS Graph Stufe 2 vorerst nicht (IT-Freigabe nötig); SAP/CN41N-Schnittstelle nur vorbereiten, aktuell nicht realistisch | Nils |
 | 14.12.2026 | S1: Nächstes Modul = 3 «Dokumente»; S2: Typen/Status nach Firmen-SOP C&Q (SOP selbst nicht im Repo; firmenspezifische Angaben nur als lokale Vorlage); S3: Matrix System × Dokumenttyp; S4: Abweichungen zu Tests/Dokumenten im Modul; S5: Modul «Risiken» später, 3×3, ohne Kostenwirkung | Nils |
+| 14.12.2026 | T1: lokale Vorlage nach Firmen-SOP (ausserhalb Repo) i.O.; T2: Warnung statt Sperre – kein GMP-System, Ziel Abweichungen verfolgen; T3: einfach·nicht direkt = COTS URS/RA/DQ, Testprotokoll, COTS Report; T4: Punchliste später (sinnvoll); T5: Textskizzen reichen; Konzept D1 freigegeben | Nils |
+| 14.12.2026 | T6 (vorgemerkt): Dashboard über alle Projekte – Kosten, Verzug, im Soll ja/nein | Nils |

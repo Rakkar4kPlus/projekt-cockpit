@@ -1,6 +1,6 @@
 # Modul 3 «Dokumente» – Konzept (D1)
 
-Stand: 14.12.2026 · Status: Entwurf zur Freigabe · Entscheide: S1–S5
+Stand: 14.12.2026 · Status: freigegeben · Entscheide: S1–S5, T1–T5
 
 Grundlage: Firmen-SOP C&Q (Planung, Prüfung, Dokumentation) von Nils. Die SOP liegt **nicht** im Repo. Übernommen wird nur die allgemeine Fachlogik (Ablauf nach Systemeinstufung, Status, Abweichungsklassen). Firmenname, SOP- und Vorlagennummern, Werkzeugnamen und die Freigabematrix stehen nur in einer **lokalen Vorlage** im Datenordner (siehe Kap. 6).
 
@@ -92,11 +92,11 @@ Jeder Dokumenttyp hat einen von zwei Abläufen (aus der Vorlage):
 | **Dokument** | Entwurf → In Prüfung → Freigegeben | C&Q-Plan, SIA, URS, QRA, DQ, Berichte, Freigabe |
 | **Protokoll** | Entwurf → In Prüfung (Vorgenehmigung) → Freigegeben → In Ausführung → Nachgenehmigung → Abgeschlossen | FAT, SAT, IOC, IQ, OQ, PQ, COTS-Protokoll |
 
-Dazu für beide: **Entfällt** (mit Begründung, z. B. «PQ entfällt – OQ deckt Routinebetrieb ab») und **Neue Revision** (setzt auf Entwurf zurück, Revision +1, Verlauf bleibt).
+Hinweis (T2): Kein GMP-System – Ziel ist das Verfolgen von Status und Abweichungen. Dazu für beide: **Entfällt** (mit Begründung, z. B. «PQ entfällt – OQ deckt Routinebetrieb ab») und **Neue Revision** (setzt auf Entwurf zurück, Revision +1, Verlauf bleibt).
 
 Regeln:
-- **R1** Statuswechsel frei wählbar; ein Sprung über Stufen → Warnung mit Bestätigung (G1) [ANNAHME].
-- **R2** Protokoll → «Abgeschlossen» bzw. Bericht → «Freigegeben» mit offenen Abweichungen am Dokument → Warnung mit Bestätigung (SOP: keine offenen Abweichungen). Keine Sperre, da das Firmensystem führt [ANNAHME].
+- **R1** Statuswechsel frei wählbar; ein Sprung über Stufen → Warnung mit Bestätigung (G1, T2).
+- **R2** Protokoll → «Abgeschlossen» bzw. Bericht → «Freigegeben» mit offenen Abweichungen am Dokument → Warnung mit Bestätigung (SOP: keine offenen Abweichungen). Keine Sperre (T2).
 - **R3** Voraussetzungen aus der Vorlage (z. B. «IQ erst nach IOC Nachgenehmigung», «OQ erst nach IQ abgeschlossen», «FAT erst nach DQ freigegeben») erscheinen als **Hinweis** am Dokument und in der Matrix (Symbol ⚠ + Text), sobald das Dokument auf «In Ausführung» steht oder dorthin wechselt und die Voraussetzung fehlt.
 - **R4** Verzug: Fälligkeit überschritten und Status nicht Ziel-Status (Freigegeben bzw. Abgeschlossen, oder Entfällt) → «überfällig n Tage» (Kalendertage wie N5).
 - **R5** Fälligkeit: mit `aufgabeId` = Ende des Vorgangs bzw. Datum des Meilensteins (folgt Verschiebungen automatisch); sonst `faelligAm`.
@@ -109,8 +109,8 @@ Die **Soll-Dokumente** je System ergeben sich aus der Einstufung (Regeln in der 
 |---|---|
 | komplex · direkt | URS, QRA, DQ, FAT, SAT, IOC, IQ, OQ, PQ, QRA Stufe II, Qualifizierungsbericht |
 | komplex · nicht direkt | URS, SAT, IOC, Inbetriebnahmebericht |
-| einfach · direkt | COTS URS/RA/DQ, COTS C&Q-Protokoll, PQ, COTS Freigabe |
-| einfach · nicht direkt | COTS URS, COTS C&Q-Protokoll, COTS Freigabe [ANNAHME] |
+| einfach · direkt | COTS URS/RA/DQ, COTS Testprotokoll, PQ, COTS Report |
+| einfach · nicht direkt | COTS URS/RA/DQ, COTS Testprotokoll, COTS Report (T3) |
 | projektweit (Zeile «Projekt») | C&Q-(Master-)Plan, SIA, Summary Report |
 
 Matrix: Zeilen = «Projekt» + Systeme, Spalten = Dokumenttypen (nur die im Projekt vorkommenden). Zelle:
@@ -165,7 +165,7 @@ Matrix                                     [Filter: System ▾ Status ▾ Person
 Projekt     ✔ Frg  ✔ Frg  ·      ·      ·      ·      ·      ·      ·      ·      ·     ·     2/3
 R-201 Reak  ·      ·      ✔ Frg  ✔ Frg  ✔ Frg  ✔ Abg  ✔ Abg  ✔ Abg  ◐ Ausf ○ Entw  ┆fehlt┆ ┆fehlt┆ 6/11
             ·      ·      ·      ·      ·      ·      ·      ·      2 Abw  ⚠             
-P-301 Pumpe ·      ·      COTS URS/RA/DQ ✔   COTS Prot ◐   PQ n/a   COTS Frg ┆fehlt┆            2/3
+P-301 Pumpe ·      ·      COTS URS/RA/DQ ✔   COTS Test ◐   PQ n/a   COTS Rep ┆fehlt┆            2/4
 ```
 
 Detail-Panel Dokument: Typ, System, Nr., Revision, Status (Knöpfe nächster Schritt), verantwortlich, Fälligkeit (Planung-Verknüpfung oder Datum), Ablage-Link (öffnet in neuem Fenster), Rollen aus Vorlage (nur Anzeige), Voraussetzungen ✔/⚠, Abweichungen (Liste + «Neue Abweichung»), Verlauf.
@@ -175,7 +175,8 @@ Cockpit: Karten **«Dokumente überfällig»** und **«Offene Abweichungen (Majo
 ## 8. Später (nicht im Umfang)
 
 - **Modul «Risiken»** (Entscheid S5): Projektrisiko-Register, Bewertung **3 × 3** (Wahrscheinlichkeit × Auswirkung), Ampel, Massnahmen als Aufgaben, **ohne Kostenwirkung**. Eigenes Konzept nach Modul 3.
-- Punchliste Montage/Vor-Inbetriebnahme (Kritikalität Sicherheit / C&Q-kritisch / unkritisch).
+- Punchliste Montage/Vor-Inbetriebnahme (Kritikalität Sicherheit / C&Q-kritisch / unkritisch) – aktuell nicht, als sinnvoll vorgemerkt (T4).
+- **Projektübersicht über alle Projekte** (Dashboard): Kosten (Budget / Obligo / Ist / Ampel), Terminverzug, «im Soll» je Projekt – eigenes Modul, vorgemerkt.
 - Requalifizierung / periodische Überprüfung (Termine je System), Rückverfolgbarkeitsmatrix.
 
 ## 9. Testfälle (erwartete Ergebnisse)
@@ -183,7 +184,7 @@ Cockpit: Karten **«Dokumente überfällig»** und **«Offene Abweichungen (Majo
 | Nr | Gegeben | Aktion | Erwartet |
 |---|---|---|---|
 | DK-01 | System R-201 komplex · direkt, keine Dokumente | Matrix öffnen | 11 Zellen «fehlt», Fortschritt 0/11 |
-| DK-02 | System einfach · direkt | Matrix | Soll: COTS URS/RA/DQ, COTS Protokoll, PQ, COTS Freigabe; URS/IQ/OQ leer |
+| DK-02 | System einfach · direkt | Matrix | Soll: COTS URS/RA/DQ, COTS Testprotokoll, PQ, COTS Report; URS/IQ/OQ leer |
 | DK-03 | PQ R-201 «Entfällt» ohne Begründung | Speichern | Fehler «Begründung nötig» |
 | DK-04 | PQ R-201 «Entfällt» mit Begründung | Matrix | Zelle «n/a», Fortschritt zählt PQ als erledigt: Nenner 11, Zähler +1 |
 | DK-05 | IQ Status Freigegeben, IOC Status In Ausführung | IQ → In Ausführung | Hinweis ⚠ «Voraussetzung: IOC Nachgenehmigung/abgeschlossen fehlt»; Speichern möglich |
