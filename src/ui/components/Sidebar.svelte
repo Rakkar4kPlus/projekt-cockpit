@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Seitenleiste (K1/K2): Projekte → Projektblock (Cockpit, Kosten, Planung, Protokoll); Stammdaten; Einstellungen unten.
+  // Seitenleiste (K1/K2): Projekte (Übersicht, Alle Projekte) → Projektblock (Cockpit, Kosten, Planung, Protokoll); Stammdaten; Einstellungen unten.
   import Icon from './Icon.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
   import { vorMinuten } from '../format';
@@ -78,6 +78,7 @@
 
   <div class="gruppe">PROJEKTE</div>
   <ul>
+    {@render punkt({ text: 'Übersicht', icon: 'gauge', route: { seite: 'gesamt' }, aktiv: r.seite === 'gesamt' })}
     {@render punkt({ text: 'Alle Projekte', icon: 'grid', route: { seite: 'uebersicht' }, aktiv: r.seite === 'uebersicht', badge: projekte.length })}
     {#each sichtbar as pd (pd.ordner)}
       {@const offen = pd.ordner === gewaehlt?.ordner}

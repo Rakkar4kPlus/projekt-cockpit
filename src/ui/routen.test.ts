@@ -5,6 +5,7 @@ describe('Routing K1', () => {
   it('RT-01 neue Adressen hin und zurück', () => {
     const faelle: [string, Route][] = [
       ['#/projekte', { seite: 'uebersicht' }],
+      ['#/uebersicht-projekte', { seite: 'gesamt' }],
       ['#/p/I.1/cockpit', { seite: 'projekt', ordner: 'I.1', ansicht: 'cockpit' }],
       ['#/p/I.1/kosten', { seite: 'projekt', ordner: 'I.1', ansicht: 'baum' }],
       ['#/p/I.1/kosten/e7', { seite: 'projekt', ordner: 'I.1', ansicht: 'baum', element: 'e7' }],

@@ -9,6 +9,8 @@ export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'proto
 /** K1: «uebersicht» = Projektliste (#/projekte); Ansicht baum/belege/personal = Register im Bereich «Kosten». */
 export type Route =
   | { seite: 'uebersicht' }
+  /** Modul 5 (08-uebersicht.md, F4): Lage aller Projekte */
+  | { seite: 'gesamt' }
   | { seite: 'einstellungen'; tab?: EinstellungenTab }
   | { seite: 'hilfe' }
   | { seite: 'lieferanten' }
@@ -72,6 +74,8 @@ export function parseHash(h: string): Route {
       return { seite: 'einstellungen', tab: 'vorlagen' };
     case 'hilfe':
       return { seite: 'hilfe' };
+    case 'uebersicht-projekte':
+      return { seite: 'gesamt' };
     case 'lieferanten':
       return { seite: 'lieferanten' };
     case 'personen':
@@ -132,6 +136,8 @@ export function routeZuHash(r: Route): string {
   switch (r.seite) {
     case 'uebersicht':
       return '#/projekte';
+    case 'gesamt':
+      return '#/uebersicht-projekte';
     case 'projekt': {
       const basis = `#/p/${e(r.ordner)}`;
       switch (r.ansicht) {

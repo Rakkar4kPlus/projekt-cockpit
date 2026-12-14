@@ -13,6 +13,7 @@ Die App läuft im Browser; **alle Daten bleiben in einem Ordner auf Ihrem Gerät
 
 Links in der Seitenleiste:
 
+- **Projekte → Übersicht**: Lage aller Projekte auf einer Seite: Ampeln Kosten, Termine, Dokumente, Risiken und «im Soll» ja/nein, dazu Listen über alle Projekte (siehe Kap. 10).
 - **Projekte → Alle Projekte**: Liste aller Projekte mit Budget, Obligo, Ist, Rest und Ausschöpfung, ab zwei Projekten mit Totalzeile. Ein Klick auf ein Projekt öffnet sein **Cockpit**.
 - Unter dem gewählten Projekt:
   - **Cockpit**: Kennzahlen, nächste Meilensteine, überfällige Pendenzen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
@@ -247,6 +248,24 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
   Im Diagramm zeigt die Maus oder die Pfeiltasten die Werte eines Monats. **Tabelle** zeigt dieselben Werte als Tabelle.
 - **Export**: Kostenstruktur, Belege, Personalkosten und Protokoll als **CSV** (Semikolon, UTF-8) oder **Excel**; **Alles als Excel** erzeugt eine Datei mit allen Blättern.
 - **Protokoll**: alle Änderungen an Buchungen dieses Projekts, und unter «Stammdaten» die Änderungen an Personen und Lieferanten. Nur lesen.
+
+### Übersicht über alle Projekte
+
+**Projekte → Übersicht** zeigt, welche Projekte im Soll sind und wo es brennt. Die Seite ändert keine Daten.
+
+| Bereich | orange (Achtung) | rot (kritisch) |
+|---|---|---|
+| Kosten | Ausschöpfung 80–100 % | Ausschöpfung > 100 % oder ein Element über Budget |
+| Termine | Pendenz überfällig oder Meilenstein gefährdet | Vorgang oder Meilenstein im Verzug |
+| Dokumente | Dokument überfällig oder Abweichung Major überfällig | Abweichung Kritisch offen |
+| Risiken | Überprüfung fällig | Risiko «hoch» offen |
+
+- **im Soll** = kein Bereich rot. Bei «nein» stehen die Gründe darunter.
+- Grauer Kreis = nichts zu bewerten (kein Budget, keine Planung, keine Dokumente, keine Risiken); zählt als im Soll.
+- Ein Klick auf eine Ampel öffnet das passende Modul des Projekts.
+- Oben: Anzahl Projekte und davon im Soll, Budget, Ist und Rest, überfällige Pendenzen, gefährdete Meilensteine, Risiken «hoch».
+- Filter: **abgeschlossene zeigen** (Standard aus; die Totalzeile zählt nur die angezeigten Projekte) und **nur nicht im Soll**.
+- Darunter drei Listen über alle Projekte: **nächste Meilensteine (30 Tage)**, **überfällige Aufgaben und Dokumente** (am längsten überfällig zuerst) und **Risiken «hoch»**. Mit **Verantwortlich** lassen sie sich auf eine Person einschränken.
 
 ### Kennzahlen
 

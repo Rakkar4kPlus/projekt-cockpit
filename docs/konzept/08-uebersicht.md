@@ -1,6 +1,6 @@
 # Modul 5 «Übersicht über alle Projekte» – Konzept (Ü1)
 
-Stand: 14.12.2026 · Status: Entwurf, Freigabe offen · Grundlage: T6 (Dashboard über alle Projekte – Kosten, Verzug, im Soll ja/nein), Z3
+Stand: 14.12.2026 · Status: Ü1 freigegeben (AA1), Umsetzung Ü2 · Grundlage: T6 (Dashboard über alle Projekte – Kosten, Verzug, im Soll ja/nein), Z3
 
 Ziel: auf **einer** Seite sehen, welche Projekte im Soll sind und wo es brennt – ohne jedes Cockpit einzeln zu öffnen. Nur Auswertung: Es werden keine Daten geändert und keine neuen Dateien angelegt.
 
@@ -13,13 +13,13 @@ Ziel: auf **einer** Seite sehen, welche Projekte im Soll sind und wo es brennt �
 | Listen über alle Projekte | nächste Meilensteine (30 Tage), überfällige Pendenzen und Dokumente, offene Risiken «hoch» – je Zeile mit Projekt und Link | Ü2 |
 | Filter | abgeschlossene Projekte aus-/einblenden, «nur nicht im Soll», Verantwortlich (für die Listen) | Ü2 |
 
-Ort [ANNAHME, F4]: Die bestehende Seite **Projekte → Alle Projekte** wird zur Übersicht ausgebaut (kein zusätzlicher Menüpunkt). «Neues Projekt» und «Testprojekt laden» bleiben dort.
+Ort (F4): **eigene Seite «Übersicht»** in der Seitenleiste unter «Projekte» (Adresse `#/uebersicht-projekte`). «Alle Projekte» bleibt als Liste mit «Neues Projekt» und «Testprojekt laden».
 
-Nicht im Umfang: Basisplan/Soll-Termine speichern (Baseline), Prognose Endkosten, Export dieser Seite (kommt bei Bedarf), Vergleich über die Zeit.
+Nicht im Umfang: Vergleich Kosten gegen Fortschritt (F1: nicht nötig), Basisplan/Soll-Termine speichern (Baseline), Prognose Endkosten, Export dieser Seite (kommt bei Bedarf), Vergleich über die Zeit.
 
 ## 2. Datenbasis
 
-Alles wird aus den geladenen Projektdateien berechnet (projekt.json, belege.json, personalkosten.json, planung.json, dokumente.json, risiken.json). Neue reine Funktion `src/domain/uebersicht.ts` (ohne Browser-APIs, voll getestet):
+Umsetzung Ü2: `src/domain/uebersicht.ts` (Bereich je Ampel mit Text, Gründen und den roten Gründen; Ampel zusätzlich «neutral» = nichts zu bewerten und «fehler» = Datei fehlerhaft). Alles wird aus den geladenen Projektdateien berechnet (projekt.json, belege.json, personalkosten.json, planung.json, dokumente.json, risiken.json). Neue reine Funktion `src/domain/uebersicht.ts` (ohne Browser-APIs, voll getestet):
 
 ```ts
 interface ProjektLage {
@@ -33,7 +33,7 @@ interface ProjektLage {
 }
 ```
 
-## 3. Regeln «im Soll» (Vorschlag, F1–F3)
+## 3. Regeln «im Soll» (F1–F3 entschieden)
 
 Ampel = grün / orange / rot. **Farbe nie allein**: immer mit Symbol und Text (z. B. «⚠ 2 im Verzug»).
 
@@ -45,7 +45,7 @@ Ampel = grün / orange / rot. **Farbe nie allein**: immer mit Symbol und Text (z
 | **Risiken** | kein Risiko «hoch» | Überprüfung fällig | Risiko «hoch» offen |
 
 - Kosten-Grenzen = die bestehende Ampel aus den Einstellungen (80 % / 100 %), keine neue Einstellung.
-- **«im Soll» = Kosten und Termine nicht rot** [ANNAHME, F3]. Dokumente und Risiken werden angezeigt, zählen aber nicht für «im Soll».
+- **«im Soll» = kein Bereich rot** (F3): Kosten, Termine, Dokumente (kritische Abweichung offen) und Risiken («hoch» offen) zählen alle.
 - Projekte ohne Budget (0 CHF, z. B. frisch angelegte SAP-Projekte): Kosten «–» (grau, «kein Budget»), zählen als im Soll.
 - Abgeschlossene Projekte (Status Abgeschlossen) standardmässig ausgeblendet, Totalzeile nur über die sichtbaren.
 - Neben der Ampel stehen die **Gründe** als Text; ein Klick springt in das passende Modul des Projekts (Kosten, Planung, Dokumente, Risiken).
@@ -53,7 +53,7 @@ Ampel = grün / orange / rot. **Farbe nie allein**: immer mit Symbol und Text (z
 ## 4. Bildschirm (Textskizze, T5)
 
 ```
-Projekte                                                [Testprojekt laden] [+ Neues Projekt]
+Übersicht
 ┌ 3 Projekte · 2 im Soll ┐┌ Budget 1'204'000 ┐┌ Ist 312'400 · Rest 640'100 ┐┌ ⚠ 4 Pendenzen überfällig ┐┌ ⚠ 1 Meilenstein gefährdet ┐┌ 2 Risiken hoch ┐
 Filter: □ abgeschlossene zeigen  □ nur nicht im Soll
 
@@ -72,16 +72,16 @@ Nächste Meilensteine (30 Tage)       Überfällig (Pendenzen, Dokumente)       
 
 | Schritt | Inhalt | Abschluss |
 |---|---|---|
-| Ü1 | dieses Konzept, Fragen F1–F5 | STOPP |
-| Ü2 | `uebersicht.ts` + Tests, Seite «Alle Projekte» ausbauen, Kopfkennzahlen, drei Listen, Filter, Kurzanleitung | qa-reviewer → STOPP |
+| Ü1 | dieses Konzept, Fragen F1–F5 | freigegeben (AA1) |
+| Ü2 | `uebersicht.ts` + Tests, neue Seite «Übersicht», Kopfkennzahlen, drei Listen, Filter, Kurzanleitung | qa-reviewer → STOPP |
 
-## 6. Offene Fragen
+## 6. Entscheide (AA1)
 
-- **F1 Kosten**: «im Soll» nur über die Ausschöpfungs-Ampel (Obligo + Ist gegen Budget, wie heute) – oder zusätzlich gegen den **Fortschritt** der Planung (z. B. 70 % ausgeschöpft bei 40 % Fortschritt = Warnung)?
-- **F2 Termine**: Regeln wie Kap. 3 (rot = Vorgang/Meilenstein im Verzug, orange = Pendenz überfällig oder Meilenstein gefährdet) – passt das? Ein gespeicherter **Basisplan** (Soll-Termine zum Vergleich) wäre ein eigener späterer Schritt.
-- **F3 «im Soll»**: nur Kosten und Termine – oder sollen auch Dokumente (kritische Abweichung) und Risiken («hoch») «im Soll = nein» auslösen?
-- **F4 Ort**: bestehende Seite «Alle Projekte» ausbauen (Vorschlag) – oder eigene Seite «Übersicht» zusätzlich?
-- **F5 Listen**: die drei Listen (Meilensteine 30 Tage, Überfälliges, Risiken hoch) über alle Projekte – gewünscht, und reicht «30 Tage»?
+- **F1** Kosten nur über die Ausschöpfungs-Ampel, kein Vergleich mit dem Fortschritt.
+- **F2** Termin-Regeln wie Kap. 3 i.O.; Basisplan später.
+- **F3** «im Soll» = kein Bereich rot (auch Dokumente und Risiken zählen).
+- **F4** eigene Seite «Übersicht».
+- **F5** drei Listen über alle Projekte, Meilensteine 30 Tage.
 
 ## 7. Testfälle (erwartete Ergebnisse)
 
@@ -94,8 +94,8 @@ Nächste Meilensteine (30 Tage)       Überfällig (Pendenzen, Dokumente)       
 | UE-05 | Vorgang Ende gestern, nicht erledigt | Termine rot, Grund «1 Vorgang im Verzug», im Soll nein |
 | UE-06 | nur Pendenz überfällig | Termine orange, im Soll ja |
 | UE-07 | Meilenstein gefährdet (Vorgänger im Verzug) | Termine rot (Vorgänger) und Grund «Meilenstein gefährdet» |
-| UE-08 | Abweichung Kritisch offen | Dokumente rot, im Soll unverändert (F3) |
-| UE-09 | Risiko 3×3 offen | Risiken rot «1 hoch», im Soll unverändert (F3) |
+| UE-08 | Abweichung Kritisch offen | Dokumente rot, im Soll nein (F3) |
+| UE-09 | Risiko 3×3 offen | Risiken rot «1 hoch», im Soll nein (F3) |
 | UE-10 | 3 Projekte, eines abgeschlossen | Standard: 2 Zeilen, Total über 2; «abgeschlossene zeigen» → 3 |
 | UE-11 | Meilensteine in 5, 25, 40 Tagen | Liste zeigt 5 und 25, sortiert nach Datum |
 | UE-12 | Projekt mit fehlerhafter dokumente.json | Dokumente «Datei fehlerhaft», Rest normal |

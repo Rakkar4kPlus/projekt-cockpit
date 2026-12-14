@@ -6,6 +6,7 @@
   import Icon from './components/Icon.svelte';
   import Start from './views/Start.svelte';
   import Uebersicht from './views/Uebersicht.svelte';
+  import Gesamtuebersicht from './views/Gesamtuebersicht.svelte';
   import Strukturbaum from './views/Strukturbaum.svelte';
   import Einstellungen from './views/Einstellungen.svelte';
   import Lieferanten from './views/Lieferanten.svelte';
@@ -104,6 +105,8 @@
     <main id="inhalt" class="inhalt" tabindex="-1">
       {#if r.seite === 'uebersicht'}
         <Uebersicht />
+      {:else if r.seite === 'gesamt'}
+        <Gesamtuebersicht />
       {:else if r.seite === 'einstellungen'}
         <Einstellungen tab={r.tab ?? 'allgemein'} />
       {:else if r.seite === 'hilfe'}
