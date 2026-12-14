@@ -366,6 +366,14 @@ class AppZustand {
     return (this.stand?.projekte ?? []).flatMap((p) => p.planung.aufgaben.map((aufgabe) => ({ projektNr: p.projekt.projektNr, aufgabe })));
   }
 
+  /** Dokumente und Abweichungen aller Projekte (Löschschutz Personen, QA D3 B9). */
+  alleCqVerweise(): { projektNr: string; nr: string; verantwortlich?: string }[] {
+    return (this.stand?.projekte ?? []).flatMap((p) => [
+      ...p.cq.dokumente.map((d) => ({ projektNr: p.projekt.projektNr, nr: d.nr || d.typ, verantwortlich: d.verantwortlich })),
+      ...p.cq.abweichungen.map((a) => ({ projektNr: p.projekt.projektNr, nr: a.nr, verantwortlich: a.verantwortlich })),
+    ]);
+  }
+
   alleBuchungen(): { projektNr: string; buchung: Personalbuchung }[] {
     return (this.stand?.projekte ?? []).flatMap((p) => p.personal.buchungen.map((buchung) => ({ projektNr: p.projekt.projektNr, buchung })));
   }
@@ -415,7 +423,7 @@ class AppZustand {
     const nichtGeladen = this.stand.warnungen.filter((w) => w.includes('nicht geladen'));
     const sperre = nichtGeladen.length
       ? `Löschen gesperrt: ${nichtGeladen.length} Projekt(e) konnten nicht geladen werden – Buchungen nicht prüfbar. Person stattdessen deaktivieren.`
-      : pruefePersonLoeschen(id, this.alleBuchungen(), this.alleAufgaben());
+      : pruefePersonLoeschen(id, this.alleBuchungen(), this.alleAufgaben(), this.alleCqVerweise());
     if (sperre) {
       this.melde('fehler', sperre);
       return false;

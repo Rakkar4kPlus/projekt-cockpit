@@ -243,7 +243,7 @@
   </div>
 
   {#if a && verzug > 0}
-    <div class="banner banner-fehler ban" role="status"><Icon name="alert" /><div><strong>überfällig {verzug} Tage</strong> (fällig {formatDatum(a.faelligAm)})</div></div>
+    <div class="banner banner-fehler ban" role="status"><Icon name="alert" /><div><strong>überfällig {verzug} {verzug === 1 ? 'Tag' : 'Tage'}</strong> (fällig {formatDatum(a.faelligAm)})</div></div>
   {/if}
 
   {#if neu || a}
@@ -310,7 +310,7 @@
             {#if a.status === 'geschlossen' && pendenz.status !== 'erledigt'}<p class="warntext">⚠ Abweichung geschlossen, Pendenz {pendenz.nr} noch nicht erledigt.</p>{/if}
           {:else}
             {#if a.pendenzId}<p class="hinweis">Die verknüpfte Pendenz wurde gelöscht.</p>{/if}
-            <div><button type="button" class="btn btn-sm" disabled={laeuft} onclick={pendenzAnlegen}><Icon name="plus" size={13} /> Pendenz erzeugen</button></div>
+            <div><button type="button" class="btn btn-sm" disabled={laeuft || !!pd.cqFehler} onclick={pendenzAnlegen}><Icon name="plus" size={13} /> Pendenz erzeugen</button></div>
             <p class="hinweis">Legt in der Planung eine Pendenz «{a.nr}: …» mit Verantwortlichem, Fälligkeit und Quelle an.</p>
           {/if}
         </section>

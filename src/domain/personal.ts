@@ -117,6 +117,8 @@ export function pruefePersonLoeschen(
   personId: string,
   alle: readonly { projektNr: string; buchung: Personalbuchung }[],
   aufgaben: readonly { projektNr: string; aufgabe: Pick<Aufgabe, 'nr' | 'verantwortlich'> }[] = [],
+  /** Modul 3: Dokumente und Abweichungen mit Verantwortlichen (QA D3 B9) */
+  cqVerweise: readonly { projektNr: string; nr: string; verantwortlich?: string }[] = [],
 ): string | null {
   const b = alle.filter((x) => x.buchung.personId === personId);
   if (b.length) {
@@ -127,6 +129,11 @@ export function pruefePersonLoeschen(
   if (a.length) {
     const liste = a.slice(0, 5).map((x) => `${x.projektNr} ${x.aufgabe.nr}`).join(', ') + (a.length > 5 ? ' …' : '');
     return `Person ist für ${a.length} Aufgabe(n) verantwortlich (${liste}) – nicht löschbar, stattdessen deaktivieren`;
+  }
+  const c = cqVerweise.filter((x) => x.verantwortlich === personId);
+  if (c.length) {
+    const liste = c.slice(0, 5).map((x) => `${x.projektNr} ${x.nr}`).join(', ') + (c.length > 5 ? ' …' : '');
+    return `Person ist für ${c.length} Dokument(e)/Abweichung(en) verantwortlich (${liste}) – nicht löschbar, stattdessen deaktivieren`;
   }
   return null;
 }

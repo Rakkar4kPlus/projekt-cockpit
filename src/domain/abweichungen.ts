@@ -29,9 +29,9 @@ export function naechsteAbwNr(abw: readonly Abweichung[]): string {
   return `ABW-${String(max + 1).padStart(3, '0')}`;
 }
 
-/** A1: Retest-Vorbelegung je Klasse (Major/Kritisch ja, Minor nein). */
+/** A1: Retest-Vorbelegung – nur Major (Konzept §5); bei Kritisch von Hand setzbar. */
 export function retestVorbelegung(k: AbwKlasse): boolean {
-  return k !== 'minor';
+  return k === 'major';
 }
 
 export function neueAbweichung(

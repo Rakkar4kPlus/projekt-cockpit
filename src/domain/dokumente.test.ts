@@ -318,6 +318,11 @@ describe('Robustheit Laden (QA B1–B3)', () => {
     expect(r.cq.dokumente).toHaveLength(1);
     expect(r.fehler).toEqual(['«dokumente»: 2 Eintrag/Einträge ohne ID']);
   });
+  it('Abweichung mit fehlenden Feldern wird ergänzt (QA D3 B3)', () => {
+    const r = ladeCqDatei({ schemaVersion: 1, abweichungen: [{ id: 'k', dokumentId: 'd', klasse: 'gross', status: 'x' }] });
+    expect(r.fehler).toEqual([]);
+    expect(r.cq.abweichungen[0]).toMatchObject({ nr: '?', titel: '', klasse: 'major', status: 'offen', retest: true, erstellt: '', geaendert: '' });
+  });
   it('Dokument mit gelöschtem System → eigene Zeile «System fehlt» ohne Soll', () => {
     const dt = daten([sys('s1', 'R-1', 'komplex', 'direkt')], [dok('d1', 's-weg', 'oq', 'entwurf'), dok('d2', 's1', 'urs')]);
     expect(verwaisteSystemIds(dt)).toEqual(['s-weg']);

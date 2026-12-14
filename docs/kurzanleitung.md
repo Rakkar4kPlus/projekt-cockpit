@@ -182,7 +182,7 @@ Register **Abweichungen** (oder im Dokument **Neue Abweichung**): Nummer (Vorsch
 |---|---|---|
 | Minor | kein Retest | – |
 | Major | Retest nach Abschluss der Massnahmen («Retest nötig» vorbelegt) | Warnung, wenn «Geschlossen» ohne erledigten Retest |
-| Kritisch | Qualitätsdatensatz im operativen Abweichungsprozess | Warnung, solange die Nummer des Qualitätsdatensatzes fehlt |
+| Kritisch | Qualitätsdatensatz im operativen Abweichungsprozess (Retest bei Bedarf von Hand ankreuzen) | Warnung, solange die Nummer des Qualitätsdatensatzes fehlt |
 
 Status: Offen → In Bearbeitung → Zur Genehmigung → Geschlossen. Warnungen gelten nach einem zweiten Klick auf Speichern als bestätigt.
 

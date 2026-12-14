@@ -11,6 +11,7 @@
   import { ART_TEXT, faelligkeit, sortiereAufgaben } from '../../domain/planung';
   import {
     dokFaelligkeit,
+    dokumentLoeschbar,
     dokVerzugTage,
     einstufungText,
     fehlendeVoraussetzungen,
@@ -195,6 +196,12 @@
 
   async function loeschen() {
     if (!d) return;
+    // QA D3 B4: Sperre vor der Rückfrage melden
+    const l = dokumentLoeschbar(d.id, pd.cq);
+    if (!l.ok) {
+      app.melde('fehler', l.grund!);
+      return;
+    }
     if (!confirm(`Dokument «${d.nr || typ?.kurz || d.typ}» löschen?`)) return;
     const ok = await dokumentLoeschen(pd, d.id);
     if (ok) {

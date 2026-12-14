@@ -130,6 +130,11 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     return false;
   }
   const zusatz = f.betroffene.length ? `\n\nDer Verweis wird entfernt bei: ${f.betroffene.map((x) => x.nr).join(', ')}` : '';
+  // QA D3 B2/B4: bei fehlerhafter dokumente.json sind Verweise unbekannt → Löschen sperren, vor der Rückfrage
+  if (pd.cqFehler) {
+    app.melde('fehler', 'dokumente.json ist fehlerhaft – Aufgaben können erst nach der Korrektur gelöscht werden (Termine von Dokumenten könnten verloren gehen)');
+    return false;
+  }
   // D3: Löschschutz – Dokumente mit Termin aus dieser Aufgabe, Abweichungen mit dieser Pendenz
   const docs = dokumenteAnAufgabe(id, pd.cq);
   const abws = abweichungenAnPendenz(id, pd.cq);
@@ -141,10 +146,6 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
   if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}${zusatzDok}`)) return false;
   const jetzt = zeitstempel();
   if (docs.length || abws.length) {
-    if (pd.cqFehler) {
-      app.melde('fehler', 'dokumente.json ist fehlerhaft – Aufgabe mit verknüpften Dokumenten kann erst nach der Korrektur gelöscht werden');
-      return false;
-    }
     let cq = aufgabeBezugEntfernen(a, pd.cq, jetzt);
     cq = pendenzBezugEntfernen(id, cq, jetzt);
     const altDok = new Map(pd.cq.dokumente.map((d) => [d.id, d]));

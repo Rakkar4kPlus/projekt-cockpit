@@ -499,7 +499,7 @@ export function ladeCqDatei(roh: unknown): { cq: CqDokumente; fehler: string[] }
     return ok;
   };
   const text = (v: unknown, std = ''): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : std);
-  const systeme = liste('systeme').map((s) => ({ ...s, nr: text(s.nr, '?'), name: text(s.name) }) as unknown as CqSystem);
+  const systeme = liste('systeme').map((s) => ({ ...s, nr: text(s.nr, '?'), name: text(s.name), erstellt: text(s.erstellt), geaendert: text(s.geaendert) }) as unknown as CqSystem);
   const dokumente = liste('dokumente').map((d) => {
     const revision = text(d.revision, '01');
     const status = text(d.status, 'entwurf') as DokStatus;
@@ -511,9 +511,28 @@ export function ladeCqDatei(roh: unknown): { cq: CqDokumente; fehler: string[] }
       revision,
       status,
       verlauf: Array.isArray(d.verlauf) ? d.verlauf.filter((v) => !!v && typeof v === 'object') : [],
+      erstellt: text(d.erstellt),
+      geaendert: text(d.geaendert),
     } as unknown as CqDokument;
   });
-  const abweichungen = liste('abweichungen') as unknown as Abweichung[];
+  // QA D3 B3: Abweichungen ebenso nachsichtig ergänzen (unbekannte Klasse/Status → Standard)
+  const KLASSEN = ['minor', 'major', 'kritisch'];
+  const STATI = ['offen', 'inBearbeitung', 'zurGenehmigung', 'geschlossen'];
+  const abweichungen = liste('abweichungen').map((a) => {
+    const klasse = KLASSEN.includes(a.klasse as string) ? a.klasse : 'major';
+    return {
+      ...a,
+      nr: text(a.nr, '?'),
+      titel: text(a.titel),
+      dokumentId: text(a.dokumentId),
+      klasse,
+      status: STATI.includes(a.status as string) ? a.status : 'offen',
+      retest: typeof a.retest === 'boolean' ? a.retest : klasse === 'major',
+      erfasstAm: text(a.erfasstAm),
+      erstellt: text(a.erstellt),
+      geaendert: text(a.geaendert),
+    } as unknown as Abweichung;
+  });
   return { cq: { ...(x as object), schemaVersion: 1, systeme, dokumente, abweichungen } as CqDokumente, fehler };
 }
 

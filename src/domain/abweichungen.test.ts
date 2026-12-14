@@ -26,7 +26,7 @@ const abw = (id: string, f: Partial<Abweichung> = {}) => neueAbweichung({ id, nr
 describe('Abweichungen (DK-10 … DK-13)', () => {
   it('DK-10 Major → retest vorbelegt; Minor nicht', () => {
     expect(abw('a', { klasse: 'major' }).retest).toBe(true);
-    expect(abw('a', { klasse: 'kritisch' }).retest).toBe(true);
+    expect(abw('a', { klasse: 'kritisch' }).retest).toBe(false);
     expect(abw('a').retest).toBe(false);
     expect(abw('a').status).toBe('offen');
     expect(abw('a').erfasstAm).toBe(H);

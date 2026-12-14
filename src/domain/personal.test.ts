@@ -400,6 +400,12 @@ describe('PK – pruefePerson / pruefePersonLoeschen', () => {
     );
     expect(pruefePersonLoeschen('p-ci', alle)).toBeNull();
   });
+
+  it('Löschschutz auch für Dokumente/Abweichungen (QA D3 B9)', () => {
+    const cq = [{ projektNr: PNR, nr: 'ABW-001', verantwortlich: 'p-ci' }, { projektNr: PNR, nr: 'OQ-1' }];
+    expect(pruefePersonLoeschen('p-ci', [], [], cq)).toBe(`Person ist für 1 Dokument(e)/Abweichung(en) verantwortlich (${PNR} ABW-001) – nicht löschbar, stattdessen deaktivieren`);
+    expect(pruefePersonLoeschen('p-xx', [], [], cq)).toBeNull();
+  });
 });
 
 // ------------------------------------------------------------------ Diff

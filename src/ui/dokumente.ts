@@ -117,6 +117,12 @@ export async function abweichungLoeschen(pd: ProjektDaten, id: string): Promise<
 export async function pendenzErzeugen(pd: ProjektDaten, a: Abweichung): Promise<string | null> {
   const cq = aktuell(pd);
   const aktPd = app.stand?.projekte.find((p) => p.ordner === pd.ordner) ?? pd;
+  // QA D3 B1: ohne schreibbare dokumente.json keine Pendenz (sonst fehlt die Verknüpfung)
+  if (aktPd.cqFehler) {
+    app.melde('fehler', 'dokumente.json ist fehlerhaft – Dokumente sind schreibgeschützt. Datei korrigieren und neu laden.');
+    return null;
+  }
+  if (cq.abweichungen.find((x) => x.id === a.id)?.pendenzId && aktPd.planung.aufgaben.some((x) => x.id === a.pendenzId)) return a.pendenzId ?? null;
   const jetzt = zeitstempel();
   const r = pendenzAusAbweichung(a, { daten: cq, vorlage: app.dokVorlageFuer(aktPd), aufgaben: aktPd.planung.aufgaben, id: neueId(), jetzt });
   const ok = await app.planungSchreiben(pd.ordner, [...aktPd.planung.aufgaben, r.pendenz], [{ objekt: 'aufgabe', objektId: r.pendenz.id, aktion: 'erstellt', neu: r.pendenz }]);
