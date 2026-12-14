@@ -139,3 +139,4 @@ npm run lint
 | 11.12.2026 | Q1: Feiertage berücksichtigen (ersetzt «ohne Feiertage» aus M5): wählbar in Einstellungen, Standard CH [ANNAHME], eigene freie Tage; P4 = Feiertage + Outlook/Teams Stufe 1 | Nils |
 | 11.12.2026 | R1: Feiertage Basel-Landschaft als Standard [ANNAHME: ohne Berchtoldstag]; bestehende Daten ohne Hinweis; Anrede «Hallo <Vorname>» i.O.; P4 abgenommen, Modul 2 abgeschlossen, Version 1.2.0 | Nils |
 | 11.12.2026 | R2: MS Graph Stufe 2 vorerst nicht (IT-Freigabe nötig); SAP/CN41N-Schnittstelle nur vorbereiten, aktuell nicht realistisch | Nils |
+| 14.12.2026 | S1: Nächstes Modul = 3 «Dokumente»; S2: Typen/Status nach Firmen-SOP C&Q (SOP selbst nicht im Repo; firmenspezifische Angaben nur als lokale Vorlage); S3: Matrix System × Dokumenttyp; S4: Abweichungen zu Tests/Dokumenten im Modul; S5: Modul «Risiken» später, 3×3, ohne Kostenwirkung | Nils |
