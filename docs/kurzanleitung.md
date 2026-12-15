@@ -44,7 +44,9 @@ Die Suche oben findet Projekte, Elemente (auch Kurznummern wie `699.01`), Belege
 2. Ist der Ordner leer, wird er eingerichtet (`config.json`, `vorlagen/`, `projekte/`). Ein bestehender Datenordner wird geöffnet.
 3. Nach einem Browser-Neustart: **Ordner «…» öffnen** klicken und den Zugriff bestätigen. Danach sind alle Daten wieder da.
 
-Zum Kennenlernen: **Alle Projekte → Testprojekt laden** (fiktive Daten, als «Testdaten» markiert).
+Zum Kennenlernen: **Alle Projekte → Testprojekt laden** (fiktive Daten, als «Testdaten» markiert), Nummer T.00001).
+
+**Projekte hinzufügen (ZIP)** unter **Alle Projekte**: liest ein ZIP mit Projektordnern (`projekte/<Nummer>/projekt.json` …) und ergänzt diese Projekte. Bestehende Projekte und alle übrigen Daten bleiben unverändert; ein Ordner, den es schon gibt, wird nie überschrieben. (Die **Sicherung (ZIP)** in den Einstellungen ersetzt dagegen den ganzen Datenordner.)
 
 ## 4. Projekt und Kostenstruktur
 

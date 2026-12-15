@@ -421,6 +421,42 @@ export class Repository {
     }
   }
 
+  /**
+   * AB2: Projektordner aus einem ZIP ergänzen (ohne den Datenordner zu ersetzen). Nur Ordner, die es noch nicht gibt;
+   * projekt.json zuletzt. Jedes Projekt wird danach probeweise geladen; schlägt das fehl, wird sein Ordner wieder entfernt.
+   */
+  async projekteHinzufuegen(liste: readonly { ordner: string; dateien: Map<string, Uint8Array> }[]): Promise<{ ok: string[]; fehler: string[] }> {
+    const ok: string[] = [];
+    const fehler: string[] = [];
+    for (const imp of liste) {
+      if (await this.ordner.existiert(PFAD.projekt(imp.ordner))) {
+        fehler.push(`${imp.ordner}: existiert bereits`);
+        continue;
+      }
+      try {
+        const pj = PFAD.projekt(imp.ordner);
+        for (const [pfad, d] of imp.dateien) if (pfad !== pj) await this.ordner.schreibe(pfad, d, { backup: false });
+        await this.ordner.schreibe(pj, imp.dateien.get(pj)!, { backup: false });
+        await this.ladeProjekt(imp.ordner);
+        ok.push(imp.ordner);
+      } catch (e) {
+        await this.entferneProjektordner(imp.ordner);
+        fehler.push(`${imp.ordner}: ${(e as Error).message}`);
+      }
+    }
+    return { ok, fehler };
+  }
+
+  private async entferneProjektordner(o: string): Promise<void> {
+    try {
+      const p = await this.ordner.root.getDirectoryHandle(PFAD.projekte);
+      await p.removeEntry(o, { recursive: true });
+    } catch {
+      /* existiert nicht */
+    }
+    this.ordner.vergiss();
+  }
+
   private async entferne(name: string): Promise<void> {
     try {
       await this.ordner.root.removeEntry(name, { recursive: true });

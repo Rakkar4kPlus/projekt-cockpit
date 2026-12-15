@@ -1,6 +1,6 @@
 # Modul 5 «Übersicht über alle Projekte» – Konzept (Ü1)
 
-Stand: 14.12.2026 · Status: Ü1 freigegeben (AA1), Umsetzung Ü2 · Grundlage: T6 (Dashboard über alle Projekte – Kosten, Verzug, im Soll ja/nein), Z3
+Stand: 15.12.2026 · Status: umgesetzt, Modul abgeschlossen (AB1, Version 1.5.0) · Grundlage: T6 (Dashboard über alle Projekte – Kosten, Verzug, im Soll ja/nein), Z3
 
 Ziel: auf **einer** Seite sehen, welche Projekte im Soll sind und wo es brennt – ohne jedes Cockpit einzeln zu öffnen. Nur Auswertung: Es werden keine Daten geändert und keine neuen Dateien angelegt.
 

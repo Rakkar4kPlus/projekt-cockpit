@@ -1,6 +1,6 @@
 /**
  * TESTDATEN – fiktiv. Keine echten Firmen, Lieferanten oder Beträge.
- * Testprojekt nach der Beispielstruktur (I.12578) mit 10 Belegen.
+ * Testprojekt nach der Beispielstruktur (fiktive Nr. T.00001; I.12578 ist ein echtes Projekt, W1) mit 10 Belegen.
  */
 import { inChf, mwstAusNetto, verteileNachAnteilen, verteileProportional, zeitstempel, heuteIso } from '../domain/money';
 import { elementAendern } from '../domain/struktur';
@@ -9,7 +9,7 @@ import { buchungFuer } from '../domain/personal';
 import { plusAT, plusTage } from '../domain/planung';
 import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Risiken, Risiko, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
 
-export const TEST_PROJEKT_NR = 'I.12578';
+export const TEST_PROJEKT_NR = 'T.00001';
 
 const BUDGETS: Record<string, number> = {
   '.01.699.01': 14_500_000,

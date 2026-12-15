@@ -6,7 +6,7 @@
 import { Datenordner, KonfliktFehler } from '../storage/datenordner';
 import { berechtigung, browserUnterstuetzt, gespeicherterOrdner, ordnerMerken, ordnerVergessen } from '../storage/handles';
 import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repository';
-import type { ZipPruefung } from '../storage/zipcore';
+import type { ProjektZipPruefung, ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
 import type { Aufgabe, Beleg, Config, CqDokumente, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Risiken, Vorlage } from '../domain/types';
@@ -21,7 +21,7 @@ import { parseHash, routeZuHash, type Route } from './routen';
 
 export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
 
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 export type Phase = 'pruefen' | 'nicht-unterstuetzt' | 'start' | 'bestaetigen' | 'init-frage' | 'bereit' | 'fehler';
 
@@ -874,6 +874,31 @@ class AppZustand {
   async zipPruefen(datei: File): Promise<ZipPruefung> {
     const { pruefeZip } = await import('../storage/zipcore');
     return pruefeZip(new Uint8Array(await datei.arrayBuffer()));
+  }
+
+  /** AB2: ZIP mit Projektordnern prüfen (bestehende Ordner werden nie überschrieben). */
+  async projektZipPruefen(datei: File): Promise<ProjektZipPruefung> {
+    const { pruefeProjektZip } = await import('../storage/zipcore');
+    return pruefeProjektZip(new Uint8Array(await datei.arrayBuffer()), (this.stand?.projekte ?? []).map((p) => p.ordner));
+  }
+
+  /** AB2: Projekte ergänzen, protokollieren, neu laden. */
+  async projekteHinzufuegen(p: ProjektZipPruefung): Promise<boolean> {
+    if (!this.repo) return false;
+    const neu = p.projekte.filter((x) => !x.hinderungsgrund);
+    if (!neu.length) return false;
+    try {
+      const r = await this.repo.projekteHinzufuegen(neu);
+      for (const o of r.ok) await this.protokolliere(o, [{ objekt: 'projekt', objektId: o, aktion: 'erstellt', neu: { import: 'ZIP' } }]);
+      await this.neuLaden();
+      this.zuletztGespeichert = new Date();
+      if (r.ok.length) this.melde('ok', `${r.ok.length === 1 ? 'Projekt' : 'Projekte'} hinzugefügt: ${r.ok.join(', ')}`);
+      if (r.fehler.length) this.melde('fehler', `Nicht hinzugefügt: ${r.fehler.join('; ')}`);
+      return r.ok.length > 0;
+    } catch (e) {
+      this.melde('fehler', `Hinzufügen fehlgeschlagen: ${(e as Error).message}`);
+      return false;
+    }
   }
 
   async zipImport(p: ZipPruefung): Promise<void> {

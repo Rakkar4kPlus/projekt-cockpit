@@ -7,6 +7,7 @@
   import { app, routeZuHash } from '../app.svelte';
   import { formatBetrag, formatQuote, STATUS_TEXT } from '../format';
   import { baueIndex, effektiverStatus } from '../../domain/struktur';
+  import type { ProjektZipPruefung } from '../../storage/zipcore';
 
   const kacheln = $derived(
     (app.stand?.projekte ?? []).map((pd) => {
@@ -44,6 +45,36 @@
     dlgOffen = true;
   }
 
+  // AB2: Projekte aus ZIP hinzufügen (ergänzt, ersetzt nichts)
+  let zipInput: HTMLInputElement | undefined = $state();
+  let zipPruefung = $state<ProjektZipPruefung | null>(null);
+  let zipFehler = $state('');
+  let zipLaeuft = $state(false);
+  const testOrdner = $derived(new Set((app.stand?.projekte ?? []).filter((p) => p.projekt.testdaten).map((p) => p.ordner.toLowerCase())));
+  const zipNeu = $derived(zipPruefung ? zipPruefung.projekte.filter((x) => !x.hinderungsgrund).length : 0);
+
+  async function zipGewaehlt(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f) return;
+    zipFehler = '';
+    zipPruefung = null;
+    try {
+      zipPruefung = await app.projektZipPruefen(f);
+    } catch (err) {
+      zipFehler = (err as Error).message;
+      zipPruefung = { projekte: [], fehler: [] };
+    }
+  }
+  async function zipUebernehmen() {
+    if (!zipPruefung) return;
+    zipLaeuft = true;
+    const ok = await app.projekteHinzufuegen(zipPruefung);
+    zipLaeuft = false;
+    if (ok) zipPruefung = null;
+  }
+
   async function anlegen(e: SubmitEvent) {
     e.preventDefault();
     fehler = '';
@@ -62,6 +93,7 @@
     {#if !hatTestprojekt}
       <button class="btn" onclick={() => app.testprojektAnlegen()}>Testprojekt laden</button>
     {/if}
+    <button class="btn" onclick={() => zipInput?.click()} title="ZIP mit Projektordnern (projekte/&lt;Nr&gt;/…) – bestehende Projekte bleiben unverändert"><Icon name="upload" /> Projekte hinzufügen (ZIP)</button>
     <button class="btn btn-primary" onclick={oeffnen}><Icon name="plus" /> Neues Projekt</button>
   {/snippet}
 </Seitenkopf>
@@ -139,6 +171,31 @@
   </div>
 {/if}
 
+<input bind:this={zipInput} type="file" accept=".zip,application/zip" hidden onchange={zipGewaehlt} />
+
+<Dialog offen={zipPruefung !== null} titel="Projekte hinzufügen" onschliessen={() => (zipPruefung = null)} breite={620}>
+  {#if zipFehler}
+    <p class="fehlertext" role="alert">{zipFehler}</p>
+  {:else if zipPruefung}
+    <p class="hinweis">Die Projekte werden zum Datenordner hinzugefügt. Bestehende Projekte und alle übrigen Daten bleiben unverändert.</p>
+    <ul class="zip-liste">
+      {#each zipPruefung.projekte as x (x.ordner)}
+        <li class:gesperrt={!!x.hinderungsgrund}>
+          <Icon name={x.hinderungsgrund ? 'x' : 'check'} />
+          <span><strong>{x.projektNr}</strong> {x.bezeichnung}{#if x.hinderungsgrund}<br /><span class="hinweis">nicht hinzugefügt: {x.hinderungsgrund}{#if testOrdner.has(x.ordner.toLowerCase())} – dort liegt das Testprojekt (alte Nummer). Ordner «projekte/{x.ordner}» im Datenordner löschen oder umbenennen, App neu laden und erneut hinzufügen.{/if}</span>{/if}</span>
+        </li>
+      {/each}
+    </ul>
+    {#if zipPruefung.fehler.length}
+      <details><summary>{zipPruefung.fehler.length} Hinweis{zipPruefung.fehler.length === 1 ? '' : 'e'}</summary><ul>{#each zipPruefung.fehler as f (f)}<li>{f}</li>{/each}</ul></details>
+    {/if}
+  {/if}
+  {#snippet fuss()}
+    <button class="btn" type="button" onclick={() => (zipPruefung = null)}>Abbrechen</button>
+    <button class="btn btn-primary" type="button" disabled={zipLaeuft || zipNeu === 0} onclick={zipUebernehmen}>{zipNeu === 1 ? '1 Projekt' : `${zipNeu} Projekte`} hinzufügen</button>
+  {/snippet}
+</Dialog>
+
 <Dialog offen={dlgOffen} titel="Neues Projekt" onschliessen={() => (dlgOffen = false)}>
   <form id="neu-form" onsubmit={anlegen} class="formular">
     <div class="feld">
@@ -169,6 +226,25 @@
 </Dialog>
 
 <style>
+  .zip-liste {
+    list-style: none;
+    padding: 0;
+    margin: var(--sp-3) 0;
+  }
+  .zip-liste li {
+    display: flex;
+    gap: var(--sp-2);
+    align-items: flex-start;
+    padding: 6px 0;
+    border-top: 1px solid var(--c-border);
+    color: var(--c-ok-text);
+  }
+  .zip-liste li > span {
+    color: var(--c-text);
+  }
+  .zip-liste li.gesperrt {
+    color: var(--c-danger-text);
+  }
   .leer {
     padding: var(--sp-8);
     display: flex;

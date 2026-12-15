@@ -2,7 +2,7 @@
 
 Persönliches, modulares Projektmanagement-Tool (Arbeitstitel «Projekt-Cockpit» [ANNAHME]).
 Modul 1: Budget, Kostenstruktur (PSP-artig), Belegerfassung.
-Weitere Module: Planung (2), Dokumente (3), Risiken (4); als Nächstes Übersicht über alle Projekte (T6).
+Weitere Module: Planung (2), Dokumente (3), Risiken (4), Übersicht über alle Projekte (5); als Nächstes Sitzungsprotokolle (Jour fixe) und Punchliste (T4).
 
 ## Kommunikation
 - Deutsch (Schweiz, «ss» statt «ß»), kurz, strukturiert.
@@ -152,3 +152,6 @@ npm run lint
 | 14.12.2026 | Y1: Konzept Risiken R1 – F1 Skala/Stufen i.O., F2 Kategorien i.O., F3 kein Restrisiko, F4 Massnahmenliste mit optionaler Pendenz i.O., F5 keine Chancen; Start R2 [ANNAHME: Antworten = Freigabe R1] | Nils |
 | 14.12.2026 | Z1: R2 freigegeben (QA B1–B5, B7 behoben), Modul 4 abgeschlossen, Version 1.4.0; Z2: B6 app-weit behoben (Zurück/Vorwärts, Adresswechsel und Neuladen fragen bei ungespeicherten Änderungen nach); Z3: nächstes Modul = Übersicht über alle Projekte (T6) | Nils |
 | 14.12.2026 | AA1: Konzept Übersicht Ü1 – F1 kein Kosten/Fortschritt-Vergleich, F2 Termin-Ampel i.O., F3 «im Soll» = kein Bereich rot (inkl. Dokumente, Risiken), F4 eigene Seite «Übersicht», F5 drei Listen (Meilensteine 30 Tage, Überfälliges, Risiken hoch); Start Ü2 [ANNAHME: Antworten = Freigabe Ü1] | Nils |
+| 15.12.2026 | AB1: Ü2 freigegeben (QA B1–B5 behoben, Abweichungen zur Skizze i.O.), Modul 5 abgeschlossen, Version 1.5.0 | Nils |
+| 15.12.2026 | AB2: echte Projekte I.12577/I.12464/I.12578 per «Projekte hinzufügen (ZIP)» (ergänzt, überschreibt nie); Testprojekt neu fiktive Nr. T.00001 (Kollision I.12578) | Nils |
+| 15.12.2026 | AB3: als Nächstes T4 Punchliste und Sitzungsprotokolle (Jour fixe) – Konzept S1 | Nils |
