@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Seitenleiste (K1/K2): Projekte (Übersicht, Alle Projekte) → Projektblock (Cockpit, Kosten, Planung, Protokoll); Stammdaten; Einstellungen unten.
+  // Seitenleiste (K1/K2, E1/E2): Projekte (Übersicht) → Projektblock (Cockpit, Kosten, Planung, Protokoll); Stammdaten; Einstellungen unten.
   import Icon from './Icon.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
   import { vorMinuten } from '../format';
@@ -8,7 +8,7 @@
   import { anzahlDokUeberfaellig } from '../../domain/dokumente';
   import { anzahlRisikoHinweise } from '../../domain/risiken';
 
-  /** Ab dieser Anzahl werden in der Leiste nur noch das gewählte Projekt und «Alle Projekte» gezeigt. */
+  /** Ab dieser Anzahl werden in der Leiste nur noch das gewählte Projekt und «Übersicht» gezeigt. */
   const MAX_IN_LEISTE = 6;
 
   const r = $derived(app.route);
@@ -26,6 +26,8 @@
     alarm?: { anzahl: number; text: string };
     aktiv: boolean;
     geplant?: boolean;
+    /** E2: selten gebraucht, kleiner dargestellt */
+    dezent?: boolean;
   }
 
   const heute = $derived(heuteIso(app.jetzt));
@@ -40,9 +42,10 @@
       { text: 'Cockpit', icon: 'gauge', route: { seite: 'projekt', ordner: o, ansicht: 'cockpit' }, aktiv: hier && ansicht === 'cockpit' },
       { text: 'Kosten', icon: 'tree', route: { seite: 'projekt', ordner: o, ansicht: 'baum' }, aktiv: hier && (ansicht === 'baum' || ansicht === 'belege' || ansicht === 'personal') },
       { text: 'Planung', icon: 'calendar', route: { seite: 'projekt', ordner: o, ansicht: 'planung' }, aktiv: hier && ansicht === 'planung', ...(verzug ? { alarm: { anzahl: verzug, text: `${verzug} im Verzug` } } : {}) },
+      { text: 'Sitzungen', icon: 'users', route: { seite: 'projekt', ordner: o, ansicht: 'sitzungen' }, aktiv: hier && ansicht === 'sitzungen' },
       { text: 'Dokumente', icon: 'folder', route: { seite: 'projekt', ordner: o, ansicht: 'dokumente' }, aktiv: hier && ansicht === 'dokumente', ...(dokVerzug ? { alarm: { anzahl: dokVerzug, text: `${dokVerzug} Dokument${dokVerzug === 1 ? '' : 'e'} überfällig` } } : {}) },
       { text: 'Risiken', icon: 'alert', route: { seite: 'projekt', ordner: o, ansicht: 'risiken' }, aktiv: hier && ansicht === 'risiken', ...(risHinweis ? { alarm: { anzahl: risHinweis, text: `${risHinweis} Risik${risHinweis === 1 ? 'o' : 'en'} hoch oder Überprüfung fällig` } } : {}) },
-      { text: 'Protokoll', icon: 'shield', route: { seite: 'projekt', ordner: o, ansicht: 'protokoll' }, aktiv: hier && ansicht === 'protokoll' },
+      { text: 'Änderungen', icon: 'shield', route: { seite: 'projekt', ordner: o, ansicht: 'protokoll' }, aktiv: hier && ansicht === 'protokoll', dezent: true },
     ];
   };
 
@@ -60,7 +63,7 @@
 
 {#snippet punkt(p: Punkt, unter = false)}
   <li>
-    <a href={routeZuHash(p.route)} class="punkt" class:unter class:aktiv={p.aktiv} class:geplant={p.geplant} aria-current={p.aktiv ? 'page' : undefined}>
+    <a href={routeZuHash(p.route)} class="punkt" class:unter class:dezent={p.dezent} class:aktiv={p.aktiv} class:geplant={p.geplant} aria-current={p.aktiv ? 'page' : undefined}>
       <Icon name={p.icon} />
       <span class="t">{p.text}</span>
       {#if p.badge !== undefined}<span class="badge">{p.badge}</span>{/if}
@@ -78,8 +81,7 @@
 
   <div class="gruppe">PROJEKTE</div>
   <ul>
-    {@render punkt({ text: 'Übersicht', icon: 'gauge', route: { seite: 'gesamt' }, aktiv: r.seite === 'gesamt' })}
-    {@render punkt({ text: 'Alle Projekte', icon: 'grid', route: { seite: 'uebersicht' }, aktiv: r.seite === 'uebersicht', badge: projekte.length })}
+    {@render punkt({ text: 'Übersicht', icon: 'grid', route: { seite: 'uebersicht' }, aktiv: r.seite === 'uebersicht', badge: projekte.length })}
     {#each sichtbar as pd (pd.ordner)}
       {@const offen = pd.ordner === gewaehlt?.ordner}
       <li class="projekt" class:offen>
@@ -116,6 +118,10 @@
 </nav>
 
 <style>
+  .punkt.dezent {
+    font-size: var(--fs-sm);
+    opacity: 0.8;
+  }
   .leiste {
     grid-area: leiste;
     background: var(--c-sidebar);

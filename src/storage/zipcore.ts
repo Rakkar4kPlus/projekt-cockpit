@@ -81,7 +81,7 @@ export async function pruefeZip(zip: Uint8Array): Promise<ZipPruefung> {
 // ---------------------------------------------------------------- Projekte hinzufügen (AB2)
 
 /** Dateien, die ein Projektordner enthalten darf (ausser PDFs unter dokumente/). */
-export const PROJEKT_DATEIEN = ['projekt.json', 'belege.json', 'personalkosten.json', 'protokoll.json', 'planung.json', 'dokumente.json', 'risiken.json'] as const;
+export const PROJEKT_DATEIEN = ['projekt.json', 'belege.json', 'personalkosten.json', 'protokoll.json', 'planung.json', 'dokumente.json', 'risiken.json', 'sitzungen.json'] as const;
 
 export interface ProjektImport {
   ordner: string;

@@ -9,7 +9,7 @@ import { Repository, type Gesamtstand, type ProjektDaten } from '../storage/repo
 import type { ProjektZipPruefung, ZipPruefung } from '../storage/zipcore';
 import { berechneKennzahlen, type Kennzahlen } from '../domain/kennzahlen';
 import { projektAusVorlage, STANDARD_VORLAGE } from '../domain/vorlage';
-import type { Aufgabe, Beleg, Config, CqDokumente, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Risiken, Vorlage } from '../domain/types';
+import type { Aufgabe, Beleg, Config, CqDokumente, Element, Lieferant, Lieferanten, Person, Personalbuchung, Personen, Projekt, ProtokollEintrag, Risiken, Sitzungen, Vorlage } from '../domain/types';
 import { pruefePersonLoeschen } from '../domain/personal';
 import { dokumentName, pruefeLoeschen } from '../domain/beleg';
 import { heuteIso, zeitstempel } from '../domain/money';
@@ -76,6 +76,8 @@ class AppZustand {
   planungUngespeichert = $state(false);
   /** Modul 3: Detail-Panel (Dokument/System) mit ungespeicherten Änderungen */
   dokUngespeichert = $state(false);
+  /** Modul 6: Sitzung mit ungespeicherten Änderungen */
+  sitzungUngespeichert = $state(false);
   /** Neues Aufgaben-Panel soll den Fokus auf seinen Kopf setzen (QA P2 B7) */
   fokusAufgabeKopf = false;
   private handle: FileSystemDirectoryHandle | null = null;
@@ -231,7 +233,7 @@ class AppZustand {
 
   /** Irgendein Detail-Panel (Aufgabe, Dokument, System, Abweichung, Risiko) hat ungespeicherte Änderungen. */
   get ungespeichert(): boolean {
-    return this.planungUngespeichert || this.dokUngespeichert;
+    return this.planungUngespeichert || this.dokUngespeichert || this.sitzungUngespeichert;
   }
 
   /**
@@ -247,6 +249,7 @@ class AppZustand {
       }
       this.planungUngespeichert = false;
       this.dokUngespeichert = false;
+      this.sitzungUngespeichert = false;
     }
     this.routeUebernehmen();
   }
@@ -556,6 +559,33 @@ class AppZustand {
    * Risikoregister eines Projekts schreiben: daten = vollständiger Stand nachher.
    * Reihenfolge: risiken.json → Protokoll → UI-Zustand.
    */
+  /** Modul 6: sitzungen.json schreiben (Konfliktschutz) → Protokoll → Anzeige. */
+  async sitzungenSchreiben(
+    ordner: string,
+    daten: Sitzungen,
+    eintraege: Omit<ProtokollEintrag, 'ts' | 'benutzer'>[],
+    erfolg?: string,
+  ): Promise<boolean> {
+    const pd = this.stand?.projekte.find((p) => p.ordner === ordner);
+    if (!pd || !this.repo || !this.stand) return false;
+    if (pd.sitzungenFehler) {
+      this.melde('fehler', 'sitzungen.json ist fehlerhaft – Sitzungen sind schreibgeschützt. Datei korrigieren und neu laden.');
+      return false;
+    }
+    const neuPd: ProjektDaten = { ...pd, sitzungen: daten };
+    const ok = await this.mitKonfliktschutz((erzwingen) => this.repo!.speichereSitzungen(neuPd, { erzwingen }));
+    if (!ok) return false;
+    this.speichertGerade = true;
+    try {
+      await this.protokolliere(ordner, eintraege);
+    } finally {
+      this.speichertGerade = false;
+    }
+    this.ersetzeProjekt(neuPd);
+    if (erfolg) this.melde('ok', erfolg);
+    return true;
+  }
+
   async risikenSchreiben(
     ordner: string,
     daten: Risiken,
@@ -757,7 +787,7 @@ class AppZustand {
         this.stand = { ...this.stand, lieferanten };
         await this.protokolliereStamm(neueLief.map((l) => ({ objekt: 'lieferant' as const, objektId: l.id, aktion: 'erstellt' as const, neu: { ...l } })));
       }
-      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal, t.planung, t.cq, t.risiken);
+      const pd = await this.repo.neuesProjekt(t.projekt, t.belege, t.personal, t.planung, t.cq, t.risiken, t.sitzungen);
       this.stand = { ...this.stand!, projekte: [...this.stand!.projekte, pd] };
       this.zuletztGespeichert = new Date();
       await this.protokolliere(pd.ordner, [{ objekt: 'projekt', objektId: t.projekt.projektNr, aktion: 'erstellt', neu: { testdaten: true } }]);

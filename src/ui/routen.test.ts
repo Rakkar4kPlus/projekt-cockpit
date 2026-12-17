@@ -5,7 +5,6 @@ describe('Routing K1', () => {
   it('RT-01 neue Adressen hin und zurück', () => {
     const faelle: [string, Route][] = [
       ['#/projekte', { seite: 'uebersicht' }],
-      ['#/uebersicht-projekte', { seite: 'gesamt' }],
       ['#/p/I.1/cockpit', { seite: 'projekt', ordner: 'I.1', ansicht: 'cockpit' }],
       ['#/p/I.1/kosten', { seite: 'projekt', ordner: 'I.1', ansicht: 'baum' }],
       ['#/p/I.1/kosten/e7', { seite: 'projekt', ordner: 'I.1', ansicht: 'baum', element: 'e7' }],
@@ -18,7 +17,9 @@ describe('Routing K1', () => {
       ['#/p/I.1/planung/board', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'board' }],
       ['#/p/I.1/planung/aufgaben/a-p01', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'aufgaben', aufgabe: 'a-p01' }],
       ['#/p/I.1/planung/aufgaben/neu', { seite: 'projekt', ordner: 'I.1', ansicht: 'planung', planTab: 'aufgaben', aufgabe: 'neu' }],
-      ['#/p/I.1/protokoll', { seite: 'projekt', ordner: 'I.1', ansicht: 'protokoll' }],
+      ['#/p/I.1/aenderungen', { seite: 'projekt', ordner: 'I.1', ansicht: 'protokoll' }],
+      ['#/p/I.1/sitzungen', { seite: 'projekt', ordner: 'I.1', ansicht: 'sitzungen' }],
+      ['#/p/I.1/sitzungen/s1', { seite: 'projekt', ordner: 'I.1', ansicht: 'sitzungen', auswahl: 's1' }],
       ['#/p/I.1/dokumente', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente' }],
       ['#/p/I.1/dokumente/liste', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'liste' }],
       ['#/p/I.1/dokumente/matrix/d1', { seite: 'projekt', ordner: 'I.1', ansicht: 'dokumente', dokTab: 'matrix', auswahl: 'd1' }],
@@ -44,6 +45,8 @@ describe('Routing K1', () => {
     const alt: [string, string][] = [
       ['', '#/projekte'],
       ['#/uebersicht', '#/projekte'],
+      ['#/uebersicht-projekte', '#/projekte'],
+      ['#/p/I.1/protokoll', '#/p/I.1/aenderungen'],
       ['#/vorlagen', '#/einstellungen/vorlagen'],
       ['#/p/I.1', '#/p/I.1/cockpit'],
       ['#/p/I.1/baum/e7', '#/p/I.1/kosten/e7'],

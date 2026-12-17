@@ -71,4 +71,14 @@ describe('SEED-06 Risiken (Testdaten)', () => {
     }
     expect(t.planung.aufgaben.find((a) => a.id === 'a-p09')?.quelle).toBe('Risiko R-01');
   });
+  it('SEED-07 Sitzungen: Testdaten, Verweise auf Pendenzen gültig, Quelle passt', () => {
+    const t = erstelleTestdaten(new Date('2026-12-10T09:00:00+01:00'));
+    expect(t.sitzungen.sitzungen.every((x) => x.testdaten)).toBe(true);
+    const auf = new Map(t.planung.aufgaben.map((a) => [a.id, a]));
+    for (const s of t.sitzungen.sitzungen)
+      for (const p of s.punkte.filter((x) => x.pendenzId)) {
+        expect(auf.get(p.pendenzId!)?.art, `${s.nr} ${p.pendenzId}`).toBe('pendenz');
+        expect(auf.get(p.pendenzId!)?.quelle?.startsWith(s.nr)).toBe(true);
+      }
+  });
 });

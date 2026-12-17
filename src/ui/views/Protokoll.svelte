@@ -33,6 +33,7 @@
     dokument: 'Dokument',
     abweichung: 'Abweichung',
     risiko: 'Risiko',
+    sitzung: 'Sitzung',
   };
   const AKTION_TEXT: Record<string, string> = {
     erstellt: 'erstellt',
@@ -125,6 +126,12 @@
         const alt = altStand(e) as { nr?: string; titel?: string } | undefined;
         return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
       }
+      case 'sitzung': {
+        const z = pd.sitzungen.sitzungen.find((x) => x.id === e.objektId);
+        if (z) return { text: `${z.nr} ${z.titel ?? ''}`.trim(), href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'sitzungen', auswahl: z.id }) };
+        const alt = altStand(e) as { nr?: string; titel?: string } | undefined;
+        return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}`.trim() : e.objektId };
+      }
       default:
         return { text: e.objektId };
     }
@@ -160,7 +167,7 @@
   const objekteVorhanden = $derived([...new Set(eintraege.map((e) => e.objekt))]);
 </script>
 
-<Seitenkopf pfad={projektPfad(pp)} titel="Änderungsprotokoll" testdaten={pd.projekt.testdaten}>
+<Seitenkopf pfad={projektPfad(pp)} titel="Änderungen" testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <button class="btn" onclick={() => app.exportieren(pd, quelle === 'projekt' ? 'protokoll' : 'stammprotokoll', 'csv')}><Icon name="download" /> CSV</button>
     <button class="btn" onclick={() => app.exportieren(pd, quelle === 'projekt' ? 'protokoll' : 'stammprotokoll', 'xlsx')}><Icon name="download" /> Excel</button>
@@ -179,7 +186,7 @@
         <option value="">Alle Objekte</option>
         {#each objekteVorhanden as o (o)}<option value={o}>{OBJEKT_TEXT[o]}</option>{/each}
       </select>
-      <label class="sr-only" for="pr-suche">Suche im Protokoll</label>
+      <label class="sr-only" for="pr-suche">Suche in den Änderungen</label>
       <input id="pr-suche" type="search" placeholder="Suche (Nummer, Feld, Wert …)" bind:value={suche} />
     </div>
   </div>

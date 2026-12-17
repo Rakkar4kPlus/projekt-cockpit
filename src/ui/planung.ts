@@ -8,6 +8,7 @@ import { heuteIso, zeitstempel } from '../domain/money';
 import { aufgabeBezugEntfernen, dokumenteAnAufgabe, dokumentName, feldDiff } from '../domain/dokumente';
 import { abweichungenAnPendenz, pendenzBezugEntfernen } from '../domain/abweichungen';
 import { risikoLoeschHinweis, risikoLoeschSperre, risikoVerweiseEntfernen } from './risiken';
+import { sitzungLoeschHinweis, sitzungLoeschSperre, sitzungVerweiseEntfernen } from './sitzungen';
 
 export function kontext(pd: ProjektDaten, alle: readonly Aufgabe[] = pd.planung.aufgaben) {
   return { alle, personen: app.stand?.personen.personen ?? [], elemente: pd.projekt.elemente };
@@ -141,6 +142,11 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     app.melde('fehler', sperreRisiko);
     return false;
   }
+  const sperreSitzung = sitzungLoeschSperre(pd);
+  if (sperreSitzung) {
+    app.melde('fehler', sperreSitzung);
+    return false;
+  }
   // D3: Löschschutz – Dokumente mit Termin aus dieser Aufgabe, Abweichungen mit dieser Pendenz
   const docs = dokumenteAnAufgabe(id, pd.cq);
   const abws = abweichungenAnPendenz(id, pd.cq);
@@ -150,8 +156,14 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     ...(abws.length ? [`\n\nVerknüpft mit Abweichung ${abws.map((x) => x.nr).join(', ')}: der Verweis wird entfernt.`] : []),
   ].join('');
   const zusatzRisiko = risikoLoeschHinweis(pd, 'aufgabe', id);
-  if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}${zusatzDok}${zusatzRisiko}`)) return false;
+  const zusatzSitzung = sitzungLoeschHinweis(pd, id);
+  if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}${zusatzDok}${zusatzRisiko}${zusatzSitzung}`)) return false;
   const jetzt = zeitstempel();
+  // Sitzungs-Verweise zuerst entfernen (der Punkt bleibt in der Sitzung stehen)
+  if (zusatzSitzung) {
+    if (!(await sitzungVerweiseEntfernen(pd, id))) return false;
+    pd = app.stand?.projekte.find((p) => p.ordner === pd.ordner) ?? pd;
+  }
   // R2 RR6: Risiko-Verweise (Bezug, Pendenz einer Massnahme) zuerst entfernen
   if (zusatzRisiko) {
     if (!(await risikoVerweiseEntfernen(pd, 'aufgabe', id))) return false;

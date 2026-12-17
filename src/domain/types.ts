@@ -24,6 +24,8 @@ export interface Config {
   standardVorlage?: string;
   /** Q1: Feiertage für die Planung (Arbeitstage = Mo–Fr ohne diese) */
   feiertage?: FeiertagEinstellung;
+  /** Modul 6 (AC2 F1): Sitzungsarten; fehlt = Standardarten */
+  sitzungsArten?: SitzungsArt[];
 }
 
 export interface Nachtrag {
@@ -372,6 +374,56 @@ export interface Risiken {
   risiken: Risiko[];
 }
 
+// ---------------------------------------------------------------- Modul 6 «Sitzungen» (09-sitzungen-punchliste.md)
+
+export interface SitzungsArt {
+  /** fester Schlüssel (wird in sitzungen.json gespeichert) */
+  key: string;
+  name: string;
+  /** Präfix der Nummer, z. B. «JF» → JF-01 */
+  kurz: string;
+}
+
+export type SitzungsPunktTyp = 'info' | 'beschluss' | 'pendenz';
+
+export interface SitzungsPunkt {
+  id: string;
+  titel: string;
+  notiz?: string;
+  typ: SitzungsPunktTyp;
+  /** typ = pendenz: verknüpfte Pendenz in der Planung */
+  pendenzId?: string;
+}
+
+export interface Sitzung {
+  id: string;
+  nr: string;
+  art: string;
+  titel?: string;
+  datum: string;
+  zeit?: string;
+  ort?: string;
+  /** Personen-IDs */
+  teilnehmer: string[];
+  extern?: { name: string; firma?: string }[];
+  /** Personen-IDs */
+  entschuldigt?: string[];
+  punkte: SitzungsPunkt[];
+  /** in der Sitzung festgehaltener Stand offener Pendenzen */
+  pendenzenStand?: { aufgabeId: string; stand: string }[];
+  status: 'entwurf' | 'abgeschlossen';
+  abgeschlossenAm?: string;
+  notiz?: string;
+  erstellt: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
+export interface Sitzungen {
+  schemaVersion: 1;
+  sitzungen: Sitzung[];
+}
+
 export type ProtokollObjekt =
   | 'beleg'
   | 'element'
@@ -384,7 +436,8 @@ export type ProtokollObjekt =
   | 'system'
   | 'dokument'
   | 'abweichung'
-  | 'risiko';
+  | 'risiko'
+  | 'sitzung';
 export type ProtokollAktion =
   | 'erstellt'
   | 'geaendert'

@@ -56,6 +56,7 @@ Weitere Module: Planung (2), Dokumente (3), Risiken (4), Übersicht über alle P
   projekte/<Projektnr>/planung.json       Zeitplan, Aufgaben, Pendenzen (Modul 2)
   projekte/<Projektnr>/dokumente.json     C&Q-Systeme, Dokumente, Abweichungen (Modul 3)
   projekte/<Projektnr>/risiken.json       Risikoregister (Modul 4)
+  projekte/<Projektnr>/sitzungen.json     Sitzungsprotokolle (Jour fixe)
   projekte/<Projektnr>/dokumente/        <Datum>_<Typ>_<Lieferant>_<Nr>.pdf
 ```
 
@@ -155,5 +156,6 @@ npm run lint
 | 15.12.2026 | AB1: Ü2 freigegeben (QA B1–B5 behoben, Abweichungen zur Skizze i.O.), Modul 5 abgeschlossen, Version 1.5.0 | Nils |
 | 15.12.2026 | AB2: echte Projekte I.12577/I.12464/I.12578 per «Projekte hinzufügen (ZIP)» (ergänzt, überschreibt nie); Testprojekt neu fiktive Nr. T.00001 (Kollision I.12578) | Nils |
 | 15.12.2026 | AB3: als Nächstes T4 Punchliste und Sitzungsprotokolle (Jour fixe) – Konzept S1 | Nils |
-| 17.12.2026 | AC1: Projekt entfernen (Papierkorb in Alle Projekte; Sicherung als ZIP in .backup/, wieder einlesbar; Nummer eingeben bei echten Projekten mit Inhalt) | Nils |
+| 17.12.2026 | AC1: Projekt entfernen (Papierkorb in der Projektliste; Sicherung als ZIP in .backup/, wieder einlesbar; Nummer eingeben bei echten Projekten mit Inhalt) | Nils |
 | 17.12.2026 | AC2: Konzept S1 – F1 Arten i.O. + eigene Arten, F2 offene Pendenzen je Sitzung, F3 nur in der App, F4 «Änderungen» + «Sitzungen», F5 Punch Aktion/Information/Frage, F6 nur Erledigt, F7 Foto als Verweis, F8 Punch zählt zu Dokumente; Struktur-Entscheide E1–E3 offen | Nils |
+| 17.12.2026 | AD1: E1 Übersicht + Alle Projekte = eine Seite «Projekte»; E2 Punchliste als Register in Dokumente, Menü Cockpit · Kosten · Planung · Sitzungen · Dokumente · Risiken · Änderungen (klein); E3 Punch-Frage mit Antwort (beantwortet = erledigt), Information ohne Status/Datum; Start S2 Sitzungen | Nils |

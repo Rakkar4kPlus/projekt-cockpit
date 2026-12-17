@@ -14,6 +14,7 @@ import { istPlanungVorlage, pruefePlanungVorlage, type PlanungVorlage } from '..
 import { bereinigeDokVorlage, istDokVorlage, type DokVorlage } from '../domain/dokumentVorlage';
 import { ladeCqDatei } from '../domain/dokumente';
 import { ladeRisikoDatei } from '../domain/risiken';
+import { ladeSitzungDatei, pruefeArten } from '../domain/sitzungen';
 import {
   STANDARD_CONFIG,
   type Belege,
@@ -26,6 +27,7 @@ import {
   type Projekt,
   type Protokoll,
   type Risiken,
+  type Sitzungen,
   type ProtokollEintrag,
   type Vorlage,
 } from '../domain/types';
@@ -47,6 +49,8 @@ export const PFAD = {
   dokumente: (o: string) => `projekte/${o}/dokumente`,
   /** Modul 4: Risikoregister */
   risiken: (o: string) => `projekte/${o}/risiken.json`,
+  /** Modul 6: Sitzungen */
+  sitzungen: (o: string) => `projekte/${o}/sitzungen.json`,
 } as const;
 
 export interface ProjektDaten {
@@ -66,6 +70,10 @@ export interface ProjektDaten {
   risiken: Risiken;
   /** Strukturfehler in risiken.json: Modul 4 schreibgeschützt */
   risikenFehler?: string;
+  /** Sitzungen (Modul 6); leer, wenn Datei fehlt */
+  sitzungen: Sitzungen;
+  /** Strukturfehler in sitzungen.json: Modul 6 schreibgeschützt */
+  sitzungenFehler?: string;
 }
 
 export interface Gesamtstand {
@@ -113,6 +121,14 @@ export class Repository {
     const ff = bereinigeFeiertage(config.feiertage);
     if (ff.fehler.length) warnungen.push(`config.json: ${ff.fehler.join('; ')} – ungültige Einträge ignoriert`);
     config.feiertage = ff.einstellung;
+    if (config.sitzungsArten !== undefined) {
+      const sa = config.sitzungsArten;
+      const ok = Array.isArray(sa) && sa.every((x) => x && typeof x.key === 'string' && x.key && typeof x.name === 'string' && typeof x.kurz === 'string') && !pruefeArten(sa).length;
+      if (!ok) {
+        warnungen.push('config.json: Sitzungsarten ungültig – Standardarten verwendet');
+        delete config.sitzungsArten;
+      }
+    }
 
     let lieferanten: Lieferanten = { schemaVersion: 1, lieferanten: [] };
     if (await this.ordner.existiert(PFAD.lieferanten)) {
@@ -159,6 +175,7 @@ export class Repository {
     projekte.sort((a, b) => a.projekt.projektNr.localeCompare(b.projekt.projektNr, 'de-CH', { numeric: true }));
     for (const p of projekte) {
       if (p.cqFehler) warnungen.push(`Projekt «${p.projekt.projektNr}»: dokumente.json fehlerhaft (${p.cqFehler}) – Dokumente nur lesbar, Rest geladen`);
+      if (p.sitzungenFehler) warnungen.push(`Projekt «${p.projekt.projektNr}»: sitzungen.json fehlerhaft (${p.sitzungenFehler}) – Sitzungen nur lesbar, Rest geladen`);
       if (p.risikenFehler) warnungen.push(`Projekt «${p.projekt.projektNr}»: risiken.json fehlerhaft (${p.risikenFehler}) – Risiken nur lesbar, Rest geladen`);
       const f = validiereStruktur(p.projekt.elemente);
       if (f.length) warnungen.push(`Projekt «${p.projekt.projektNr}»: ${f.join('; ')}`);
@@ -229,10 +246,35 @@ export class Repository {
         risikenFehler = (e as Error).message;
       }
     }
-    return { ordner: o, projekt, belege, personal, planung, cq, risiken, ...(cqFehler ? { cqFehler } : {}), ...(risikenFehler ? { risikenFehler } : {}) };
+    let sitzungen: Sitzungen = { schemaVersion: 1, sitzungen: [] };
+    let sitzungenFehler: string | undefined;
+    if (await this.ordner.existiert(PFAD.sitzungen(o))) {
+      try {
+        const roh = await this.ordner.liesJson<unknown>(PFAD.sitzungen(o));
+        pruefeVersion(roh as { schemaVersion?: number }, PFAD.sitzungen(o));
+        const r = ladeSitzungDatei(roh);
+        sitzungen = r.daten;
+        if (r.fehler.length) sitzungenFehler = r.fehler.join('; ');
+      } catch (e) {
+        sitzungenFehler = (e as Error).message;
+      }
+    }
+    return {
+      ordner: o,
+      projekt,
+      belege,
+      personal,
+      planung,
+      cq,
+      risiken,
+      sitzungen,
+      ...(cqFehler ? { cqFehler } : {}),
+      ...(risikenFehler ? { risikenFehler } : {}),
+      ...(sitzungenFehler ? { sitzungenFehler } : {}),
+    };
   }
 
-  async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten, planung?: Planung, cq?: CqDokumente, risiken?: Risiken): Promise<ProjektDaten> {
+  async neuesProjekt(projekt: Projekt, belege?: Belege, personal?: Personalkosten, planung?: Planung, cq?: CqDokumente, risiken?: Risiken, sitzungen?: Sitzungen): Promise<ProjektDaten> {
     const o = ordnerName(projekt.projektNr);
     if (await this.ordner.ordnerExistiert(`${PFAD.projekte}/${o}`))
       throw new Error(`Ein Projekt mit der Nummer «${projekt.projektNr}» existiert bereits`);
@@ -248,8 +290,10 @@ export class Repository {
     if (cq) await this.ordner.schreibeJson(PFAD.cq(o), dk);
     const rk = risiken ?? { schemaVersion: 1, risiken: [] };
     if (risiken) await this.ordner.schreibeJson(PFAD.risiken(o), rk);
+    const sz = sitzungen ?? { schemaVersion: 1, sitzungen: [] };
+    if (sitzungen) await this.ordner.schreibeJson(PFAD.sitzungen(o), sz);
     await this.ordner.schreibeJson(PFAD.protokoll(o), { schemaVersion: 1, eintraege: [] } satisfies Protokoll);
-    return { ordner: o, projekt, belege: b, personal: pk, planung: pl, cq: dk, risiken: rk };
+    return { ordner: o, projekt, belege: b, personal: pk, planung: pl, cq: dk, risiken: rk, sitzungen: sz };
   }
 
   async speichereProjekt(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
@@ -274,6 +318,10 @@ export class Repository {
 
   async speichereRisiken(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
     await this.ordner.schreibeJson(PFAD.risiken(pd.ordner), pd.risiken, opts);
+  }
+
+  async speichereSitzungen(pd: ProjektDaten, opts: { erzwingen?: boolean } = {}): Promise<void> {
+    await this.ordner.schreibeJson(PFAD.sitzungen(pd.ordner), pd.sitzungen, opts);
   }
 
   async speicherePersonen(personen: Personen, opts: { erzwingen?: boolean } = {}): Promise<void> {

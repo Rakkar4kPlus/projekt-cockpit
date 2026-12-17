@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Modul 5 «Übersicht über alle Projekte» (08-uebersicht.md, Ü2): Teilampeln je Projekt, «im Soll», Kopfkennzahlen, drei Listen.
-  // Nur Auswertung – ändert keine Daten.
+  // Seite «Projekte» (E1): Lage aller Projekte (Modul 5, 08-uebersicht.md) mit Projektverwaltung
+  // (Neues Projekt, Projekte hinzufügen, Testprojekt, Entfernen). Die Auswertung selbst ändert keine Daten.
   import Seitenkopf from '../components/Seitenkopf.svelte';
   import AmpelIcon from '../components/AmpelIcon.svelte';
   import RisikoStufe from '../components/RisikoStufe.svelte';
   import Icon from '../components/Icon.svelte';
+  import ProjektVerwaltung from '../components/ProjektVerwaltung.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
-  import { KRUME_PROJEKTE } from '../navigation';
   import { formatBetrag, STATUS_TEXT } from '../format';
   import { formatDatum, heuteIso } from '../../domain/money';
   import { baueIndex, effektiverStatus } from '../../domain/struktur';
@@ -28,6 +28,10 @@
   const projekte = $derived(app.stand?.projekte ?? []);
   const personen = $derived(app.stand?.personen.personen ?? []);
   const personNach = $derived(new Map(personen.map((p) => [p.id, p])));
+
+  let verwaltung: ProjektVerwaltung | undefined = $state();
+  const hatTestprojekt = $derived(projekte.some((p) => p.projekt.testdaten));
+  const pdNach = $derived(new Map(projekte.map((p) => [p.ordner, p])));
 
   let abgeschlossene = $state(false);
   let nurNichtImSoll = $state(false);
@@ -121,13 +125,27 @@
   {/if}
 {/snippet}
 
-<Seitenkopf pfad={[KRUME_PROJEKTE]} titel="Übersicht" />
+<Seitenkopf pfad={[]} titel="Projekte">
+  {#snippet aktionen()}
+    {#if !hatTestprojekt}
+      <button class="btn" onclick={() => app.testprojektAnlegen()}>Testprojekt laden</button>
+    {/if}
+    <button class="btn" onclick={() => verwaltung?.zipWaehlen()} title="ZIP mit Projektordnern (projekte/&lt;Nr&gt;/…) – bestehende Projekte bleiben unverändert"><Icon name="upload" /> Projekte hinzufügen (ZIP)</button>
+    <button class="btn btn-primary" onclick={() => verwaltung?.neu()}><Icon name="plus" /> Neues Projekt</button>
+  {/snippet}
+</Seitenkopf>
+
+<ProjektVerwaltung bind:this={verwaltung} />
 
 {#if projekte.length === 0}
   <div class="karte leer">
     <h2>Noch keine Projekte</h2>
-    <p class="muted">Sobald Projekte angelegt sind, zeigt diese Seite, welche im Soll sind und wo es brennt.</p>
-    <a class="btn btn-primary" href={routeZuHash({ seite: 'uebersicht' })}>Zu «Alle Projekte»</a>
+    <p class="muted">Legen Sie ein Projekt aus einer Vorlage an, lesen Sie Projekte aus einem ZIP ein – oder laden Sie das Testprojekt mit fiktiven Daten, um das Tool kennenzulernen. Danach zeigt diese Seite, welche Projekte im Soll sind und wo es brennt.</p>
+    <div class="knoepfe">
+      <button class="btn btn-primary" onclick={() => verwaltung?.neu()}><Icon name="plus" /> Neues Projekt</button>
+      <button class="btn" onclick={() => verwaltung?.zipWaehlen()}><Icon name="upload" /> Projekte hinzufügen (ZIP)</button>
+      <button class="btn" onclick={() => app.testprojektAnlegen()}>Testprojekt laden</button>
+    </div>
   </div>
 {:else}
   <ul class="kpis" aria-label="Kopfkennzahlen der angezeigten Projekte">
@@ -181,6 +199,7 @@
           <th class="num">Obligo</th>
           <th class="num">Ist</th>
           <th class="num">Rest</th>
+          <th><span class="sr-only">Aktionen</span></th>
         </tr>
       </thead>
       <tbody>
@@ -217,9 +236,14 @@
             {:else}
               <td colspan="4" class="muted">keine Struktur</td>
             {/if}
+            <td class="aktion">
+              {#if pdNach.get(l.ordner)}
+                <button class="btn btn-sm" onclick={() => verwaltung?.entfernenOeffnen(pdNach.get(l.ordner)!)} aria-label="Projekt {l.projektNr} entfernen" title="Projekt entfernen"><Icon name="trash" /></button>
+              {/if}
+            </td>
           </tr>
         {:else}
-          <tr><td colspan="10" class="muted">{nurNichtImSoll ? 'Alle angezeigten Projekte sind im Soll.' : 'Keine Projekte (abgeschlossene ausgeblendet).'}</td></tr>
+          <tr><td colspan="11" class="muted">{nurNichtImSoll ? 'Alle angezeigten Projekte sind im Soll.' : 'Keine Projekte (abgeschlossene ausgeblendet).'}</td></tr>
         {/each}
       </tbody>
       {#if lagen.length > 1}
@@ -230,6 +254,7 @@
             <td class="num">{formatBetrag(totalObligo)}</td>
             <td class="num">{formatBetrag(kz.ist)}</td>
             <td class="num" class:neg={kz.rest < 0}>{formatBetrag(kz.rest)}</td>
+            <td></td>
           </tr>
         </tfoot>
       {/if}
@@ -536,6 +561,15 @@
   .rechts {
     margin-left: auto;
     white-space: nowrap;
+  }
+  .aktion {
+    width: 1%;
+    text-align: right;
+  }
+  .knoepfe {
+    display: flex;
+    gap: var(--sp-2);
+    flex-wrap: wrap;
   }
   .leer {
     padding: var(--sp-5);

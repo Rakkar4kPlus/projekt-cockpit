@@ -7,7 +7,7 @@ import { elementAendern } from '../domain/struktur';
 import { STANDARD_VORLAGE, projektAusVorlage } from '../domain/vorlage';
 import { buchungFuer } from '../domain/personal';
 import { plusAT, plusTage } from '../domain/planung';
-import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Risiken, Risiko, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
+import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Risiken, Risiko, Sitzung, Sitzungen, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
 
 export const TEST_PROJEKT_NR = 'T.00001';
 
@@ -36,7 +36,7 @@ const PERSONEN: Person[] = [
   { id: 'p-test', name: 'Test Lukas', kuerzel: 'LT', rolle: 'Projektleitung', email: 'l.test@example.com', sollstundenMonat: 18_200, stundensaetze: [{ abMonat: '2026-01', satzRp: 14_000 }], aktiv: false },
 ].map((p) => ({ ...p, testdaten: true }));
 
-export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten; personen: Personen; personal: Personalkosten; planung: Planung; cq: CqDokumente; risiken: Risiken } {
+export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; belege: Belege; lieferanten: Lieferanten; personen: Personen; personal: Personalkosten; planung: Planung; cq: CqDokumente; risiken: Risiken; sitzungen: Sitzungen } {
   let n = 0;
   const idGen = () => `test-${(++n).toString().padStart(4, '0')}`;
   let projekt = projektAusVorlage(
@@ -119,6 +119,63 @@ export function erstelleTestdaten(jetzt = new Date()): { projekt: Projekt; beleg
     planung: { schemaVersion: 1, aufgaben: testPlanung(ts, heuteIso(jetzt), id) },
     cq: testDokumente(ts, heuteIso(jetzt), id),
     risiken: testRisiken(ts, heuteIso(jetzt)),
+    sitzungen: testSitzungen(ts, heuteIso(jetzt)),
+  };
+}
+
+/** Fiktive Sitzungen (Modul 6), relativ zum Anlagetag: zwei abgeschlossene Jour fixe mit Pendenzen, ein Entwurf. */
+function testSitzungen(ts: string, heute: string): Sitzungen {
+  const K = (n: number) => plusTage(heute, n);
+  const z = (id: string, f: Omit<Sitzung, 'id' | 'erstellt' | 'geaendert' | 'art' | 'teilnehmer'> & Partial<Pick<Sitzung, 'art' | 'teilnehmer'>>): Sitzung => ({
+    id: `s-${id}`,
+    art: 'jourfixe',
+    teilnehmer: ['p-muster', 'p-beispiel'],
+    erstellt: ts,
+    geaendert: ts,
+    testdaten: true,
+    ...f,
+  });
+  return {
+    schemaVersion: 1,
+    sitzungen: [
+      z('1', {
+        nr: 'JF-01',
+        datum: K(-15),
+        zeit: '10:00',
+        ort: 'Teams',
+        extern: [{ name: 'Muster Peter', firma: 'Muster Apparatebau AG (fiktiv)' }],
+        punkte: [
+          { id: 'k1', titel: 'Lieferstatus Rührwerk', notiz: 'Lieferant meldet Verzug beim Guss (fiktiv).', typ: 'info' },
+          { id: 'k2', titel: 'Revidierte Offerte Rührwerk einholen', typ: 'pendenz', pendenzId: 'a-p01' },
+        ],
+        status: 'abgeschlossen',
+        abgeschlossenAm: K(-15),
+      }),
+      z('2', {
+        nr: 'JF-02',
+        datum: K(-8),
+        zeit: '10:00',
+        ort: 'Teams',
+        entschuldigt: ['p-test'],
+        punkte: [
+          { id: 'k1', titel: 'FAT findet wie geplant statt', typ: 'beschluss' },
+          { id: 'k2', titel: 'Zutritt Reinraum für Monteure klären', typ: 'pendenz', pendenzId: 'a-p02' },
+          { id: 'k3', titel: 'FAT-Termin mit Lieferant bestätigen', typ: 'pendenz', pendenzId: 'a-p03' },
+          { id: 'k4', titel: 'Schulung Bedienpersonal planen', typ: 'pendenz', pendenzId: 'a-p06' },
+        ],
+        pendenzenStand: [{ aufgabeId: 'a-p01', stand: 'Offerte angefragt, Antwort ausstehend (fiktiv)' }],
+        status: 'abgeschlossen',
+        abgeschlossenAm: K(-8),
+      }),
+      z('3', {
+        nr: 'JF-03',
+        datum: K(-1),
+        zeit: '10:00',
+        ort: 'Teams',
+        punkte: [{ id: 'k1', titel: 'Stand FAT-Vorbereitung', notiz: 'Prüfpunkte mit Lieferant abgestimmt (fiktiv).', typ: 'info' }],
+        status: 'entwurf',
+      }),
+    ],
   };
 }
 
@@ -140,8 +197,8 @@ function testPlanung(ts: string, heute: string, el: (suffix: string) => string):
     testdaten: true,
     ...f,
   });
-  const sitzung1 = `Sitzung ${ch(K(-15))}`;
-  const sitzung2 = `Sitzung ${ch(K(-8))}`;
+  const sitzung1 = `JF-01 vom ${ch(K(-15))}`;
+  const sitzung2 = `JF-02 vom ${ch(K(-8))}`;
   return [
     x('ph1', { nr: '1', titel: 'Engineering', art: 'phase' }),
     x('11', { nr: '1.1', titel: 'URS finalisieren', art: 'vorgang', parentId: 'a-ph1', start: T(-28), ende: T(-19), status: 'erledigt', erledigtAm: T(-19), fortschrittBp: 10000, verantwortlich: 'p-muster', elementId: el('.01.789.10') }),

@@ -5,7 +5,6 @@
   import Dialog from './components/Dialog.svelte';
   import Icon from './components/Icon.svelte';
   import Start from './views/Start.svelte';
-  import Uebersicht from './views/Uebersicht.svelte';
   import Gesamtuebersicht from './views/Gesamtuebersicht.svelte';
   import Strukturbaum from './views/Strukturbaum.svelte';
   import Einstellungen from './views/Einstellungen.svelte';
@@ -21,6 +20,7 @@
   import Planung from './views/Planung.svelte';
   import Dokumente from './views/Dokumente.svelte';
   import Risiken from './views/Risiken.svelte';
+  import Sitzungen from './views/Sitzungen.svelte';
   import { app } from './app.svelte';
   import { KRUME_PROJEKTE } from './navigation';
 
@@ -104,8 +104,6 @@
     <Sidebar />
     <main id="inhalt" class="inhalt" tabindex="-1">
       {#if r.seite === 'uebersicht'}
-        <Uebersicht />
-      {:else if r.seite === 'gesamt'}
         <Gesamtuebersicht />
       {:else if r.seite === 'einstellungen'}
         <Einstellungen tab={r.tab ?? 'allgemein'} />
@@ -128,6 +126,8 @@
           <Planung {pd} tab={r.planTab} aufgabe={r.aufgabe} />
         {:else if r.ansicht === 'dokumente'}
           <Dokumente {pd} tab={r.dokTab} auswahl={r.auswahl} system={r.system} typ={r.typ} dok={r.dok} />
+        {:else if r.ansicht === 'sitzungen'}
+          <Sitzungen {pd} auswahl={r.auswahl} />
         {:else if r.ansicht === 'risiken'}
           <Risiken {pd} tab={r.risTab} auswahl={r.auswahl} />
         {:else if r.ansicht === 'protokoll'}

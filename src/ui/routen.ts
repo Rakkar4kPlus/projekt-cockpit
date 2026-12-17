@@ -4,13 +4,11 @@ export type EinstellungenTab = 'allgemein' | 'vorlagen' | 'datenordner';
 export type PlanungTab = 'zeitplan' | 'aufgaben' | 'board';
 export type DokTab = 'matrix' | 'liste' | 'abweichungen' | 'systeme';
 export type RisTab = 'register' | 'matrix';
-export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung' | 'dokumente' | 'risiken';
+export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung' | 'dokumente' | 'risiken' | 'sitzungen';
 
 /** K1: «uebersicht» = Projektliste (#/projekte); Ansicht baum/belege/personal = Register im Bereich «Kosten». */
 export type Route =
   | { seite: 'uebersicht' }
-  /** Modul 5 (08-uebersicht.md, F4): Lage aller Projekte */
-  | { seite: 'gesamt' }
   | { seite: 'einstellungen'; tab?: EinstellungenTab }
   | { seite: 'hilfe' }
   | { seite: 'lieferanten' }
@@ -39,7 +37,7 @@ export type Route =
       typ?: string;
       /** dokumente/abweichungen/neu: Vorbelegung Dokument */
       dok?: string;
-      /** risiken: Register (ohne = Register); gewähltes Risiko in «auswahl» */
+      /** risiken: Register (ohne = Register); gewähltes Risiko in «auswahl»; sitzungen: gewählte Sitzung oder «neu» */
       risTab?: RisTab;
     };
 
@@ -74,8 +72,8 @@ export function parseHash(h: string): Route {
       return { seite: 'einstellungen', tab: 'vorlagen' };
     case 'hilfe':
       return { seite: 'hilfe' };
-    case 'uebersicht-projekte':
-      return { seite: 'gesamt' };
+    case 'uebersicht-projekte': // E1: Übersicht und Projektliste sind eine Seite
+      return { seite: 'uebersicht' };
     case 'lieferanten':
       return { seite: 'lieferanten' };
     case 'personen':
@@ -120,8 +118,11 @@ export function parseHash(h: string): Route {
           const a = tab ? t[4] || undefined : undefined;
           return { seite: 'projekt', ordner: o, ansicht: 'risiken', ...(tab ? { risTab: tab } : {}), ...(a ? { auswahl: a } : {}) };
         }
-        case 'protokoll':
-          return p(o, t[2]);
+        case 'protokoll': // F4: heisst «Änderungen»; alte Adresse bleibt gültig
+        case 'aenderungen':
+          return p(o, 'protokoll');
+        case 'sitzungen':
+          return { seite: 'projekt', ordner: o, ansicht: 'sitzungen', ...(t[3] ? { auswahl: t[3] } : {}) };
         default:
           return p(o, 'cockpit');
       }
@@ -136,8 +137,6 @@ export function routeZuHash(r: Route): string {
   switch (r.seite) {
     case 'uebersicht':
       return '#/projekte';
-    case 'gesamt':
-      return '#/uebersicht-projekte';
     case 'projekt': {
       const basis = `#/p/${e(r.ordner)}`;
       switch (r.ansicht) {
@@ -163,6 +162,10 @@ export function routeZuHash(r: Route): string {
           const qs = q.toString();
           return `${basis}/dokumente/${r.dokTab}${r.auswahl ? '/' + e(r.auswahl) : ''}${qs ? '?' + qs : ''}`;
         }
+        case 'protokoll':
+          return `${basis}/aenderungen`;
+        case 'sitzungen':
+          return `${basis}/sitzungen${r.auswahl ? '/' + e(r.auswahl) : ''}`;
         case 'risiken':
           return `${basis}/risiken${r.risTab ? '/' + r.risTab + (r.auswahl ? '/' + e(r.auswahl) : '') : ''}`;
         default:

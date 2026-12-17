@@ -80,7 +80,7 @@
 
 <header class="kopf">
   <div class="links">
-    <button class="home" onclick={() => app.gehe({ seite: 'uebersicht' })} aria-label="Alle Projekte">
+    <button class="home" onclick={() => app.gehe({ seite: 'uebersicht' })} aria-label="Projekte (Übersicht)">
       <Icon name="home" size={20} />
     </button>
     {#if projekt}<span class="aktuell" title={projekt.projekt.bezeichnung}>{projekt.projekt.projektNr} · {projekt.projekt.bezeichnung}</span>{/if}

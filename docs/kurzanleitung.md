@@ -13,15 +13,15 @@ Die App läuft im Browser; **alle Daten bleiben in einem Ordner auf Ihrem Gerät
 
 Links in der Seitenleiste:
 
-- **Projekte → Übersicht**: Lage aller Projekte auf einer Seite: Ampeln Kosten, Termine, Dokumente, Risiken und «im Soll» ja/nein, dazu Listen über alle Projekte (siehe Kap. 10).
-- **Projekte → Alle Projekte**: Liste aller Projekte mit Budget, Obligo, Ist, Rest und Ausschöpfung, ab zwei Projekten mit Totalzeile. Ein Klick auf ein Projekt öffnet sein **Cockpit**.
+- **Projekte → Übersicht** (Seite «Projekte»): alle Projekte auf einer Seite mit Budget, Obligo, Ist, Rest, Ampeln Kosten, Termine, Dokumente, Risiken und «im Soll» ja/nein, dazu Listen über alle Projekte (siehe Kap. 11). Hier legen Sie auch Projekte an, fügen sie per ZIP hinzu oder entfernen sie.
 - Unter dem gewählten Projekt:
   - **Cockpit**: Kennzahlen, nächste Meilensteine, überfällige Pendenzen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
   - **Kosten**: drei Register, **Struktur** (Kostenstruktur mit Budgets), **Belege** und **Personalkosten**, mit gemeinsamer Kennzahlenzeile.
   - **Planung**: Register **Zeitplan**, **Aufgaben** und **Board**. Die Zahl neben «Planung» zeigt Aufgaben im Verzug.
   - **Dokumente**: C&Q-Dokumente je System, Register **Matrix**, **Liste**, **Abweichungen** und **Systeme**. Die Zahl neben «Dokumente» zeigt überfällige Dokumente.
   - **Risiken**: Risikoregister mit Register **Register** und **Matrix**. Die Zahl neben «Risiken» zeigt offene Risiken «hoch» oder mit fälliger Überprüfung.
-  - **Protokoll**.
+  - **Sitzungen**: Jour fixe, Kick-off, Begehungen usw. mit Teilnehmern, Punkten und dem Stand der offenen Pendenzen (Kap. 10).
+  - **Änderungen** (klein, ganz unten): das Änderungsprotokoll des Projekts, nur lesen.
 - **Stammdaten**: Personen und Lieferanten (für alle Projekte).
 - Unten: **Einstellungen** (Register Allgemein, Vorlagen, Datenordner & Sicherung) und diese **Kurzanleitung**.
 
@@ -44,15 +44,15 @@ Die Suche oben findet Projekte, Elemente (auch Kurznummern wie `699.01`), Belege
 2. Ist der Ordner leer, wird er eingerichtet (`config.json`, `vorlagen/`, `projekte/`). Ein bestehender Datenordner wird geöffnet.
 3. Nach einem Browser-Neustart: **Ordner «…» öffnen** klicken und den Zugriff bestätigen. Danach sind alle Daten wieder da.
 
-Zum Kennenlernen: **Alle Projekte → Testprojekt laden** (fiktive Daten, als «Testdaten» markiert), Nummer T.00001).
+Zum Kennenlernen: **Übersicht → Testprojekt laden** (fiktive Daten, als «Testdaten» markiert), Nummer T.00001).
 
-**Projekte hinzufügen (ZIP)** unter **Alle Projekte**: liest ein ZIP mit Projektordnern (`projekte/<Nummer>/projekt.json` …) und ergänzt diese Projekte. Bestehende Projekte und alle übrigen Daten bleiben unverändert; ein Ordner, den es schon gibt, wird nie überschrieben. (Die **Sicherung (ZIP)** in den Einstellungen ersetzt dagegen den ganzen Datenordner.)
+**Projekte hinzufügen (ZIP)** auf der Seite **Projekte**: liest ein ZIP mit Projektordnern (`projekte/<Nummer>/projekt.json` …) und ergänzt diese Projekte. Bestehende Projekte und alle übrigen Daten bleiben unverändert; ein Ordner, den es schon gibt, wird nie überschrieben. (Die **Sicherung (ZIP)** in den Einstellungen ersetzt dagegen den ganzen Datenordner.)
 
-**Projekt entfernen**: in **Alle Projekte** der Papierkorb am Zeilenende. Vorher legt die App eine Sicherung des Projektordners als ZIP in `.backup/` ab; über «Projekte hinzufügen (ZIP)» lässt sich das Projekt wieder einlesen. Bei echten Projekten mit Inhalt muss zur Bestätigung die Projektnummer eingegeben werden.
+**Projekt entfernen**: auf der Seite **Projekte** der Papierkorb am Zeilenende. Vorher legt die App eine Sicherung des Projektordners als ZIP in `.backup/` ab; über «Projekte hinzufügen (ZIP)» lässt sich das Projekt wieder einlesen. Bei echten Projekten mit Inhalt muss zur Bestätigung die Projektnummer eingegeben werden.
 
 ## 4. Projekt und Kostenstruktur
 
-- **Alle Projekte → Neues Projekt**: Projektnummer, Bezeichnung und Vorlage wählen. Die Elementnummern werden vorgeschlagen und sind danach frei änderbar.
+- **Projekte → Neues Projekt**: Projektnummer, Bezeichnung und Vorlage wählen. Die Elementnummern werden vorgeschlagen und sind danach frei änderbar.
 - **Kosten → Struktur**: Element anklicken öffnet rechts das Detail-Panel.
   - **Budget schnell erfassen**: Klick auf den Betrag eines Blatts (oder **F2**), Originalbudget eingeben, **Enter** oder **Tab** speichert und springt zum nächsten Blatt, **Esc** bricht ab. Blätter mit Nachträgen öffnen stattdessen das Detail-Panel (die Zelle zeigt dort Original + Nachträge).
   - **Suchfeld** über der Tabelle: findet Elemente nach Nummer (auch Kurznummer wie `789.10`) oder Bezeichnung.
@@ -118,7 +118,7 @@ Es gibt nur **Aufgaben**, in drei Arten:
 - **Meilenstein gefährdet** (orange): Ein Vorgänger ist im Verzug.
 - **Vorgänger** (Detail-Panel): Ende → Start. Beginnt ein Vorgang vor dem Ende seines Vorgängers, warnt die App (keine Sperre).
 - **Bezug Kostenelement**: verbindet eine Aufgabe mit der Kostenstruktur. Löschen Sie ein solches Element, fragt die App nach und entfernt den Bezug.
-- Jede Änderung steht im **Protokoll** des Projekts.
+- Jede Änderung steht unter **Änderungen** des Projekts.
 
 ### Zeitplan
 
@@ -218,7 +218,7 @@ Kennzahl = Wahrscheinlichkeit × Auswirkung.
 
 - Wahrscheinlichkeit: 1 = unwahrscheinlich (< 10 %), 2 = möglich (10–50 %), 3 = wahrscheinlich (> 50 %).
 - Auswirkung: 1 = gering (Verzug < 1 Woche, kein Einfluss auf Qualität), 2 = mittel (Verzug 1–4 Wochen oder Nacharbeit), 3 = hoch (Verzug > 4 Wochen, Meilenstein gefährdet, GMP/HSE betroffen).
-- Es gibt nur eine Bewertung: Wirken Massnahmen, die Bewertung anpassen. Frühere Werte stehen im Protokoll.
+- Es gibt nur eine Bewertung: Wirken Massnahmen, die Bewertung anpassen. Frühere Werte stehen unter «Änderungen».
 
 ### Massnahmen
 
@@ -237,7 +237,7 @@ Warnungen gelten nach einem zweiten Klick auf Speichern als bestätigt:
 
 Ohne Bestätigung sichtbar: **Überprüfung fällig** (Datum erreicht, nicht geschlossen) und **überfällige Massnahmen** in Rot.
 
-Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeigt, fragt die App nach und entfernt den Verweis (im Protokoll vermerkt).
+Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeigt, fragt die App nach und entfernt den Verweis (unter «Änderungen» vermerkt).
 
 ### Matrix und Cockpit
 
@@ -245,17 +245,30 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
 - **Cockpit**: Karte «Top-Risiken» (die fünf offenen Risiken mit der höchsten Kennzahl) mit kleiner Matrix.
 - **Weitergeben**: Mail oder Teams-Chat mit vorbereitetem Text (wie bei Aufgaben).
 
-## 10. Cockpit, Auswertung und Export
+## 10. Sitzungen (Jour fixe)
+
+**Sitzungen** listet alle Sitzungen des Projekts, die neueste zuoberst, mit Teilnehmern, Anzahl Punkte und noch offenen Pendenzen daraus.
+
+- **+ Sitzung**: Art, Nummer (Vorschlag aus dem Kürzel der Art, z. B. JF-04, änderbar), Datum, Zeit, Ort. Teilnehmer, Zeit und Ort werden von der letzten Sitzung gleicher Art übernommen.
+- **Folgesitzung**: neue Sitzung eine Woche später mit gleicher Art, gleichen Teilnehmern (auch den Entschuldigten), Externen, Ort und Zeit.
+- **Teilnehmer**: je Person «anwesend» oder «entschuldigt»; **Externe** mit Name und Firma.
+- **Offene Pendenzen**: alle offenen Pendenzen des Projekts (aus früheren Sitzungen, Risiken, Abweichungen, Planung). Je Pendenz halten Sie den **Stand** fest; **Erledigt**, **Fällig** und **Verantwortlich** werden beim Speichern in der Planung nachgeführt.
+- **Punkte**: Typ **Info**, **Beschluss** oder **Pendenz**. Unten Typ wählen, Titel tippen, **Enter** fügt den Punkt an. Ein Punkt vom Typ Pendenz wird beim Speichern als Pendenz in der Planung angelegt (Quelle z. B. «JF-04 vom 23.12.2026»); Verantwortlich und Fällig gleich am Punkt eintragen.
+- **Speichern** (oder **Ctrl+S**) speichert den Entwurf. **Speichern & abschliessen** macht die Sitzung schreibgeschützt; **Wieder öffnen** erlaubt Korrekturen. Eine abgeschlossene Sitzung zeigt die Pendenzen mit dem damals festgehaltenen Stand.
+- **Löschen** einer Sitzung lässt die Pendenzen in der Planung bestehen. Wird eine Pendenz in der Planung gelöscht, bleibt der Punkt in der Sitzung, nur der Verweis wird entfernt.
+- **Eigene Sitzungsarten**: Einstellungen → Allgemein → **Sitzungsarten** (Name und Kürzel). Arten, die verwendet werden, lassen sich umbenennen, aber nicht entfernen.
+
+## 11. Cockpit, Auswertung und Export
 
 - **Cockpit**: Kennzahlen des Projekts, nächste Meilensteine, überfällige Pendenzen, überfällige Dokumente, offene Abweichungen, Top-Risiken, Kostenverlauf je Monat (Rechnungen nach Belegdatum, Personalkosten nach Monat), kumuliertes Ist gegen Budget, Top-Lieferanten und offene/überfällige Rechnungen.
   Liegen Elemente über Budget, weist ein Hinweis oben darauf hin.
   Im Diagramm zeigt die Maus oder die Pfeiltasten die Werte eines Monats. **Tabelle** zeigt dieselben Werte als Tabelle.
-- **Export**: Kostenstruktur, Belege, Personalkosten und Protokoll als **CSV** (Semikolon, UTF-8) oder **Excel**; **Alles als Excel** erzeugt eine Datei mit allen Blättern.
-- **Protokoll**: alle Änderungen an Buchungen dieses Projekts, und unter «Stammdaten» die Änderungen an Personen und Lieferanten. Nur lesen.
+- **Export**: Kostenstruktur, Belege, Personalkosten und Änderungsprotokoll als **CSV** (Semikolon, UTF-8) oder **Excel**; **Alles als Excel** erzeugt eine Datei mit allen Blättern.
+- **Änderungen**: alle Änderungen an Buchungen, Planung, Dokumenten, Risiken und Sitzungen dieses Projekts, und unter «Stammdaten» die Änderungen an Personen und Lieferanten. Nur lesen.
 
 ### Übersicht über alle Projekte
 
-**Projekte → Übersicht** zeigt, welche Projekte im Soll sind und wo es brennt. Die Seite ändert keine Daten.
+**Projekte → Übersicht** (Seite «Projekte») zeigt, welche Projekte im Soll sind und wo es brennt. Die Seite ändert keine Daten.
 
 | Bereich | orange (Achtung) | rot (kritisch) |
 |---|---|---|
@@ -287,7 +300,7 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
 Beträge werden standardmässig **netto** (exkl. MWST) verglichen; umschaltbar unter **Einstellungen → Allgemein**.
 Offene Rechnungen sind immer brutto (Zahlungssicht).
 
-## 11. Sicherung
+## 12. Sicherung
 
 - **Einstellungen → Datenordner & Sicherung**: **Export** speichert den ganzen Datenordner als ZIP-Datei.
 - **Import** stellt einen ZIP-Stand vollständig wieder her. Vorher legt die App eine Sicherung des aktuellen Stands in `.backup/` ab.
@@ -295,7 +308,7 @@ Offene Rechnungen sind immer brutto (Zahlungssicht).
 - Zusätzlich legt die App **einmal pro Tag und Datei** vor der ersten Änderung eine Kopie in `.backup/` ab (`<Datei>.<Datum>.bak`). Die letzten 30 Tageskopien bleiben erhalten.
 - Lange Listen (Belege, Protokoll) zeigen zuerst 200 Zeilen; **Weitere anzeigen** oder **Alle anzeigen** lädt den Rest.
 
-## 12. Wenn etwas nicht klappt
+## 13. Wenn etwas nicht klappt
 
 | Meldung | Vorgehen |
 |---|---|

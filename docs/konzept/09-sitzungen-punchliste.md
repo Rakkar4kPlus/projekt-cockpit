@@ -1,6 +1,6 @@
 # Modul 6 «Sitzungen» und Modul 7 «Punchliste» – Konzept (S1)
 
-Stand: 17.12.2026 · Status: S1 überarbeitet nach AC2 (F1–F8 beantwortet), Struktur-Entscheide E1–E3 offen · Grundlage: AB3 (Jour fixe dokumentieren), T4 (Punchliste)
+Stand: 17.12.2026 · Status: S1 freigegeben (AC2, AD1: E1–E3 übernommen); S2 Sitzungen umgesetzt, S3 Punchliste offen · Grundlage: AB3 (Jour fixe dokumentieren), T4 (Punchliste)
 
 ## 0. Ausgangslage
 
