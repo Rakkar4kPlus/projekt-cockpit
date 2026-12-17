@@ -1,6 +1,6 @@
 # Modul 6 «Sitzungen» und Modul 7 «Punchliste» – Konzept (S1)
 
-Stand: 17.12.2026 · Status: S1 freigegeben (AC2, AD1); S2 Sitzungen freigegeben (AE1); S3 Punchliste umgesetzt (in dokumente.json, Feld «punch») · Grundlage: AB3 (Jour fixe dokumentieren), T4 (Punchliste)
+Stand: 17.12.2026 · Status: abgeschlossen – S1 (AC2, AD1), S2 Sitzungen (AE1), S3 Punchliste (AF1), Version 1.6.0 · Grundlage: AB3 (Jour fixe dokumentieren), T4 (Punchliste)
 
 ## 0. Ausgangslage
 
