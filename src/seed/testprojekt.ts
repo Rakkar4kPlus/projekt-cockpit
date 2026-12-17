@@ -7,7 +7,8 @@ import { elementAendern } from '../domain/struktur';
 import { STANDARD_VORLAGE, projektAusVorlage } from '../domain/vorlage';
 import { buchungFuer } from '../domain/personal';
 import { plusAT, plusTage } from '../domain/planung';
-import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Risiken, Risiko, Sitzung, Sitzungen, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
+import { bereinigePunch } from '../domain/punch';
+import type { Abweichung, Aufgabe, Beleg, BelegTyp, Belege, CqDokument, CqDokumente, CqSystem, DokStatus, Lieferant, Risiken, Risiko, Sitzung, Sitzungen, PunchPunkt, Lieferanten, Person, Personalkosten, Personen, Planung, Projekt, Waehrung } from '../domain/types';
 
 export const TEST_PROJEKT_NR = 'T.00001';
 
@@ -285,7 +286,24 @@ function testDokumente(ts: string, heute: string, el: (suffix: string) => string
     a('4', { nr: 'ABW-004', dokumentId: 'd-ksat', pruefpunkt: '3.1', titel: 'Not-Aus-Kreis ohne Rückmeldung an Leitsystem (fiktiv)', klasse: 'kritisch', retest: true, status: 'offen', verantwortlich: 'p-beispiel', faelligAm: K(5), erfasstAm: K(-1) }),
     a('3', { nr: 'ABW-003', dokumentId: 'd-dq', titel: 'Werkstoffnachweis nachgereicht (fiktiv)', klasse: 'minor', status: 'geschlossen', verantwortlich: 'p-muster', erfasstAm: K(-12), geschlossenAm: K(-7) }),
   ];
-  return { schemaVersion: 1, vorlage: 'cq-standard', systeme, dokumente, abweichungen };
+  const pp = (id: string, f: Omit<PunchPunkt, 'id' | 'erstellt' | 'geaendert' | 'status' | 'erfasstAm'> & Partial<Pick<PunchPunkt, 'status' | 'erfasstAm'>>): PunchPunkt => ({
+    id: `pl-${id}`,
+    status: 'offen',
+    erfasstAm: K(-6),
+    ...f,
+    erstellt: ts,
+    geaendert: ts,
+    testdaten: true,
+  });
+  const punch: PunchPunkt[] = [
+    pp('1', { nr: 'PL-001', art: 'aktion', titel: 'Isolation Kühlwasserleitung fehlt (fiktiv)', systemId: 's-r201', ort: 'R-201 Ebene 2', lieferantId: 'l-muster', verantwortlich: 'p-muster', faelligAm: K(-2), quelle: 'Begehung', verweis: 'Fotos/Begehung/PL-001.jpg', status: 'inArbeit' }),
+    pp('2', { nr: 'PL-002', art: 'aktion', titel: 'Typenschild Dosierpumpe nicht lesbar (fiktiv)', systemId: 's-p301', lieferantId: 'l-pumpen', verantwortlich: 'p-beispiel', faelligAm: K(6), quelle: 'Begehung' }),
+    pp('3', { nr: 'PL-003', art: 'frage', titel: 'Ist die Erdung der Bühne abgenommen? (fiktiv)', systemId: 's-r201', verantwortlich: 'p-muster', faelligAm: K(3), quelle: 'FAT' }),
+    pp('4', { nr: 'PL-004', art: 'frage', titel: 'Welche Kältemittelmenge ist eingefüllt? (fiktiv)', systemId: 's-k401', lieferantId: 'l-haustechnik', quelle: 'Begehung', antwort: '12 kg gemäss Lieferschein (fiktiv)', erfasstAm: K(-9) }),
+    pp('5', { nr: 'PL-005', art: 'information', titel: 'Montagegerüst wird am Freitag abgebaut (fiktiv)', quelle: 'JF-02' }),
+    pp('6', { nr: 'PL-006', art: 'aktion', titel: 'Schutzkappe Probenahmeventil ersetzt (fiktiv)', systemId: 's-r201', lieferantId: 'l-muster', faelligAm: K(-5), quelle: 'FAT', status: 'erledigt', erfasstAm: K(-12) }),
+  ].map((x) => bereinigePunch(x, heute));
+  return { schemaVersion: 1, vorlage: 'cq-standard', systeme, dokumente, abweichungen, punch };
 }
 
 /**

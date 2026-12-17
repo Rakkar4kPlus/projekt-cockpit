@@ -34,6 +34,7 @@
     abweichung: 'Abweichung',
     risiko: 'Risiko',
     sitzung: 'Sitzung',
+    punch: 'Punchpunkt',
   };
   const AKTION_TEXT: Record<string, string> = {
     erstellt: 'erstellt',
@@ -117,6 +118,12 @@
       case 'abweichung': {
         const a = pd.cq.abweichungen.find((x) => x.id === e.objektId);
         if (a) return { text: `${a.nr} ${a.titel}`, href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'dokumente', dokTab: 'abweichungen', auswahl: a.id }) };
+        const alt = altStand(e) as { nr?: string; titel?: string } | undefined;
+        return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
+      }
+      case 'punch': {
+        const x = pd.cq.punch.find((y) => y.id === e.objektId);
+        if (x) return { text: `${x.nr} ${x.titel}`, href: routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'dokumente', dokTab: 'punchliste', auswahl: x.id }) };
         const alt = altStand(e) as { nr?: string; titel?: string } | undefined;
         return { text: alt?.nr ? `${alt.nr} ${alt.titel ?? ''}` : e.objektId };
       }

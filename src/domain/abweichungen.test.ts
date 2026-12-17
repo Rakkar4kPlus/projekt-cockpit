@@ -20,7 +20,7 @@ const J = '2027-01-01T08:00:00';
 const H = '2027-03-10';
 const sys = neuesSystem({ id: 's1', nr: 'R201', name: 'Reaktor', komplexitaet: 'komplex', impact: 'direkt' }, J);
 const oq = neuesDokument({ id: 'd-oq', systemId: 's1', typ: 'oq', nr: 'OQ-R201-001', status: 'inAusfuehrung' }, H, J);
-const daten = (abweichungen: Abweichung[] = []): CqDokumente => ({ schemaVersion: 1, systeme: [sys], dokumente: [oq], abweichungen });
+const daten = (abweichungen: Abweichung[] = []): CqDokumente => ({ schemaVersion: 1, systeme: [sys], dokumente: [oq], abweichungen, punch: [] });
 const abw = (id: string, f: Partial<Abweichung> = {}) => neueAbweichung({ id, nr: id, dokumentId: 'd-oq', titel: 'Alarm fehlt', klasse: 'minor', ...f }, H, J);
 
 describe('Abweichungen (DK-10 … DK-13)', () => {

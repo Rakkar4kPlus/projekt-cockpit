@@ -313,6 +313,41 @@ export interface Abweichung {
   testdaten?: boolean;
 }
 
+/** Punchliste (09-sitzungen-punchliste.md Teil B): F5 Arten, F6 nur «Erledigt», E3 Frage mit Antwort, Information ohne Status/Termin. */
+export type PunchArt = 'aktion' | 'frage' | 'information';
+export type PunchStatus = 'offen' | 'inArbeit' | 'erledigt';
+
+export interface PunchPunkt {
+  id: string;
+  /** PL-001 … (Vorschlag, änderbar) */
+  nr: string;
+  art: PunchArt;
+  /** Beschreibung */
+  titel: string;
+  systemId?: string;
+  /** Ort / Tag-Nr. */
+  ort?: string;
+  /** Person-ID */
+  verantwortlich?: string;
+  lieferantId?: string;
+  /** nicht bei Information */
+  faelligAm?: string;
+  /** z. B. Begehung, FAT, SAT, JF-03 */
+  quelle?: string;
+  /** F7: Pfad oder Link zu Foto/Datei */
+  verweis?: string;
+  /** nur Frage: beantwortet = erledigt (E3) */
+  antwort?: string;
+  notiz?: string;
+  /** bei Information immer «offen» (ohne Bedeutung) */
+  status: PunchStatus;
+  erfasstAm: string;
+  erledigtAm?: string;
+  erstellt: string;
+  geaendert: string;
+  testdaten?: boolean;
+}
+
 export interface CqDokumente {
   schemaVersion: 1;
   /** Name der Dokumentvorlage (Standard: cq-standard) */
@@ -320,6 +355,8 @@ export interface CqDokumente {
   systeme: CqSystem[];
   dokumente: CqDokument[];
   abweichungen: Abweichung[];
+  /** Punchliste (S3); fehlt in älteren Dateien → leer */
+  punch: PunchPunkt[];
 }
 
 // ---------------------------------------------------------------- Modul 4 «Risiken» (07-risiken.md)
@@ -437,7 +474,8 @@ export type ProtokollObjekt =
   | 'dokument'
   | 'abweichung'
   | 'risiko'
-  | 'sitzung';
+  | 'sitzung'
+  | 'punch';
 export type ProtokollAktion =
   | 'erstellt'
   | 'geaendert'

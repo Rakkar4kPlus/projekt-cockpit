@@ -2,6 +2,7 @@
 import type { DokVorlage } from './dokumentVorlage';
 import { ablaufVon, dokFaelligkeit, dokVerzugTage, dokumentName } from './dokumente';
 import { abwVerzugTage } from './abweichungen';
+import { punchUeberfaellig, punchVerzugTage } from './punch';
 import type { Ampel, Kennzahlen } from './kennzahlen';
 import { gefaehrdetDurch, istImVerzug, plusTage, tageZwischen, vergleicheNr, verzug, verzugText } from './planung';
 import { kennzahl, istOffen as risikoOffen, pruefungFaellig, stufe } from './risiken';
@@ -44,7 +45,7 @@ export interface ProjektLage {
   testdaten: boolean;
   kosten: Bereich;
   termine: Bereich & { vorgaengeVerzug: number; meilensteineVerzug: number; meilensteineGefaehrdet: number; pendenzenUeberfaellig: number; naechsterMeilenstein?: Aufgabe; naechsterGefaehrdet: boolean };
-  dokumente: Bereich & { ueberfaellig: number; abwKritisch: number; abwMajorUeberfaellig: number; abwOffen: number };
+  dokumente: Bereich & { ueberfaellig: number; abwKritisch: number; abwMajorUeberfaellig: number; abwOffen: number; punchUeberfaellig: number };
   risiken: Bereich & { hoch: number; pruefungFaellig: number };
   /** F3: kein Bereich rot */
   imSoll: boolean;
@@ -106,11 +107,11 @@ export function termineBereich(aufgaben: readonly Aufgabe[], heute: string): Pro
   };
 }
 
-/** Dokumente (Kap. 3): rot = Abweichung Kritisch offen; orange = Dokument oder Abweichung Major überfällig. */
+/** Dokumente (Kap. 3): rot = Abweichung Kritisch offen; orange = Dokument, Abweichung Major oder Punchpunkt (Aktion/Frage) überfällig (F8). */
 export function dokumenteBereich(cq: CqDokumente, cqFehler: string | undefined, v: DokVorlage, aufgaben: readonly Aufgabe[], heute: string): ProjektLage['dokumente'] {
-  const leer = { ueberfaellig: 0, abwKritisch: 0, abwMajorUeberfaellig: 0, abwOffen: 0 };
+  const leer = { ueberfaellig: 0, abwKritisch: 0, abwMajorUeberfaellig: 0, abwOffen: 0, punchUeberfaellig: 0 };
   if (cqFehler) return { ampel: 'fehler', text: 'Datei fehlerhaft', gruende: ['dokumente.json fehlerhaft'], rot: [], ...leer };
-  if (!cq.dokumente.length && !cq.abweichungen.length) return { ampel: 'neutral', text: 'keine Dokumente', gruende: [], rot: [], ...leer };
+  if (!cq.dokumente.length && !cq.abweichungen.length && !(cq.punch ?? []).some((p) => p.art !== 'information')) return { ampel: 'neutral', text: 'keine Dokumente', gruende: [], rot: [], ...leer };
   const ueberfaellig = cq.dokumente.filter((d) => dokVerzugTage(d, ablaufVon(v, d), aufgaben, heute) > 0).length;
   const offen = cq.abweichungen.filter((a) => a.status !== 'geschlossen');
   const abwKritisch = offen.filter((a) => a.klasse === 'kritisch').length;
@@ -119,8 +120,10 @@ export function dokumenteBereich(cq: CqDokumente, cqFehler: string | undefined, 
   if (abwKritisch) gruende.push(`${n(abwKritisch, 'kritische Abweichung', 'kritische Abweichungen')} offen`);
   if (ueberfaellig) gruende.push(`${n(ueberfaellig, 'Dokument', 'Dokumente')} überfällig`);
   if (abwMajorUeberfaellig) gruende.push(`${n(abwMajorUeberfaellig, 'Abweichung Major', 'Abweichungen Major')} überfällig`);
-  const ampel: LageAmpel = abwKritisch ? 'rot' : ueberfaellig || abwMajorUeberfaellig ? 'orange' : 'gruen';
-  return { ampel, text: gruende[0] ?? 'im Plan', gruende, rot: abwKritisch ? [gruende[0]!] : [], ueberfaellig, abwKritisch, abwMajorUeberfaellig, abwOffen: offen.length };
+  const pu = punchUeberfaellig(cq.punch ?? [], heute).length;
+  if (pu) gruende.push(`${n(pu, 'Punchpunkt', 'Punchpunkte')} überfällig`);
+  const ampel: LageAmpel = abwKritisch ? 'rot' : ueberfaellig || abwMajorUeberfaellig || pu ? 'orange' : 'gruen';
+  return { ampel, text: gruende[0] ?? 'im Plan', gruende, rot: abwKritisch ? [gruende[0]!] : [], ueberfaellig, abwKritisch, abwMajorUeberfaellig, abwOffen: offen.length, punchUeberfaellig: pu };
 }
 
 /** Risiken (Kap. 3): rot = Risiko «hoch» offen; orange = Überprüfung fällig. */
@@ -217,7 +220,7 @@ export interface MeilensteinZeile {
 export interface UeberfaelligZeile {
   ordner: string;
   projektNr: string;
-  art: 'aufgabe' | 'dokument';
+  art: 'aufgabe' | 'dokument' | 'punch';
   aufgabeArt?: Aufgabe['art'];
   id: string;
   nr: string;
@@ -251,7 +254,7 @@ export function naechsteMeilensteine(p: readonly ListenProjekt[], heute: string,
     .sort((a, b) => a.datum.localeCompare(b.datum) || vergleicheNr(a.projektNr, b.projektNr) || vergleicheNr(a.aufgabe.nr, b.aufgabe.nr));
 }
 
-/** Überfällige Aufgaben (Vorgänge, Meilensteine, Pendenzen) und Dokumente, am längsten überfällig zuerst. */
+/** Überfällige Aufgaben (Vorgänge, Meilensteine, Pendenzen), Dokumente und Punchpunkte, am längsten überfällig zuerst. */
 export function ueberfaelliges(p: readonly ListenProjekt[], heute: string): UeberfaelligZeile[] {
   const z: UeberfaelligZeile[] = [];
   for (const x of p) {
@@ -266,6 +269,11 @@ export function ueberfaelliges(p: readonly ListenProjekt[], heute: string): Uebe
       z.push({ ordner: x.ordner, projektNr: x.projektNr, art: 'dokument', id: d.id, nr: dokumentName(d, x.vorlage, x.cq.systeme), titel: d.titel ?? x.vorlage.typen.find((ty) => ty.key === d.typ)?.name ?? d.typ, faellig: dokFaelligkeit(d, x.aufgaben) ?? plusTage(heute, -t), tage: t, text: `${t} ${t === 1 ? 'Tag' : 'Tage'} überfällig`, ...(d.verantwortlich ? { verantwortlich: d.verantwortlich } : {}) });
     }
   }
+  for (const x of p)
+    for (const q of punchUeberfaellig(x.cq.punch ?? [], heute)) {
+      const t = punchVerzugTage(q, heute);
+      z.push({ ordner: x.ordner, projektNr: x.projektNr, art: 'punch', id: q.id, nr: q.nr, titel: q.titel, faellig: q.faelligAm!, tage: t, text: `${t} ${t === 1 ? 'Tag' : 'Tage'} überfällig`, ...(q.verantwortlich ? { verantwortlich: q.verantwortlich } : {}) });
+    }
   return z.sort((a, b) => b.tage - a.tage || vergleicheNr(a.projektNr, b.projektNr) || vergleicheNr(a.nr, b.nr));
 }
 

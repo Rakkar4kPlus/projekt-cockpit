@@ -6,6 +6,8 @@
   import DokListe from './DokListe.svelte';
   import DokSysteme from './DokSysteme.svelte';
   import DokAbweichungen from './DokAbweichungen.svelte';
+  import DokPunch from './DokPunch.svelte';
+  import PunchPanel from '../components/PunchPanel.svelte';
   import AbweichungPanel from '../components/AbweichungPanel.svelte';
   import DokumentPanel from '../components/DokumentPanel.svelte';
   import SystemPanel from '../components/SystemPanel.svelte';
@@ -15,6 +17,7 @@
   import type { DokTab } from '../routen';
   import { heuteIso } from '../../domain/money';
   import { ablaufVon, dokVerzugTage, istErledigt } from '../../domain/dokumente';
+  import { punchZaehler } from '../../domain/punch';
 
   let { pd, tab, auswahl, system, typ, dok }: { pd: ProjektDaten; tab?: DokTab; auswahl?: string; system?: string; typ?: string; dok?: string } = $props();
 
@@ -32,7 +35,8 @@
       if (dokVerzugTage(d, ab, pd.planung.aufgaben, heute) > 0) verzug++;
     }
     const abw = pd.cq.abweichungen.filter((a) => a.status !== 'geschlossen').length;
-    return { total: pd.cq.dokumente.length, offen, verzug, abw };
+    const pz = punchZaehler(pd.cq.punch, heute);
+    return { total: pd.cq.dokumente.length, offen, verzug, abw, punch: pz.offen, punchVerzug: pz.ueberfaellig };
   });
 
   function route(t: DokTab, a?: string, vorbelegung?: { system?: string; typ?: string; dok?: string }): Route {
@@ -56,7 +60,7 @@
     if (auswahl && id && t === aktiv) app.ersetze(r);
     else app.gehe(r);
   }
-  function neu(vorbelegung: { system?: string; typ?: string } = {}, t: DokTab = aktiv === 'systeme' || aktiv === 'abweichungen' ? 'liste' : aktiv) {
+  function neu(vorbelegung: { system?: string; typ?: string } = {}, t: DokTab = aktiv === 'systeme' || aktiv === 'abweichungen' || aktiv === 'punchliste' ? 'liste' : aktiv) {
     if (!darfWechseln()) return;
     app.dokUngespeichert = false;
     merkeFokus();
@@ -67,6 +71,12 @@
     app.dokUngespeichert = false;
     merkeFokus();
     app.gehe(route('abweichungen', 'neu', dokumentId ? { dok: dokumentId } : {}));
+  }
+  function neuerPunch() {
+    if (!darfWechseln()) return;
+    app.dokUngespeichert = false;
+    merkeFokus();
+    app.gehe(route('punchliste', 'neu'));
   }
   function neuesSystem() {
     if (!darfWechseln()) return;
@@ -99,6 +109,7 @@
     { id: 'matrix', text: 'Matrix' },
     { id: 'liste', text: 'Liste' },
     { id: 'abweichungen', text: 'Abweichungen' },
+    { id: 'punchliste', text: 'Punchliste' },
     { id: 'systeme', text: 'Systeme' },
   ];
 </script>
@@ -108,6 +119,7 @@
 <Seitenkopf pfad={projektPfad(pp)} titel="Dokumente" testdaten={pd.projekt.testdaten}>
   {#snippet aktionen()}
     <button class="btn" onclick={neuesSystem}><Icon name="plus" /> System</button>
+    <button class="btn" onclick={neuerPunch}><Icon name="plus" /> Punchpunkt</button>
     <button class="btn" onclick={() => neueAbweichung()} disabled={!pd.cq.dokumente.length} title={pd.cq.dokumente.length ? undefined : 'Zuerst ein Dokument anlegen'}><Icon name="plus" /> Abweichung</button>
     <button class="btn btn-primary" onclick={() => neu()}><Icon name="plus" /> Dokument</button>
   {/snippet}
@@ -117,7 +129,7 @@
   <nav class="register" aria-label="Dokumente">
     {#each tabs as t (t.id)}
       <a href={routeZuHash(route(t.id))} onclick={(e) => { if (!darfWechseln()) e.preventDefault(); else app.dokUngespeichert = false; }} class:aktiv={t.id === aktiv} aria-current={t.id === aktiv ? 'page' : undefined}>
-        {t.text}{#if t.id === 'liste'}<span class="anz">{zaehler.total}</span>{:else if t.id === 'abweichungen'}<span class="anz">{zaehler.abw}<span class="sr-only"> offen</span></span>{:else if t.id === 'systeme'}<span class="anz">{pd.cq.systeme.length}</span>{/if}
+        {t.text}{#if t.id === 'liste'}<span class="anz">{zaehler.total}</span>{:else if t.id === 'abweichungen'}<span class="anz">{zaehler.abw}<span class="sr-only"> offen</span></span>{:else if t.id === 'punchliste'}<span class="anz">{zaehler.punch}<span class="sr-only"> offen</span></span>{:else if t.id === 'systeme'}<span class="anz">{pd.cq.systeme.length}</span>{/if}
       </a>
     {/each}
   </nav>
@@ -125,6 +137,7 @@
     <span class="z"><strong>{zaehler.offen}</strong> offen</span>
     {#if zaehler.verzug}<span class="z rot"><Icon name="alert" size={13} /> {zaehler.verzug} überfällig</span>{/if}
     {#if zaehler.abw}<span class="z gelb"><Icon name="alert" size={13} /> {zaehler.abw} offene Abweichung{zaehler.abw === 1 ? '' : 'en'}</span>{/if}
+    {#if zaehler.punchVerzug}<span class="z gelb"><Icon name="alert" size={13} /> {zaehler.punchVerzug} Punchpunkt{zaehler.punchVerzug === 1 ? '' : 'e'} überfällig</span>{/if}
     <span class="z muted">Vorlage: {vorlage.bezeichnung}</span>
   </div>
 </div>
@@ -142,6 +155,8 @@
       {#key pd.ordner}<DokMatrix {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} onneu={(s, t) => neu({ system: s, typ: t })} onsystem={neuesSystem} />{/key}
     {:else if aktiv === 'liste'}
       {#key pd.ordner}<DokListe {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} />{/key}
+    {:else if aktiv === 'punchliste'}
+      {#key pd.ordner}<DokPunch {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} onneu={neuerPunch} />{/key}
     {:else if aktiv === 'abweichungen'}
       {#key pd.ordner}<DokAbweichungen {pd} gewaehlt={auswahl} onoeffne={(id) => oeffne(id)} onneu={() => neueAbweichung()} />{/key}
     {:else}
@@ -152,6 +167,8 @@
     {#key `${aktiv}|${auswahl}`}
       {#if aktiv === 'systeme'}
         <SystemPanel {pd} systemId={auswahl} onschliessen={schliessen} ongeoeffnet={(id) => app.ersetze(route('systeme', id))} onneuesDokument={(s) => neu({ system: s }, 'matrix')} />
+      {:else if aktiv === 'punchliste'}
+        <PunchPanel {pd} punchId={auswahl} onschliessen={schliessen} ongeoeffnet={(id) => app.ersetze(route('punchliste', id))} />
       {:else if aktiv === 'abweichungen'}
         <AbweichungPanel {pd} abweichungId={auswahl} vorgabeDokument={dok} onschliessen={schliessen} ongeoeffnet={(id) => app.ersetze(route('abweichungen', id))} ondokument={(id) => app.gehe(route('liste', id))} />
       {:else}

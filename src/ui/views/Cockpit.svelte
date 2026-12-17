@@ -70,7 +70,8 @@
     { art: 'struktur', name: 'Strukturbaum', text: 'Elemente mit Budget, Offeriert, Obligo, Ist, Rest, Ausschöpfung' },
     { art: 'belege', name: 'Belege', text: 'eine Zeile je Position, inkl. Fremdwährung und Kurs' },
     { art: 'personal', name: 'Personalkosten', text: 'Buchungen je Person und Monat' },
-    { art: 'protokoll', name: 'Änderungsprotokoll', text: 'alle Änderungen an Buchungen dieses Projekts' },
+    { art: 'punch', name: 'Punchliste', text: 'alle Punchpunkte mit Art, Status, Termin, Antwort und Verweis' },
+    { art: 'protokoll', name: 'Änderungsprotokoll', text: 'alle Änderungen dieses Projekts' },
   ];
   let laeuft = $state<string | null>(null);
   async function exportieren(art: ExportArt, format: 'csv' | 'xlsx') {

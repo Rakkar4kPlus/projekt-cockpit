@@ -420,7 +420,7 @@
           <button class="btn" type="button" onclick={schliessen}>Schliessen</button>
           {#if r}<button class="btn btn-danger loesch" type="button" onclick={loeschen} disabled={gesperrt}><Icon name="trash" size={14} /> Löschen</button>{/if}
         </div>
-        {#if r}<p class="hinweis">Geändert {dt(r.geaendert.slice(0, 10))} · Änderungen im <a href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'protokoll' })}>Protokoll</a></p>{/if}
+        {#if r}<p class="hinweis">Geändert {dt(r.geaendert.slice(0, 10))} · siehe <a href={routeZuHash({ seite: 'projekt', ordner: pd.ordner, ansicht: 'protokoll' })}>Änderungen</a></p>{/if}
       </div>
     </form>
   {/if}

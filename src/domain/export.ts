@@ -5,7 +5,7 @@
 import type { Kennzahlen } from './kennzahlen';
 import { bpDezimal, formatKurs, formatProzentBp, rpDezimal, type Rp } from './money';
 import { baueIndex, budgetAktuell } from './struktur';
-import type { Beleg, Element, Lieferant, Person, Personalbuchung, ProtokollEintrag } from './types';
+import type { Beleg, CqSystem, Element, Lieferant, Person, Personalbuchung, ProtokollEintrag, PunchPunkt } from './types';
 import { TYP_TEXT } from './beleg';
 
 /** Zellwert: Text, Betrag (Rappen → CHF), Ganzzahl, Prozent (Bp) oder leer. */
@@ -150,6 +150,35 @@ export function tabelleProtokoll(eintraege: readonly ProtokollEintrag[], name = 
       s(e.bestaetigteWarnungen?.join(' | ')),
       s(e.alt === undefined ? undefined : JSON.stringify(e.alt)),
       s(e.neu === undefined ? undefined : JSON.stringify(e.neu)),
+    ]),
+  };
+}
+
+const dtCh = (iso?: string): Zelle => (iso ? { t: 's', v: `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` } : null);
+
+/** Punchliste (S3): eine Zeile je Punkt, sortiert wie übergeben. */
+export function tabellePunch(punch: readonly PunchPunkt[], systeme: readonly CqSystem[], personen: readonly Person[], lieferanten: readonly Lieferant[]): Tabelle {
+  const ART: Record<PunchPunkt['art'], string> = { aktion: 'Aktion', frage: 'Frage', information: 'Information' };
+  const STATUS: Record<PunchPunkt['status'], string> = { offen: 'Offen', inArbeit: 'In Arbeit', erledigt: 'Erledigt' };
+  return {
+    name: 'Punchliste',
+    spalten: ['Nr.', 'Art', 'Beschreibung', 'System', 'Ort / Tag', 'Verantwortlich', 'Lieferant', 'Status', 'Fällig am', 'Erledigt am', 'Quelle', 'Antwort', 'Verweis', 'Notiz', 'Erfasst am'],
+    zeilen: punch.map((p) => [
+      s(p.nr),
+      s(ART[p.art]),
+      s(p.titel),
+      s(p.systemId ? (systeme.find((x) => x.id === p.systemId)?.nr ?? '?') : undefined),
+      s(p.ort),
+      s(p.verantwortlich ? (personen.find((x) => x.id === p.verantwortlich)?.name ?? '?') : undefined),
+      s(p.lieferantId ? (lieferanten.find((x) => x.id === p.lieferantId)?.name ?? '?') : undefined),
+      s(p.art === 'information' ? undefined : STATUS[p.status]),
+      dtCh(p.faelligAm),
+      dtCh(p.erledigtAm),
+      s(p.quelle),
+      s(p.antwort),
+      s(p.verweis),
+      s(p.notiz),
+      dtCh(p.erfasstAm),
     ]),
   };
 }

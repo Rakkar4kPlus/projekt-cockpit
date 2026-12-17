@@ -16,10 +16,11 @@ import { heuteIso, zeitstempel } from '../domain/money';
 import { setzeFeiertage } from '../domain/feiertage';
 import { EINGEBAUTE_PLANUNGSVORLAGEN, type PlanungVorlage } from '../domain/planungVorlage';
 import { EINGEBAUTE_DOKVORLAGEN, STANDARD_DOKVORLAGE, VORLAGE_CQ_STANDARD, type DokVorlage } from '../domain/dokumentVorlage';
-import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
+import { sortierePunch } from '../domain/punch';
+import { exportName, tabelleBelege, tabellePersonal, tabelleProtokoll, tabellePunch, tabelleStruktur, zuCsv, type Tabelle } from '../domain/export';
 import { parseHash, routeZuHash, type Route } from './routen';
 
-export type ExportArt = 'struktur' | 'belege' | 'personal' | 'protokoll' | 'stammprotokoll' | 'alles';
+export type ExportArt = 'struktur' | 'belege' | 'personal' | 'punch' | 'protokoll' | 'stammprotokoll' | 'alles';
 
 export const APP_VERSION = '1.5.0';
 
@@ -871,10 +872,11 @@ class AppZustand {
         struktur: async () => tabelleStruktur(el, this.kennzahlen(pd)),
         belege: async () => tabelleBelege(pd.belege.belege, el, this.stand!.lieferanten.lieferanten),
         personal: async () => tabellePersonal(pd.personal.buchungen, el, this.stand!.personen.personen),
+        punch: async () => tabellePunch(sortierePunch(pd.cq.punch), pd.cq.systeme, this.stand!.personen.personen, this.stand!.lieferanten.lieferanten),
         protokoll: async () => tabelleProtokoll((await this.repo!.ladeProtokoll(pd.ordner)).eintraege),
         stammprotokoll: async () => tabelleProtokoll((await this.repo!.ladeStammProtokoll()).eintraege, 'Stammdaten-Protokoll'),
       };
-      const tabellen = art === 'alles' ? await Promise.all([t.struktur(), t.belege(), t.personal(), t.protokoll()]) : [await t[art]()];
+      const tabellen = art === 'alles' ? await Promise.all([t.struktur(), t.belege(), t.personal(), ...(pd.cq.punch.length ? [t.punch()] : []), t.protokoll()]) : [await t[art]()];
       const name = exportName(pd.projekt.projektNr, art === 'alles' ? 'Gesamt' : tabellen[0]!.name, heuteIso(), format);
       if (format === 'csv') {
         if (tabellen.length !== 1) throw new Error('CSV enthält nur eine Tabelle');

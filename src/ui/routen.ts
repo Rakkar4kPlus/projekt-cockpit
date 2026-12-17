@@ -2,7 +2,7 @@
 
 export type EinstellungenTab = 'allgemein' | 'vorlagen' | 'datenordner';
 export type PlanungTab = 'zeitplan' | 'aufgaben' | 'board';
-export type DokTab = 'matrix' | 'liste' | 'abweichungen' | 'systeme';
+export type DokTab = 'matrix' | 'liste' | 'abweichungen' | 'punchliste' | 'systeme';
 export type RisTab = 'register' | 'matrix';
 export type ProjektAnsicht = 'cockpit' | 'baum' | 'belege' | 'personal' | 'protokoll' | 'planung' | 'dokumente' | 'risiken' | 'sitzungen';
 
@@ -97,7 +97,7 @@ export function parseHash(h: string): Route {
           return { seite: 'projekt', ordner: o, ansicht: 'planung', ...(tab ? { planTab: tab } : {}), ...(tab && t[4] ? { aufgabe: t[4] } : {}) };
         }
         case 'dokumente': {
-          const tab = t[3] === 'matrix' || t[3] === 'liste' || t[3] === 'abweichungen' || t[3] === 'systeme' ? t[3] : undefined;
+          const tab = t[3] === 'matrix' || t[3] === 'liste' || t[3] === 'abweichungen' || t[3] === 'punchliste' || t[3] === 'systeme' ? t[3] : undefined;
           const a = tab ? t[4] || undefined : undefined;
           const sy = q.get('system');
           const ty = q.get('typ');

@@ -3,7 +3,8 @@ import { app } from './app.svelte';
 import type { ProjektDaten } from '../storage/repository';
 import { bereinigeDokument, bereinigeSystem, dokumentLoeschbar, feldDiff, systemLoeschbar } from '../domain/dokumente';
 import { zeitstempel } from '../domain/money';
-import type { Abweichung, CqDokument, CqDokumente, CqSystem, ProtokollEintrag } from '../domain/types';
+import type { Abweichung, CqDokument, CqDokumente, CqSystem, ProtokollEintrag, PunchPunkt } from '../domain/types';
+import { bereinigePunch, naechstePunchNr, neuerPunch } from '../domain/punch';
 import { bereinigeAbweichung, pendenzAusAbweichung } from '../domain/abweichungen';
 import { heuteIso } from '../domain/money';
 import { neueId } from '../domain/struktur';
@@ -157,4 +158,34 @@ export async function pendenzErzeugen(pd: ProjektDaten, a: Abweichung): Promise<
     `Pendenz ${r.pendenz.nr} erzeugt`,
   );
   return ok2 ? r.pendenz.id : null;
+}
+
+// ---------------------------------------------------------------- Punchliste (S3)
+
+export async function punchSpeichern(pd: ProjektDaten, p: PunchPunkt, bestaetigteWarnungen: string[] = []): Promise<boolean> {
+  const cq = aktuell(pd);
+  const alt = cq.punch.find((x) => x.id === p.id);
+  const neu = bereinigePunch({ ...p, geaendert: zeitstempel() }, heuteIso());
+  if (alt && JSON.stringify(feldDiff(alt, neu).neu) === '{}') return true;
+  const punch = alt ? cq.punch.map((x) => (x.id === p.id ? neu : x)) : [...cq.punch, neu];
+  const bw = bestaetigteWarnungen.length ? { bestaetigteWarnungen } : {};
+  const e: Eintrag = alt
+    ? { objekt: 'punch', objektId: p.id, aktion: 'geaendert', ...feldDiff(alt, neu), ...bw }
+    : { objekt: 'punch', objektId: p.id, aktion: 'erstellt', neu: { ...neu }, ...bw };
+  return app.cqSchreiben(pd.ordner, { ...cq, punch }, [e], `Punchpunkt ${neu.nr} ${alt ? 'gespeichert' : 'erfasst'}`);
+}
+
+/** Schnellerfassung: ein Punkt pro Enter, Nummer automatisch. */
+export async function punchSchnell(pd: ProjektDaten, felder: Omit<Partial<PunchPunkt>, 'id' | 'nr'> & { art: PunchPunkt['art']; titel: string }): Promise<PunchPunkt | null> {
+  const cq = aktuell(pd);
+  const p = neuerPunch({ ...felder, id: neueId(), nr: naechstePunchNr(cq.punch) }, heuteIso(), zeitstempel());
+  const ok = await app.cqSchreiben(pd.ordner, { ...cq, punch: [...cq.punch, p] }, [{ objekt: 'punch', objektId: p.id, aktion: 'erstellt', neu: { ...p } }], `Punchpunkt ${p.nr} erfasst`);
+  return ok ? p : null;
+}
+
+export async function punchLoeschen(pd: ProjektDaten, id: string): Promise<boolean> {
+  const cq = aktuell(pd);
+  const p = cq.punch.find((x) => x.id === id);
+  if (!p) return false;
+  return app.cqSchreiben(pd.ordner, { ...cq, punch: cq.punch.filter((x) => x.id !== id) }, [{ objekt: 'punch', objektId: id, aktion: 'geloescht', alt: { ...p } }], `Punchpunkt ${p.nr} gelöscht`);
 }

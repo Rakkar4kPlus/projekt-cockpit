@@ -218,7 +218,7 @@ export class Repository {
       pruefeVersion(planung, PFAD.planung(o));
       if (!Array.isArray(planung.aufgaben)) throw new Error(`«${PFAD.planung(o)}»: Feld «aufgaben» fehlt`);
     }
-    let cq: CqDokumente = { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [] };
+    let cq: CqDokumente = { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [], punch: [] };
     let cqFehler: string | undefined;
     if (await this.ordner.existiert(PFAD.cq(o))) {
       // QA B3: Fehler in dokumente.json sperren nur Modul 3 (schreibgeschützt), nicht das ganze Projekt
@@ -286,7 +286,7 @@ export class Repository {
     await this.ordner.schreibeJson(PFAD.personal(o), pk);
     const pl = planung ?? { schemaVersion: 1, aufgaben: [] };
     if (planung) await this.ordner.schreibeJson(PFAD.planung(o), pl);
-    const dk = cq ?? { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [] };
+    const dk = cq ?? { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [], punch: [] };
     if (cq) await this.ordner.schreibeJson(PFAD.cq(o), dk);
     const rk = risiken ?? { schemaVersion: 1, risiken: [] };
     if (risiken) await this.ordner.schreibeJson(PFAD.risiken(o), rk);

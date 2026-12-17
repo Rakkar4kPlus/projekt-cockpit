@@ -4,9 +4,9 @@
  */
 import type { DokTyp, DokVorlage, SollSchluessel } from './dokumentVorlage';
 import { faelligkeit as aufgabeFaelligkeit, istIsoDatum, tageZwischen, vergleicheNr } from './planung';
-import type { Abweichung, Aufgabe, CqDokument, CqDokumente, CqSystem, DokAblauf, DokStatus } from './types';
+import type { Abweichung, Aufgabe, CqDokument, CqDokumente, CqSystem, DokAblauf, DokStatus, PunchPunkt } from './types';
 
-export const LEERE_DOKUMENTE: CqDokumente = { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [] };
+export const LEERE_DOKUMENTE: CqDokumente = { schemaVersion: 1, systeme: [], dokumente: [], abweichungen: [], punch: [] };
 
 // ---------------------------------------------------------------- Status und Ablauf (§3)
 
@@ -426,7 +426,9 @@ export function pruefeDokument(d: CqDokument, k: DokPruefKontext): Pruefung {
 
 export function systemLoeschbar(id: string, daten: CqDokumente): { ok: boolean; grund?: string } {
   const n = daten.dokumente.filter((d) => d.systemId === id).length;
-  return n ? { ok: false, grund: `System hat ${n} Dokument${n === 1 ? '' : 'e'} – zuerst die Dokumente löschen` } : { ok: true };
+  if (n) return { ok: false, grund: `System hat ${n} Dokument${n === 1 ? '' : 'e'} – zuerst die Dokumente löschen` };
+  const p = (daten.punch ?? []).filter((x) => x.systemId === id).length;
+  return p ? { ok: false, grund: `System hat ${p} Punchpunkt${p === 1 ? '' : 'e'} – zuerst dort das System entfernen oder die Punchpunkte löschen` } : { ok: true };
 }
 
 export function dokumentLoeschbar(id: string, daten: CqDokumente): { ok: boolean; grund?: string } {
@@ -487,7 +489,7 @@ export function ladeCqDatei(roh: unknown): { cq: CqDokumente; fehler: string[] }
   const fehler: string[] = [];
   const x = (roh && typeof roh === 'object' ? roh : {}) as Record<string, unknown>;
   if (!roh || typeof roh !== 'object') fehler.push('kein Objekt');
-  const liste = (k: 'systeme' | 'dokumente' | 'abweichungen'): Record<string, unknown>[] => {
+  const liste = (k: 'systeme' | 'dokumente' | 'abweichungen' | 'punch'): Record<string, unknown>[] => {
     const v = x[k];
     if (v === undefined) return [];
     if (!Array.isArray(v)) {
@@ -533,7 +535,28 @@ export function ladeCqDatei(roh: unknown): { cq: CqDokumente; fehler: string[] }
       geaendert: text(a.geaendert),
     } as unknown as Abweichung;
   });
-  return { cq: { ...(x as object), schemaVersion: 1, systeme, dokumente, abweichungen } as CqDokumente, fehler };
+  // S3: Punchliste – Art/Status/Texte prüfen; Unbekanntes macht das Modul schreibgeschützt (nichts geht verloren)
+  const ARTEN = ['aktion', 'frage', 'information'];
+  const PSTATI = ['offen', 'inArbeit', 'erledigt'];
+  const punch = liste('punch').map((p) => {
+    const wo = `Punchpunkt «${text(p.nr, '?')}»`;
+    if (!ARTEN.includes(p.art as string)) fehler.push(`${wo}: Art «${String(p.art)}» unbekannt`);
+    if (p.status !== undefined && !PSTATI.includes(p.status as string)) fehler.push(`${wo}: Status «${String(p.status)}» unbekannt`);
+    for (const k of ['systemId', 'ort', 'verantwortlich', 'lieferantId', 'faelligAm', 'quelle', 'verweis', 'antwort', 'notiz', 'erledigtAm'])
+      if (p[k] !== undefined && typeof p[k] !== 'string') fehler.push(`${wo}: «${k}» ist kein Text`);
+    if (typeof p.faelligAm === 'string' && p.faelligAm && !/^\d{4}-\d{2}-\d{2}$/.test(p.faelligAm)) fehler.push(`${wo}: Fälligkeit ungültig`);
+    return {
+      ...p,
+      nr: text(p.nr, '?'),
+      titel: text(p.titel),
+      art: ARTEN.includes(p.art as string) ? p.art : 'aktion',
+      status: PSTATI.includes(p.status as string) ? p.status : 'offen',
+      erfasstAm: text(p.erfasstAm),
+      erstellt: text(p.erstellt),
+      geaendert: text(p.geaendert),
+    } as unknown as PunchPunkt;
+  });
+  return { cq: { ...(x as object), schemaVersion: 1, systeme, dokumente, abweichungen, punch } as CqDokumente, fehler };
 }
 
 /** IDs von Systemen, auf die Dokumente zeigen, die es aber nicht (mehr) gibt (QA B1). */

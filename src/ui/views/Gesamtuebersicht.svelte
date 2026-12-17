@@ -256,7 +256,7 @@
       {/if}
     </table>
     <p class="hinweis legende">
-      «im Soll» = kein Bereich rot. Rot: Ausschöpfung (Obligo + Ist) / Budget &gt; {grenzen.rot}&nbsp;% oder Element über Budget · Vorgang/Meilenstein im Verzug · kritische Abweichung offen · Risiko «hoch» offen. Orange: Ausschöpfung ab {grenzen.orange}&nbsp;%, Pendenz oder Dokument überfällig, Meilenstein gefährdet, Überprüfung fällig. «Datei fehlerhaft» zählt nicht gegen «im Soll». Klick auf eine Ampel öffnet das Modul. Beträge CHF {app.config?.vergleichsbasis}.
+      «im Soll» = kein Bereich rot. Rot: Ausschöpfung (Obligo + Ist) / Budget &gt; {grenzen.rot}&nbsp;% oder Element über Budget · Vorgang/Meilenstein im Verzug · kritische Abweichung offen · Risiko «hoch» offen. Orange: Ausschöpfung ab {grenzen.orange}&nbsp;%, Pendenz, Dokument oder Punchpunkt überfällig, Meilenstein gefährdet, Überprüfung fällig. «Datei fehlerhaft» zählt nicht gegen «im Soll». Klick auf eine Ampel öffnet das Modul. Beträge CHF {app.config?.vergleichsbasis}.
     </p>
   </div>
 
@@ -293,7 +293,7 @@
     </section>
 
     <section class="karte liste" aria-labelledby="l-ue">
-      <h3 id="l-ue">Überfällig (Aufgaben, Dokumente) <span class="anz">{ueberfaellig.length}</span></h3>
+      <h3 id="l-ue">Überfällig (Aufgaben, Dokumente, Punch) <span class="anz">{ueberfaellig.length}</span></h3>
       {#if ueberfaellig.length}
         <ul>
           {#each ueberfaellig as z (z.ordner + z.art + z.id)}
@@ -303,12 +303,14 @@
                 href={routeZuHash(
                   z.art === 'dokument'
                     ? { seite: 'projekt', ordner: z.ordner, ansicht: 'dokumente', dokTab: 'liste', auswahl: z.id }
+                    : z.art === 'punch'
+                    ? { seite: 'projekt', ordner: z.ordner, ansicht: 'dokumente', dokTab: 'punchliste', auswahl: z.id }
                     : { seite: 'projekt', ordner: z.ordner, ansicht: 'planung', planTab: 'aufgaben', aufgabe: z.id },
                 )}
               >
                 <span class="pnr">{z.projektNr}</span> {z.nr} {z.titel}
               </a>
-              <span class="hinweis rechts"><span class="art">{z.art === 'dokument' ? 'Dokument' : ART_TEXT[z.aufgabeArt ?? 'pendenz']}</span> · <span class="rot-t">{z.text}</span>{kuerzel(z.verantwortlich) ? ` · ${kuerzel(z.verantwortlich)}` : ''}</span>
+              <span class="hinweis rechts"><span class="art">{z.art === 'dokument' ? 'Dokument' : z.art === 'punch' ? 'Punchpunkt' : ART_TEXT[z.aufgabeArt ?? 'pendenz']}</span> · <span class="rot-t">{z.text}</span>{kuerzel(z.verantwortlich) ? ` · ${kuerzel(z.verantwortlich)}` : ''}</span>
             </li>
           {/each}
         </ul>

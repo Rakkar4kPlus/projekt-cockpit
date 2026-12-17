@@ -34,7 +34,7 @@ function dok(id: string, systemId: string | null, typ: string, status: DokStatus
   return neuesDokument({ id, systemId, typ, status, ...extra }, '2027-01-01', J);
 }
 function daten(systeme: CqSystem[], dokumente: CqDokument[] = [], abweichungen: Abweichung[] = []): CqDokumente {
-  return { schemaVersion: 1, systeme, dokumente, abweichungen };
+  return { schemaVersion: 1, systeme, dokumente, abweichungen, punch: [] };
 }
 function abw(id: string, dokumentId: string, klasse: Abweichung['klasse'], status: Abweichung['status'] = 'offen'): Abweichung {
   return { id, nr: id, dokumentId, titel: 't', klasse, status, retest: klasse === 'major', erfasstAm: '2027-03-01', erstellt: J, geaendert: J };

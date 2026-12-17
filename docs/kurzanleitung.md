@@ -18,7 +18,7 @@ Links in der Seitenleiste:
   - **Cockpit**: Kennzahlen, nächste Meilensteine, überfällige Pendenzen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
   - **Kosten**: drei Register, **Struktur** (Kostenstruktur mit Budgets), **Belege** und **Personalkosten**, mit gemeinsamer Kennzahlenzeile.
   - **Planung**: Register **Zeitplan**, **Aufgaben** und **Board**. Die Zahl neben «Planung» zeigt Aufgaben im Verzug.
-  - **Dokumente**: C&Q-Dokumente je System, Register **Matrix**, **Liste**, **Abweichungen** und **Systeme**. Die Zahl neben «Dokumente» zeigt überfällige Dokumente.
+  - **Dokumente**: C&Q-Dokumente je System, Register **Matrix**, **Liste**, **Abweichungen**, **Punchliste** und **Systeme**. Die Zahl neben «Dokumente» zeigt überfällige Dokumente und Punchpunkte.
   - **Risiken**: Risikoregister mit Register **Register** und **Matrix**. Die Zahl neben «Risiken» zeigt offene Risiken «hoch» oder mit fälliger Überprüfung.
   - **Sitzungen**: Jour fixe, Kick-off, Begehungen usw. mit Teilnehmern, Punkten und dem Stand der offenen Pendenzen (Kap. 10).
   - **Änderungen** (klein, ganz unten): das Änderungsprotokoll des Projekts, nur lesen.
@@ -196,6 +196,23 @@ Status: Offen → In Bearbeitung → Zur Genehmigung → Geschlossen. Warnungen 
 - **Weitergeben**: Mail oder Teams-Chat mit vorbereitetem Text (wie bei Aufgaben).
 - Das **Cockpit** zeigt «Dokumente überfällig» und «Offene Abweichungen» (Kritisch und Major zuerst).
 
+### Punchliste
+
+Register **Punchliste**: offene Punkte aus Begehung, Montage, FAT/SAT, Inbetriebnahme oder Sitzungen.
+
+| Art | Bedeutung | Status |
+|---|---|---|
+| **Aktion** | etwas ist zu beheben | Offen → In Arbeit → Erledigt, mit Termin |
+| **Frage** | braucht eine Antwort | erledigt, sobald das Feld «Antwort» ausgefüllt ist |
+| **Information** | nur zur Kenntnis | kein Status, kein Termin |
+
+- **Schnellerfassung** (oben): Art, System, Quelle und Lieferant wählen, Beschreibung tippen, **Enter**. Die Nummer (PL-001 …) wird vergeben, der Fokus bleibt in der Beschreibung, die übrigen Felder bleiben für den nächsten Punkt stehen. Ideal während einer Begehung.
+- **Detail** (Klick auf die Zeile): Verantwortlich (Person) und/oder Lieferant, Ort / Tag-Nr., Termin, Antwort, Notiz.
+- **Verweis auf Foto / Datei**: Pfad oder Link. Die Datei bleibt, wo sie ist; Links (http/https) lassen sich öffnen, Pfade kopieren.
+- **Filter**: Art, Status (Standard: nicht erledigt; Informationen bleiben sichtbar), System, Verantwortlich, Lieferant, Quelle, nur überfällig, Text. **CSV** / **Excel** exportiert die ganze Punchliste (auch im Cockpit unter Export).
+- **Überfällig** (Aktion oder Frage nach dem Termin, nicht erledigt): rot in der Liste, Zahl bei «Dokumente» in der Seitenleiste, in der Übersicht **orange** im Bereich Dokumente (nie rot) und in der Liste «Überfällig».
+- Ein System mit Punchpunkten lässt sich nicht löschen.
+
 ### Eigene Vorlage (z. B. nach Firmen-SOP)
 
 Dokumenttypen, Soll-Regeln und Voraussetzungen kommen aus einer **Dokumentvorlage**. Eine eigene Vorlage mit Vorlagennummern und Rollen (Autor / Prüfer / Freigeber) als `vorlagen/dokumente-<name>.json` in den Datenordner legen und die App neu laden; dann unter **Dokumente → Systeme** wählen (nur solange das Projekt noch keine Dokumente hat). Firmenspezifische Vorlagen gehören nur in den eigenen Datenordner.
@@ -274,7 +291,7 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
 |---|---|---|
 | Kosten | Ausschöpfung 80–100 % (Ampelgrenzen aus den Einstellungen) | Ausschöpfung > 100 % oder ein Element über Budget |
 | Termine | Pendenz überfällig oder Meilenstein gefährdet | Vorgang oder Meilenstein im Verzug |
-| Dokumente | Dokument überfällig oder Abweichung Major überfällig | Abweichung Kritisch offen |
+| Dokumente | Dokument, Abweichung Major oder Punchpunkt (Aktion/Frage) überfällig | Abweichung Kritisch offen |
 | Risiken | Überprüfung fällig | Risiko «hoch» offen |
 
 - **im Soll** = kein Bereich rot. Bei «nein» steht der rote Grund fett in der jeweiligen Ampelzelle.
@@ -284,7 +301,7 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
 - Ein Klick auf eine Ampel öffnet das passende Modul des Projekts.
 - Oben: Anzahl Projekte und davon im Soll, Budget, Ist und Rest, überfällige Pendenzen, Meilensteine in Gefahr (gefährdet oder selbst im Verzug), Risiken «hoch».
 - Filter: **abgeschlossene zeigen** (Standard aus; die Totalzeile zählt nur die angezeigten Projekte) und **nur nicht im Soll**.
-- Darunter drei Listen über alle Projekte: **nächste Meilensteine (30 Tage)**, **überfällige Aufgaben und Dokumente** (am längsten überfällig zuerst) und **Risiken «hoch»**. Mit **Verantwortlich** lassen sie sich auf eine Person einschränken.
+- Darunter drei Listen über alle Projekte: **nächste Meilensteine (30 Tage)**, **überfällige Aufgaben, Dokumente und Punchpunkte** (am längsten überfällig zuerst) und **Risiken «hoch»**. Mit **Verantwortlich** lassen sie sich auf eine Person einschränken.
 
 ### Kennzahlen
 
