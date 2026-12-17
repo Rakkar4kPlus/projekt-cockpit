@@ -125,7 +125,7 @@
   {/if}
 {/snippet}
 
-<Seitenkopf pfad={[]} titel="Projekte">
+<Seitenkopf pfad={['Projekte']} titel="Übersicht">
   {#snippet aktionen()}
     {#if !hatTestprojekt}
       <button class="btn" onclick={() => app.testprojektAnlegen()}>Testprojekt laden</button>
@@ -199,7 +199,6 @@
           <th class="num">Obligo</th>
           <th class="num">Ist</th>
           <th class="num">Rest</th>
-          <th><span class="sr-only">Aktionen</span></th>
         </tr>
       </thead>
       <tbody>
@@ -214,6 +213,9 @@
               <div class="pillen">
                 <span class="pille pille-{l.status}">{STATUS_TEXT[l.status]}</span>
                 {#if l.testdaten}<span class="pille pille-test">Testdaten</span>{/if}
+                {#if pdNach.get(l.ordner)}
+                  <button class="btn btn-sm entfernen" onclick={() => verwaltung?.entfernenOeffnen(pdNach.get(l.ordner)!)} aria-label="Projekt {l.projektNr} entfernen" title="Projekt entfernen"><Icon name="trash" size={12} /></button>
+                {/if}
               </div>
             </td>
             <td>{@render zelle(l, 'kosten')}</td>
@@ -236,14 +238,9 @@
             {:else}
               <td colspan="4" class="muted">keine Struktur</td>
             {/if}
-            <td class="aktion">
-              {#if pdNach.get(l.ordner)}
-                <button class="btn btn-sm" onclick={() => verwaltung?.entfernenOeffnen(pdNach.get(l.ordner)!)} aria-label="Projekt {l.projektNr} entfernen" title="Projekt entfernen"><Icon name="trash" /></button>
-              {/if}
-            </td>
           </tr>
         {:else}
-          <tr><td colspan="11" class="muted">{nurNichtImSoll ? 'Alle angezeigten Projekte sind im Soll.' : 'Keine Projekte (abgeschlossene ausgeblendet).'}</td></tr>
+          <tr><td colspan="10" class="muted">{nurNichtImSoll ? 'Alle angezeigten Projekte sind im Soll.' : 'Keine Projekte (abgeschlossene ausgeblendet).'}</td></tr>
         {/each}
       </tbody>
       {#if lagen.length > 1}
@@ -254,7 +251,6 @@
             <td class="num">{formatBetrag(totalObligo)}</td>
             <td class="num">{formatBetrag(kz.ist)}</td>
             <td class="num" class:neg={kz.rest < 0}>{formatBetrag(kz.rest)}</td>
-            <td></td>
           </tr>
         </tfoot>
       {/if}
@@ -410,7 +406,13 @@
     display: flex;
     gap: 4px;
     flex-wrap: wrap;
+    align-items: center;
     margin-top: 2px;
+  }
+  .entfernen {
+    margin-left: auto;
+    padding: 0 6px;
+    min-height: 22px;
   }
   .projekt .nr {
     font-weight: 700;
@@ -561,10 +563,6 @@
   .rechts {
     margin-left: auto;
     white-space: nowrap;
-  }
-  .aktion {
-    width: 1%;
-    text-align: right;
   }
   .knoepfe {
     display: flex;

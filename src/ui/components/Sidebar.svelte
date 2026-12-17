@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Seitenleiste (K1/K2, E1/E2): Projekte (Übersicht) → Projektblock (Cockpit, Kosten, Planung, Protokoll); Stammdaten; Einstellungen unten.
+  // Seitenleiste (K1/K2, E1/E2): Projekte (Übersicht) → Projektblock (Cockpit, Kosten, Planung, Änderungen); Stammdaten; Einstellungen unten.
   import Icon from './Icon.svelte';
   import { app, routeZuHash, type Route } from '../app.svelte';
   import { vorMinuten } from '../format';

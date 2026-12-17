@@ -1,7 +1,7 @@
 <script lang="ts">
   // Detail einer Sitzung: Kopf, Teilnehmer, offene Pendenzen mit Stand (F2), Punkte (Info/Beschluss/Pendenz), Notiz.
   // Neue Pendenz-Punkte werden beim Speichern als Pendenz in der Planung angelegt (Quelle = Sitzung).
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Seitenkopf from './Seitenkopf.svelte';
   import Icon from './Icon.svelte';
   import Faelligkeit from './Faelligkeit.svelte';
@@ -38,7 +38,7 @@
   const dt = (iso?: string | null) => (iso ? formatDatum(iso) : '');
   function pVon(p: Sitzung['punkte'][number]): PForm {
     const a = p.pendenzId ? aufgabeNach.get(p.pendenzId) : undefined;
-    return { id: p.id, typ: p.typ, titel: p.titel, notiz: p.notiz ?? '', pendenzId: a ? a.id : '', verantwortlich: a?.verantwortlich ?? '', faelligAm: dt(a?.faelligAm), erledigt: a?.status === 'erledigt' };
+    return { id: p.id, typ: p.typ, titel: p.titel, notiz: p.notiz ?? '', pendenzId: p.pendenzId ?? '', verantwortlich: a?.verantwortlich ?? '', faelligAm: dt(a?.faelligAm), erledigt: a?.status === 'erledigt' };
   }
   /** Offene Pendenzen (andere Quellen) + solche mit Stand in dieser Sitzung */
   function offeneListe(x: Sitzung | undefined, punkte: readonly { pendenzId?: string }[]): Aufgabe[] {
@@ -198,7 +198,13 @@
     }
     laeuft = true;
     try {
-      const r = await sitzungSpeichern(pd, b.sitzung, b.neue, b.aend);
+      const r = await sitzungSpeichern(pd, b.sitzung, b.neue, b.aend, (m) => {
+        // QA S2 B1: erzeugte Pendenzen sofort ins Formular, damit ein erneutes Speichern sie nicht doppelt anlegt
+        for (const p of f.punkte) {
+          const id = m.get(p.id);
+          if (id) p.pendenzId = id;
+        }
+      });
       if (!r) return;
       warnungen = [];
       bestaetigt = '';
@@ -235,6 +241,7 @@
   }
   function verwerfen() {
     if (istNeu) {
+      if (JSON.stringify(f) !== geladen && !confirm('Neue Sitzung verwerfen?')) return;
       app.sitzungUngespeichert = false;
       app.gehe(route());
       return;
@@ -246,6 +253,22 @@
     fehler = [];
     warnungen = [];
   }
+  // QA S2 B2: bei neuer Sitzung Nummer und Titel mit der Art neu vorschlagen, solange nicht selbst geändert (N2)
+  // svelte-ignore state_referenced_locally
+  let vorschlag = { nr: f.nr, titel: f.titel };
+  function artGewechselt() {
+    if (!istNeu) return;
+    const art = artVon(artenListe, f.art);
+    const iso = parseDatum(f.datum) ?? heute;
+    const neu = { nr: naechsteSitzungNr(pd.sitzungen.sitzungen, art), titel: vorschlagTitel(art, iso) };
+    if (f.nr === vorschlag.nr) f.nr = neu.nr;
+    if (f.titel === vorschlag.titel) f.titel = neu.titel;
+    vorschlag = neu;
+  }
+  onMount(() => {
+    // QA S2 B5: Fokus auf das erste Feld (neue Sitzung) bzw. die Überschrift
+    if (istNeu) document.getElementById('sz-art')?.focus();
+  });
   function route(a?: string): Route {
     return { seite: 'projekt', ordner: pd.ordner, ansicht: 'sitzungen', ...(a ? { auswahl: a } : {}) };
   }
@@ -294,7 +317,7 @@
         <h2>Kopf</h2>
         <div class="raster">
           <div class="feld"><label for="sz-art">Art</label>
-            <select id="sz-art" bind:value={f.art}>
+            <select id="sz-art" bind:value={f.art} onchange={artGewechselt}>
               {#each artenListe as a (a.key)}<option value={a.key}>{a.name}</option>{/each}
               {#if !artenListe.some((a) => a.key === f.art)}<option value={f.art}>{f.art} (entfernt)</option>{/if}
             </select>
@@ -338,7 +361,7 @@
 
       {#if offeneIds.length}
         <section class="karte block">
-          <h2>Offene Pendenzen <span class="muted anz">{offeneIds.length}</span></h2>
+          <h2>{abgeschlossen ? 'Pendenzen (Stand)' : 'Offene Pendenzen'} <span class="muted anz">{offeneIds.length}</span></h2>
           <p class="hinweis">Aus früheren Sitzungen und der Planung. Stand wird in dieser Sitzung festgehalten; «erledigt» und Termin werden in der Planung nachgeführt.</p>
           <table class="daten pend">
             <thead><tr><th>Nr.</th><th>Pendenz</th><th>Verantwortlich</th><th>Fällig</th><th>Stand</th><th>Erledigt</th></tr></thead>
@@ -368,7 +391,7 @@
           <ol class="punkte">
             {#each f.punkte as p, i (p.id)}
               {@const a = p.pendenzId ? aufgabeNach.get(p.pendenzId) : undefined}
-              {@const weg = !a && verwaist(s?.punkte.find((x) => x.id === p.id))}
+              {@const weg = !a && (!!p.pendenzId || verwaist(s?.punkte.find((x) => x.id === p.id)))}
               <li class="punkt typ-{p.typ}">
                 <div class="pkopf">
                   <span class="nr" aria-hidden="true">{i + 1}.</span>

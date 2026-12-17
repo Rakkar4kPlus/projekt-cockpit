@@ -159,11 +159,6 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
   const zusatzSitzung = sitzungLoeschHinweis(pd, id);
   if (!confirm(`«${a.nr} ${a.titel}» löschen?${zusatz}${zusatzDok}${zusatzRisiko}${zusatzSitzung}`)) return false;
   const jetzt = zeitstempel();
-  // Sitzungs-Verweise zuerst entfernen (der Punkt bleibt in der Sitzung stehen)
-  if (zusatzSitzung) {
-    if (!(await sitzungVerweiseEntfernen(pd, id))) return false;
-    pd = app.stand?.projekte.find((p) => p.ordner === pd.ordner) ?? pd;
-  }
   // R2 RR6: Risiko-Verweise (Bezug, Pendenz einer Massnahme) zuerst entfernen
   if (zusatzRisiko) {
     if (!(await risikoVerweiseEntfernen(pd, 'aufgabe', id))) return false;
@@ -195,6 +190,9 @@ export async function aufgabeLoeschen(pd: ProjektDaten, id: string): Promise<boo
     ],
     `Gelöscht: ${a.nr} ${a.titel}`,
   );
+  // Sitzungs-Verweise erst nach dem Löschen entfernen (QA S2 B6): scheitert dies, zeigt die Sitzung den Punkt
+  // trotzdem als «Pendenz gelöscht» (unbekannter Verweis), es geht keine Verknüpfung verloren.
+  if (ok && zusatzSitzung) await sitzungVerweiseEntfernen(pd, id);
   // QA R2 B7
   if (!ok && zusatzRisiko) app.melde('info', `${a.nr} nicht gelöscht; der Verweis im Risiko wurde bereits entfernt.`);
   return ok;

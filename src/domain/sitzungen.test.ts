@@ -150,3 +150,13 @@ describe('Sitzungen – Arten (F1) und Laden', () => {
     expect(ladeSitzungDatei(null).fehler).toEqual(['kein Objekt']);
   });
 });
+
+describe('QA S2', () => {
+  it('SZ-13 Zeit «9:00» wird zu «09:00»; Laden erkennt ungültige Stand-/Extern-Einträge', () => {
+    expect(bereinigeSitzung(s('x', 'JF-01', '2027-01-01', { zeit: '9:00' })).zeit).toBe('09:00');
+    const roh = { schemaVersion: 1, sitzungen: [{ ...s('x', 'JF-01', '2027-01-01'), pendenzenStand: [{ aufgabeId: 'a', stand: 7 }], extern: [{ name: 3 }] }] };
+    const r = ladeSitzungDatei(roh);
+    expect(r.fehler.some((f) => f.includes('pendenzenStand'))).toBe(true);
+    expect(r.fehler.some((f) => f.includes('extern'))).toBe(true);
+  });
+});

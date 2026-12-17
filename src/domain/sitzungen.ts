@@ -83,6 +83,9 @@ export function bereinigeSitzung(s: Sitzung, heute?: string): Sitzung {
     if (v) n[f] = v;
     else delete n[f];
   }
+  // «9:00» / «9.00» → «09:00»
+  const z = n.zeit ? /^(\d{1,2})[:.](\d{2})$/.exec(n.zeit) : null;
+  if (z) n.zeit = `${z[1]!.padStart(2, '0')}:${z[2]}`;
   n.teilnehmer = [...new Set(n.teilnehmer)];
   const entschuldigt = [...new Set(n.entschuldigt ?? [])].filter((id) => !n.teilnehmer.includes(id));
   if (entschuldigt.length) n.entschuldigt = entschuldigt;
@@ -292,11 +295,16 @@ export function ladeSitzungDatei(roh: unknown): { daten: Sitzungen; fehler: stri
       if (ok.length < r.punkte.length) fehler.push(`${wo}: ${r.punkte.length - ok.length} Punkt(e) ohne ID`);
       punkte = ok.map((p) => {
         if (!PUNKT_TYPEN.includes(p.typ as SitzungsPunktTyp)) fehler.push(`${wo}: Punkttyp «${String(p.typ)}» unbekannt`);
+        if (p.notiz !== undefined && typeof p.notiz !== 'string') fehler.push(`${wo}: Notiz eines Punkts ist kein Text`);
+        if (p.pendenzId !== undefined && typeof p.pendenzId !== 'string') fehler.push(`${wo}: Pendenz-Verweis ungültig`);
         return { ...p, titel: text(p.titel) } as unknown as SitzungsPunkt;
       });
     } else if (r.punkte !== undefined) fehler.push(`${wo}: «punkte» ist keine Liste`);
-    if (r.pendenzenStand !== undefined && !Array.isArray(r.pendenzenStand)) fehler.push(`${wo}: «pendenzenStand» ist keine Liste`);
-    if (r.extern !== undefined && !Array.isArray(r.extern)) fehler.push(`${wo}: «extern» ist keine Liste`);
+    if (r.pendenzenStand !== undefined && (!Array.isArray(r.pendenzenStand) || !r.pendenzenStand.every((e) => !!e && typeof e === 'object' && typeof e.aufgabeId === 'string' && typeof e.stand === 'string')))
+      fehler.push(`${wo}: «pendenzenStand» ungültig (Liste mit aufgabeId und stand als Text erwartet)`);
+    if (r.extern !== undefined && (!Array.isArray(r.extern) || !r.extern.every((e) => !!e && typeof e === 'object' && typeof e.name === 'string' && (e.firma === undefined || typeof e.firma === 'string'))))
+      fehler.push(`${wo}: «extern» ungültig (Liste mit name/firma als Text erwartet)`);
+    for (const k of ['titel', 'zeit', 'ort', 'notiz'] as const) if (r[k] !== undefined && typeof r[k] !== 'string') fehler.push(`${wo}: «${k}» ist kein Text`);
     return {
       ...r,
       nr: text(r.nr),

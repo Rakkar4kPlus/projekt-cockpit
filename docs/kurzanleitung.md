@@ -13,7 +13,7 @@ Die App läuft im Browser; **alle Daten bleiben in einem Ordner auf Ihrem Gerät
 
 Links in der Seitenleiste:
 
-- **Projekte → Übersicht** (Seite «Projekte»): alle Projekte auf einer Seite mit Budget, Obligo, Ist, Rest, Ampeln Kosten, Termine, Dokumente, Risiken und «im Soll» ja/nein, dazu Listen über alle Projekte (siehe Kap. 11). Hier legen Sie auch Projekte an, fügen sie per ZIP hinzu oder entfernen sie.
+- **Projekte → Übersicht**: alle Projekte auf einer Seite mit Budget, Obligo, Ist, Rest, Ampeln Kosten, Termine, Dokumente, Risiken und «im Soll» ja/nein, dazu Listen über alle Projekte (siehe Kap. 11). Hier legen Sie auch Projekte an, fügen sie per ZIP hinzu oder entfernen sie.
 - Unter dem gewählten Projekt:
   - **Cockpit**: Kennzahlen, nächste Meilensteine, überfällige Pendenzen, Kostenverlauf, Lieferanten, offene Rechnungen, Export.
   - **Kosten**: drei Register, **Struktur** (Kostenstruktur mit Budgets), **Belege** und **Personalkosten**, mit gemeinsamer Kennzahlenzeile.
@@ -46,13 +46,13 @@ Die Suche oben findet Projekte, Elemente (auch Kurznummern wie `699.01`), Belege
 
 Zum Kennenlernen: **Übersicht → Testprojekt laden** (fiktive Daten, als «Testdaten» markiert), Nummer T.00001).
 
-**Projekte hinzufügen (ZIP)** auf der Seite **Projekte**: liest ein ZIP mit Projektordnern (`projekte/<Nummer>/projekt.json` …) und ergänzt diese Projekte. Bestehende Projekte und alle übrigen Daten bleiben unverändert; ein Ordner, den es schon gibt, wird nie überschrieben. (Die **Sicherung (ZIP)** in den Einstellungen ersetzt dagegen den ganzen Datenordner.)
+**Projekte hinzufügen (ZIP)** in der **Übersicht**: liest ein ZIP mit Projektordnern (`projekte/<Nummer>/projekt.json` …) und ergänzt diese Projekte. Bestehende Projekte und alle übrigen Daten bleiben unverändert; ein Ordner, den es schon gibt, wird nie überschrieben. (Die **Sicherung (ZIP)** in den Einstellungen ersetzt dagegen den ganzen Datenordner.)
 
-**Projekt entfernen**: auf der Seite **Projekte** der Papierkorb am Zeilenende. Vorher legt die App eine Sicherung des Projektordners als ZIP in `.backup/` ab; über «Projekte hinzufügen (ZIP)» lässt sich das Projekt wieder einlesen. Bei echten Projekten mit Inhalt muss zur Bestätigung die Projektnummer eingegeben werden.
+**Projekt entfernen**: in der **Übersicht** der kleine Papierkorb beim Projekt. Vorher legt die App eine Sicherung des Projektordners als ZIP in `.backup/` ab; über «Projekte hinzufügen (ZIP)» lässt sich das Projekt wieder einlesen. Bei echten Projekten mit Inhalt muss zur Bestätigung die Projektnummer eingegeben werden.
 
 ## 4. Projekt und Kostenstruktur
 
-- **Projekte → Neues Projekt**: Projektnummer, Bezeichnung und Vorlage wählen. Die Elementnummern werden vorgeschlagen und sind danach frei änderbar.
+- **Übersicht → Neues Projekt**: Projektnummer, Bezeichnung und Vorlage wählen. Die Elementnummern werden vorgeschlagen und sind danach frei änderbar.
 - **Kosten → Struktur**: Element anklicken öffnet rechts das Detail-Panel.
   - **Budget schnell erfassen**: Klick auf den Betrag eines Blatts (oder **F2**), Originalbudget eingeben, **Enter** oder **Tab** speichert und springt zum nächsten Blatt, **Esc** bricht ab. Blätter mit Nachträgen öffnen stattdessen das Detail-Panel (die Zelle zeigt dort Original + Nachträge).
   - **Suchfeld** über der Tabelle: findet Elemente nach Nummer (auch Kurznummer wie `789.10`) oder Bezeichnung.
@@ -253,7 +253,7 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
 - **Folgesitzung**: neue Sitzung eine Woche später mit gleicher Art, gleichen Teilnehmern (auch den Entschuldigten), Externen, Ort und Zeit.
 - **Teilnehmer**: je Person «anwesend» oder «entschuldigt»; **Externe** mit Name und Firma.
 - **Offene Pendenzen**: alle offenen Pendenzen des Projekts (aus früheren Sitzungen, Risiken, Abweichungen, Planung). Je Pendenz halten Sie den **Stand** fest; **Erledigt**, **Fällig** und **Verantwortlich** werden beim Speichern in der Planung nachgeführt.
-- **Punkte**: Typ **Info**, **Beschluss** oder **Pendenz**. Unten Typ wählen, Titel tippen, **Enter** fügt den Punkt an. Ein Punkt vom Typ Pendenz wird beim Speichern als Pendenz in der Planung angelegt (Quelle z. B. «JF-04 vom 23.12.2026»); Verantwortlich und Fällig gleich am Punkt eintragen.
+- **Punkte**: Typ **Info**, **Beschluss** oder **Pendenz**. Unten Typ wählen, Titel tippen, **Enter** fügt den Punkt an. Zeit als `09:00` oder `9:00`. Ein Punkt vom Typ Pendenz wird beim Speichern als Pendenz in der Planung angelegt (Quelle z. B. «JF-04 vom 23.12.2026»); Verantwortlich und Fällig gleich am Punkt eintragen.
 - **Speichern** (oder **Ctrl+S**) speichert den Entwurf. **Speichern & abschliessen** macht die Sitzung schreibgeschützt; **Wieder öffnen** erlaubt Korrekturen. Eine abgeschlossene Sitzung zeigt die Pendenzen mit dem damals festgehaltenen Stand.
 - **Löschen** einer Sitzung lässt die Pendenzen in der Planung bestehen. Wird eine Pendenz in der Planung gelöscht, bleibt der Punkt in der Sitzung, nur der Verweis wird entfernt.
 - **Eigene Sitzungsarten**: Einstellungen → Allgemein → **Sitzungsarten** (Name und Kürzel). Arten, die verwendet werden, lassen sich umbenennen, aber nicht entfernen.
@@ -268,7 +268,7 @@ Löschen Sie eine Aufgabe, ein System oder ein Dokument, auf das ein Risiko zeig
 
 ### Übersicht über alle Projekte
 
-**Projekte → Übersicht** (Seite «Projekte») zeigt, welche Projekte im Soll sind und wo es brennt. Die Seite ändert keine Daten.
+**Projekte → Übersicht** zeigt, welche Projekte im Soll sind und wo es brennt. Die Seite ändert keine Daten.
 
 | Bereich | orange (Achtung) | rot (kritisch) |
 |---|---|---|

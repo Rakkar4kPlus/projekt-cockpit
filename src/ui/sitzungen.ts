@@ -38,6 +38,8 @@ export async function sitzungSpeichern(
   roh: Sitzung,
   neuePendenzen: ReadonlyMap<string, PendenzFelder> = new Map(),
   aenderungen: ReadonlyMap<string, PendenzAenderung> = new Map(),
+  /** QA S2 B1: erzeugte Pendenzen (Punkt-ID → Aufgabe-ID), sobald planung.json geschrieben ist – auch wenn sitzungen.json danach scheitert */
+  zuordnung?: (m: ReadonlyMap<string, string>) => void,
 ): Promise<Sitzung | null> {
   let akt = aktuellPd(pd);
   if (akt.sitzungenFehler) {
@@ -54,15 +56,18 @@ export async function sitzungSpeichern(
   let aufgaben: Aufgabe[] = [...akt.planung.aufgaben];
   const eintraegePlanung: Eintrag[] = [];
   const erzeugt: string[] = [];
+  const neu = new Map<string, string>();
   s = {
     ...s,
     punkte: s.punkte.map((p) => {
       if (p.typ !== 'pendenz' || (p.pendenzId && ids.has(p.pendenzId))) return p;
-      if (verwaist(altPunkte.get(p.id))) return p;
+      // QA S2 B6: unbekannter Verweis (Pendenz gelöscht) oder gespeicherter Punkt ohne Verweis → nicht neu anlegen
+      if (p.pendenzId || verwaist(altPunkte.get(p.id))) return p;
       const a = pendenzAusPunkt(s, p, neuePendenzen.get(p.id) ?? {}, { aufgaben, id: neueId(), jetzt });
       aufgaben = [...aufgaben, a];
       eintraegePlanung.push({ objekt: 'aufgabe', objektId: a.id, aktion: 'erstellt', neu: a });
       erzeugt.push(a.nr);
+      neu.set(p.id, a.id);
       return { ...p, pendenzId: a.id };
     }),
   };
@@ -72,6 +77,7 @@ export async function sitzungSpeichern(
   for (const g of r.geaendert) eintraegePlanung.push({ objekt: 'aufgabe', objektId: g.neu.id, aktion: 'geaendert', ...aufgabeDiff(g.alt, g.neu) });
   if (eintraegePlanung.length) {
     if (!(await app.planungSchreiben(pd.ordner, aufgaben, eintraegePlanung))) return null;
+    if (neu.size) zuordnung?.(neu);
     akt = aktuellPd(pd);
   }
   // 3. Sitzung schreiben
@@ -85,7 +91,7 @@ export async function sitzungSpeichern(
   const zusatz = erzeugt.length ? ` · Pendenz${erzeugt.length === 1 ? '' : 'en'} ${erzeugt.join(', ')} in der Planung erfasst` : '';
   const ok = await app.sitzungenSchreiben(pd.ordner, { ...d, sitzungen: liste }, unveraendert ? [] : [e], `Sitzung ${s.nr} gespeichert${zusatz}`);
   if (!ok) {
-    if (eintraegePlanung.length) app.melde('info', 'Die Pendenzen in der Planung wurden bereits gespeichert; die Sitzung selbst nicht.');
+    if (eintraegePlanung.length) app.melde('info', 'Die Pendenzen in der Planung wurden bereits gespeichert (erneutes Speichern legt sie nicht doppelt an); die Sitzung selbst nicht.');
     return null;
   }
   return s;
@@ -107,9 +113,9 @@ export function folgeEntwurf(pd: ProjektDaten, vorher: Sitzung): Sitzung {
   return folgeSitzung(vorher, { id: neueId(), liste: aktuellPd(pd).sitzungen.sitzungen, arten: arten(), jetzt: zeitstempel() });
 }
 
-/** Gespeicherter Pendenz-Punkt, dessen Pendenz in der Planung gelöscht wurde. */
-export function verwaist(p: { typ: string; pendenzId?: string } | undefined): boolean {
-  return !!p && p.typ === 'pendenz' && !p.pendenzId;
+/** Gespeicherter Pendenz-Punkt, dessen Pendenz in der Planung gelöscht wurde (kein oder unbekannter Verweis). */
+export function verwaist(p: { typ: string; pendenzId?: string } | undefined, aufgabeIds?: ReadonlySet<string>): boolean {
+  return !!p && p.typ === 'pendenz' && (!p.pendenzId || (!!aufgabeIds && !aufgabeIds.has(p.pendenzId)));
 }
 
 // ---------------------------------------------------------------- Löschschutz Pendenzen
@@ -130,6 +136,6 @@ export async function sitzungVerweiseEntfernen(pd: ProjektDaten, aufgabeId: stri
   const alt = new Map(d.sitzungen.map((s) => [s.id, s]));
   const eintraege: Eintrag[] = neu.sitzungen.filter((s) => alt.get(s.id) !== s).map((s) => ({ objekt: 'sitzung', objektId: s.id, aktion: 'geaendert', ...feldDiff(alt.get(s.id)!, s) }));
   const ok = await app.sitzungenSchreiben(pd.ordner, neu, eintraege);
-  if (!ok) app.melde('fehler', 'Pendenz nicht gelöscht – Verweise in Sitzungen konnten nicht entfernt werden');
+  if (!ok) app.melde('info', 'Pendenz gelöscht; der Verweis in der Sitzung konnte nicht entfernt werden – der Punkt zeigt «Pendenz gelöscht».');
   return ok;
 }

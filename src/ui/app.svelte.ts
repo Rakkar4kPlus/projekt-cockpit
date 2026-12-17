@@ -555,10 +555,6 @@ class AppZustand {
 
   // ---------------------------------------------------------- Risiken (Modul 4)
 
-  /**
-   * Risikoregister eines Projekts schreiben: daten = vollständiger Stand nachher.
-   * Reihenfolge: risiken.json → Protokoll → UI-Zustand.
-   */
   /** Modul 6: sitzungen.json schreiben (Konfliktschutz) → Protokoll → Anzeige. */
   async sitzungenSchreiben(
     ordner: string,
@@ -586,6 +582,10 @@ class AppZustand {
     return true;
   }
 
+  /**
+   * Risikoregister eines Projekts schreiben: daten = vollständiger Stand nachher.
+   * Reihenfolge: risiken.json → Protokoll → UI-Zustand.
+   */
   async risikenSchreiben(
     ordner: string,
     daten: Risiken,
