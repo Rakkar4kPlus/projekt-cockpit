@@ -48,6 +48,8 @@ Zum Kennenlernen: **Alle Projekte → Testprojekt laden** (fiktive Daten, als «
 
 **Projekte hinzufügen (ZIP)** unter **Alle Projekte**: liest ein ZIP mit Projektordnern (`projekte/<Nummer>/projekt.json` …) und ergänzt diese Projekte. Bestehende Projekte und alle übrigen Daten bleiben unverändert; ein Ordner, den es schon gibt, wird nie überschrieben. (Die **Sicherung (ZIP)** in den Einstellungen ersetzt dagegen den ganzen Datenordner.)
 
+**Projekt entfernen**: in **Alle Projekte** der Papierkorb am Zeilenende. Vorher legt die App eine Sicherung des Projektordners als ZIP in `.backup/` ab; über «Projekte hinzufügen (ZIP)» lässt sich das Projekt wieder einlesen. Bei echten Projekten mit Inhalt muss zur Bestätigung die Projektnummer eingegeben werden.
+
 ## 4. Projekt und Kostenstruktur
 
 - **Alle Projekte → Neues Projekt**: Projektnummer, Bezeichnung und Vorlage wählen. Die Elementnummern werden vorgeschlagen und sind danach frei änderbar.

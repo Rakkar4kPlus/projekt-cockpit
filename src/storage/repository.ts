@@ -447,6 +447,30 @@ export class Repository {
     return { ok, fehler };
   }
 
+  /**
+   * AC1: Projekt entfernen. Zuerst Sicherung des ganzen Projektordners als ZIP in .backup/ (inkl. PDFs);
+   * gelingt die Sicherung nicht, bleibt alles unverändert. Gibt den Pfad der Sicherung zurück.
+   */
+  async projektEntfernen(o: string, appVersion: string, jetzt = new Date()): Promise<string> {
+    if (!(await this.ordner.existiert(PFAD.projekt(o)))) throw new Error(`Projekt «${o}» nicht gefunden`);
+    const praefix = `${PFAD.projekte}/${o}/`;
+    const pfade = (await this.ordner.alleDateien([BACKUP_ORDNER, IMPORT_STAGING])).filter((p) => p.startsWith(praefix));
+    const dateien = new Map<string, Uint8Array>();
+    for (const p of pfade) dateien.set(p, await this.ordner.liesBytes(p));
+    const { erstelleZip } = await import('./zipcore');
+    const zip = await erstelleZip(dateien, { exportiert: zeitstempel(jetzt), appVersion });
+    const ziel = `${BACKUP_ORDNER}/projekt-entfernt-${o}-${zeitstempel(jetzt).replace(/[:+]/g, '-')}.zip`;
+    try {
+      await this.ordner.schreibe(ziel, zip, { backup: false });
+    } catch (e) {
+      throw new Error(`Projekt unverändert, Sicherung konnte nicht geschrieben werden (${(e as Error).message})`);
+    }
+    const p = await this.ordner.root.getDirectoryHandle(PFAD.projekte);
+    await p.removeEntry(o, { recursive: true });
+    this.ordner.vergiss();
+    return ziel;
+  }
+
   private async entferneProjektordner(o: string): Promise<void> {
     try {
       const p = await this.ordner.root.getDirectoryHandle(PFAD.projekte);

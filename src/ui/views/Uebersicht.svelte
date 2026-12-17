@@ -8,6 +8,7 @@
   import { formatBetrag, formatQuote, STATUS_TEXT } from '../format';
   import { baueIndex, effektiverStatus } from '../../domain/struktur';
   import type { ProjektZipPruefung } from '../../storage/zipcore';
+  import type { ProjektDaten } from '../../storage/repository';
 
   const kacheln = $derived(
     (app.stand?.projekte ?? []).map((pd) => {
@@ -75,6 +76,36 @@
     if (ok) zipPruefung = null;
   }
 
+  // AC1: Projekt entfernen – Sicherung in .backup/; echte Projekte mit Inhalt nur nach Eingabe der Nummer
+  let entfernen = $state<ProjektDaten | null>(null);
+  let bestaetigung = $state('');
+  let entferntLaeuft = $state(false);
+  const inhalt = $derived(
+    entfernen
+      ? {
+          belege: entfernen.belege.belege.length,
+          personal: entfernen.personal.buchungen.length,
+          aufgaben: entfernen.planung.aufgaben.length,
+          dokumente: entfernen.cq.dokumente.length + entfernen.cq.abweichungen.length,
+          risiken: entfernen.risiken.risiken.length,
+        }
+      : null,
+  );
+  const mitInhalt = $derived(!!inhalt && Object.values(inhalt).some((n) => n > 0));
+  const nummerNoetig = $derived(!!entfernen && !entfernen.projekt.testdaten && mitInhalt);
+  function entfernenOeffnen(pd: ProjektDaten) {
+    entfernen = pd;
+    bestaetigung = '';
+  }
+  async function entfernenAusfuehren() {
+    if (!entfernen) return;
+    if (nummerNoetig && bestaetigung.trim() !== entfernen.projekt.projektNr) return;
+    entferntLaeuft = true;
+    const ok = await app.projektEntfernen(entfernen.ordner);
+    entferntLaeuft = false;
+    if (ok) entfernen = null;
+  }
+
   async function anlegen(e: SubmitEvent) {
     e.preventDefault();
     fehler = '';
@@ -119,6 +150,7 @@
           <th class="num">Ist</th>
           <th class="num">Rest</th>
           <th class="quote-th">Ausschöpfung</th>
+          <th><span class="sr-only">Aktionen</span></th>
         </tr>
       </thead>
       <tbody>
@@ -151,6 +183,9 @@
             {:else}
               <td colspan="5" class="muted">keine Struktur</td>
             {/if}
+            <td class="aktion">
+              <button class="btn btn-sm" onclick={() => entfernenOeffnen(pd)} aria-label="Projekt {pd.projekt.projektNr} entfernen" title="Projekt entfernen"><Icon name="trash" /></button>
+            </td>
           </tr>
         {/each}
       </tbody>
@@ -162,6 +197,7 @@
             <td class="num">{formatBetrag(total.obligo)}</td>
             <td class="num">{formatBetrag(total.ist)}</td>
             <td class="num" class:neg={total.rest < 0}>{formatBetrag(total.rest)}</td>
+            <td></td>
             <td></td>
           </tr>
         </tfoot>
@@ -182,7 +218,7 @@
       {#each zipPruefung.projekte as x (x.ordner)}
         <li class:gesperrt={!!x.hinderungsgrund}>
           <Icon name={x.hinderungsgrund ? 'x' : 'check'} />
-          <span><strong>{x.projektNr}</strong> {x.bezeichnung}{#if x.hinderungsgrund}<br /><span class="hinweis">nicht hinzugefügt: {x.hinderungsgrund}{#if testOrdner.has(x.ordner.toLowerCase())} – dort liegt das Testprojekt (alte Nummer). Ordner «projekte/{x.ordner}» im Datenordner löschen oder umbenennen, App neu laden und erneut hinzufügen.{/if}</span>{/if}</span>
+          <span><strong>{x.projektNr}</strong> {x.bezeichnung}{#if x.hinderungsgrund}<br /><span class="hinweis">nicht hinzugefügt: {x.hinderungsgrund}{#if testOrdner.has(x.ordner.toLowerCase())}&nbsp;– dort liegt das Testprojekt (alte Nummer). Testprojekt in der Liste mit dem Papierkorb entfernen und das ZIP erneut hinzufügen.{/if}</span>{/if}</span>
         </li>
       {/each}
     </ul>
@@ -193,6 +229,28 @@
   {#snippet fuss()}
     <button class="btn" type="button" onclick={() => (zipPruefung = null)}>Abbrechen</button>
     <button class="btn btn-primary" type="button" disabled={zipLaeuft || zipNeu === 0} onclick={zipUebernehmen}>{zipNeu === 1 ? '1 Projekt' : `${zipNeu} Projekte`} hinzufügen</button>
+  {/snippet}
+</Dialog>
+
+<Dialog offen={entfernen !== null} titel="Projekt entfernen" onschliessen={() => (entfernen = null)}>
+  {#if entfernen && inhalt}
+    <p><strong>{entfernen.projekt.projektNr}</strong> {entfernen.projekt.bezeichnung}{#if entfernen.projekt.testdaten}&nbsp;<span class="pille pille-test">Testdaten</span>{/if}</p>
+    {#if mitInhalt}
+      <p>Enthält: {inhalt.belege} Belege · {inhalt.personal} Personalbuchungen · {inhalt.aufgaben} Aufgaben · {inhalt.dokumente} Dokumente/Abweichungen · {inhalt.risiken} Risiken.</p>
+    {:else}
+      <p class="muted">Das Projekt enthält noch keine Buchungen, Aufgaben, Dokumente oder Risiken.</p>
+    {/if}
+    <p class="hinweis">Der Projektordner wird aus dem Datenordner entfernt. Vorher legt die App eine Sicherung als ZIP in <code>.backup/</code> ab; über «Projekte hinzufügen (ZIP)» lässt sich das Projekt wieder einlesen.</p>
+    {#if nummerNoetig}
+      <div class="feld">
+        <label for="ent-nr">Zur Bestätigung Projektnummer eingeben: <strong>{entfernen.projekt.projektNr}</strong></label>
+        <input id="ent-nr" bind:value={bestaetigung} autocomplete="off" />
+      </div>
+    {/if}
+  {/if}
+  {#snippet fuss()}
+    <button class="btn" type="button" onclick={() => (entfernen = null)}>Abbrechen</button>
+    <button class="btn btn-danger" type="button" disabled={entferntLaeuft || (nummerNoetig && bestaetigung.trim() !== entfernen?.projekt.projektNr)} onclick={entfernenAusfuehren}><Icon name="trash" /> Projekt entfernen</button>
   {/snippet}
 </Dialog>
 
@@ -226,6 +284,10 @@
 </Dialog>
 
 <style>
+  .aktion {
+    width: 1%;
+    text-align: right;
+  }
   .zip-liste {
     list-style: none;
     padding: 0;

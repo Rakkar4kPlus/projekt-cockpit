@@ -876,6 +876,26 @@ class AppZustand {
     return pruefeZip(new Uint8Array(await datei.arrayBuffer()));
   }
 
+  /** AC1: Projekt entfernen (Sicherung als ZIP in .backup/, wieder einlesbar über «Projekte hinzufügen (ZIP)»). */
+  async projektEntfernen(ordner: string): Promise<boolean> {
+    if (!this.repo || !this.stand) return false;
+    const pd = this.stand.projekte.find((p) => p.ordner === ordner);
+    if (!pd) return false;
+    try {
+      const sicherung = await this.repo.projektEntfernen(ordner, APP_VERSION);
+      this.stand = { ...this.stand, projekte: this.stand.projekte.filter((p) => p.ordner !== ordner) };
+      if (this.letzterOrdner === ordner) this.letzterOrdner = null;
+      const r = this.route;
+      if (r.seite === 'projekt' && r.ordner === ordner) this.gehe({ seite: 'uebersicht' });
+      this.zuletztGespeichert = new Date();
+      this.melde('ok', `Projekt ${pd.projekt.projektNr} entfernt – Sicherung: ${sicherung}`);
+      return true;
+    } catch (e) {
+      this.melde('fehler', `Entfernen fehlgeschlagen: ${(e as Error).message}`);
+      return false;
+    }
+  }
+
   /** AB2: ZIP mit Projektordnern prüfen (bestehende Ordner werden nie überschrieben). */
   async projektZipPruefen(datei: File): Promise<ProjektZipPruefung> {
     const { pruefeProjektZip } = await import('../storage/zipcore');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { pruefeProjektZip } from './zipcore';
+import { erstelleZip, pruefeProjektZip } from './zipcore';
 
 const j = (o: unknown) => strToU8(JSON.stringify(o));
 const projekt = (nr: string) => j({ schemaVersion: 1, projektNr: nr, bezeichnung: `Projekt ${nr}`, elemente: [] });
@@ -46,5 +46,11 @@ describe('AB2: Projekte aus ZIP hinzufügen', () => {
   it('ZI-03 ZIP ohne Projektordner → Hinweis; kein ZIP → Fehler', async () => {
     expect((await pruefeProjektZip(zipSync({ 'config.json': j({}) }), [])).fehler).toEqual(['Keine Projektordner gefunden (erwartet: projekte/<Nummer>/projekt.json)']);
     await expect(pruefeProjektZip(strToU8('kein zip'), [])).rejects.toThrow('kein gültiges ZIP');
+  });
+  it('ZI-04 Sicherung beim Entfernen (Format Vollexport mit Manifest) lässt sich wieder hinzufügen', async () => {
+    const zip = await erstelleZip(new Map([['projekte/I.9/projekt.json', projekt('I.9')]]), { exportiert: '2026-12-17T09:00:00', appVersion: 'x' });
+    const r = await pruefeProjektZip(zip, []);
+    expect(r.fehler).toEqual([]);
+    expect(r.projekte.map((p) => [p.ordner, p.hinderungsgrund ?? 'ok'])).toEqual([['I.9', 'ok']]);
   });
 });
