@@ -134,8 +134,8 @@
     {/each}
   </nav>
   <div class="zaehler" aria-label="Kennzahlen Dokumente">
-    <span class="z"><strong>{zaehler.offen}</strong> offen</span>
-    {#if zaehler.verzug}<span class="z rot"><Icon name="alert" size={13} /> {zaehler.verzug} überfällig</span>{/if}
+    <span class="z"><strong>{zaehler.offen}</strong>&nbsp;Dokumente offen</span>
+    {#if zaehler.verzug}<span class="z rot"><Icon name="alert" size={13} /> {zaehler.verzug} Dokument{zaehler.verzug === 1 ? '' : 'e'} überfällig</span>{/if}
     {#if zaehler.abw}<span class="z gelb"><Icon name="alert" size={13} /> {zaehler.abw} offene Abweichung{zaehler.abw === 1 ? '' : 'en'}</span>{/if}
     {#if zaehler.punchVerzug}<span class="z gelb"><Icon name="alert" size={13} /> {zaehler.punchVerzug} Punchpunkt{zaehler.punchVerzug === 1 ? '' : 'e'} überfällig</span>{/if}
     <span class="z muted">Vorlage: {vorlage.bezeichnung}</span>

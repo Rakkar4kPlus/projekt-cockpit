@@ -54,6 +54,11 @@
     }
   });
 
+  // QA S3 B3: Frage ohne Antwort kann nicht «erledigt» sein – Auswahl nie leer
+  $effect(() => {
+    if (f.art === 'frage' && !f.antwort.trim() && f.status === 'erledigt') f.status = 'offen';
+  });
+
   let fehler = $state<string[]>([]);
   let warnungen = $state<string[]>([]);
   let bestaetigt = '';

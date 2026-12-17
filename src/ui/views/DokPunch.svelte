@@ -66,6 +66,7 @@
   let sOrt = $state('');
   let sFaellig = $state('');
   let sFehler = $state('');
+  let sBestaetigt = '';
   let laeuft = $state(false);
   let titelFeld: HTMLInputElement | undefined = $state();
   async function schnell(e?: Event) {
@@ -79,7 +80,13 @@
       const p = parseDatum(sFaellig);
       if (!p) return void (sFehler = 'Fällig: Datum im Format TT.MM.JJJJ');
       faellig = p;
+      // QA S3 B5: vergangenes Datum einmal bestätigen (G1)
+      if (p < heute && sBestaetigt !== p) {
+        sBestaetigt = p;
+        return void (sFehler = 'Fällig liegt in der Vergangenheit – nochmals Enter bestätigt');
+      }
     }
+    sBestaetigt = '';
     laeuft = true;
     try {
       const p = await punchSchnell(pd, {
@@ -92,7 +99,7 @@
         ...(faellig ? { faelligAm: faellig } : {}),
       });
       if (p) {
-        sTitel = sOrt = '';
+        sTitel = sOrt = sFaellig = '';
         titelFeld?.focus();
       }
     } finally {
@@ -105,7 +112,7 @@
 <form class="karte schnell" onsubmit={schnell} aria-label="Punchpunkt schnell erfassen">
   <div class="kopfzeile">
     <strong>Schnellerfassung</strong>
-    <span class="hinweis">Enter erfasst den Punkt; Art, System, Quelle und Lieferant bleiben für den nächsten Punkt stehen. Details danach in der Zeile.</span>
+    <span class="hinweis">Enter erfasst den Punkt; Art, System, Quelle und Lieferant bleiben für den nächsten Punkt stehen (Beschreibung, Ort und Fällig werden geleert). Details danach in der Zeile.</span>
   </div>
   <fieldset disabled={gesperrt}>
     <legend class="sr-only">Neuer Punchpunkt</legend>
@@ -179,7 +186,7 @@
         <th>System · Ort</th>
         <th><abbr title="Verantwortlich">Verantw.</abbr> · Lieferant</th>
         <th>Status</th>
-        <th aria-sort="ascending">Fällig</th>
+        <th>Fällig</th>
         <th>Quelle</th>
       </tr>
     </thead>

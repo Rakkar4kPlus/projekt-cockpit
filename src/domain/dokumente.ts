@@ -544,7 +544,9 @@ export function ladeCqDatei(roh: unknown): { cq: CqDokumente; fehler: string[] }
     if (p.status !== undefined && !PSTATI.includes(p.status as string)) fehler.push(`${wo}: Status «${String(p.status)}» unbekannt`);
     for (const k of ['systemId', 'ort', 'verantwortlich', 'lieferantId', 'faelligAm', 'quelle', 'verweis', 'antwort', 'notiz', 'erledigtAm'])
       if (p[k] !== undefined && typeof p[k] !== 'string') fehler.push(`${wo}: «${k}» ist kein Text`);
-    if (typeof p.faelligAm === 'string' && p.faelligAm && !/^\d{4}-\d{2}-\d{2}$/.test(p.faelligAm)) fehler.push(`${wo}: Fälligkeit ungültig`);
+    // QA S3 B4: echte Datumsprüfung
+    for (const k of ['faelligAm', 'erledigtAm', 'erfasstAm']) if (typeof p[k] === 'string' && p[k] && !istIsoDatum(p[k])) fehler.push(`${wo}: «${k}» ist kein gültiges Datum`);
+    if (p.erfasstAm !== undefined && typeof p.erfasstAm !== 'string') fehler.push(`${wo}: «erfasstAm» ist kein Text`);
     return {
       ...p,
       nr: text(p.nr, '?'),

@@ -38,12 +38,16 @@ export function bereinigePunch(p: PunchPunkt, heute: string): PunchPunkt {
   }
   if (n.art === 'information') {
     delete n.faelligAm;
-    delete n.antwort;
     n.status = 'offen';
   } else if (n.art === 'frage') {
     if (n.antwort) n.status = 'erledigt';
     else if (n.status === 'erledigt') n.status = 'offen';
-  } else delete n.antwort;
+  }
+  // QA S3 B2: Antwort geht bei Artwechsel nicht verloren – sie wandert in die Notiz
+  if (n.art !== 'frage' && n.antwort) {
+    n.notiz = [n.notiz, `Antwort: ${n.antwort}`].filter(Boolean).join('\n');
+    delete n.antwort;
+  }
   if (n.status === 'erledigt') n.erledigtAm = p.erledigtAm || heute;
   else delete n.erledigtAm;
   return n;
@@ -85,6 +89,13 @@ export function pruefePunch(p: PunchPunkt, daten: CqDokumente, heute: string): P
   const nr = p.nr.trim().toLowerCase();
   if (nr && daten.punch.some((x) => x.id !== p.id && x.nr.trim().toLowerCase() === nr)) warnungen.push(`Nummer «${p.nr.trim()}» kommt im Projekt bereits vor`);
   if (punchOffen(p) && p.faelligAm && p.faelligAm < heute) warnungen.push('Fällig am liegt in der Vergangenheit');
+  // QA S3 B2: Artwechsel mit Folgen vorher ansagen
+  const alt = daten.punch.find((x) => x.id === p.id);
+  if (alt && alt.art !== p.art) {
+    if (p.art === 'information' && (alt.faelligAm || alt.status !== 'offen')) warnungen.push('Art «Information»: Termin und Status werden entfernt');
+    if (alt.art === 'frage' && alt.antwort) warnungen.push('Die Antwort wird in die Notiz übernommen');
+    if (alt.art === 'frage' && alt.antwort && p.art === 'aktion' && p.status === 'erledigt') warnungen.push('Aktion bleibt «Erledigt» – Status prüfen');
+  }
   return { fehler, warnungen };
 }
 

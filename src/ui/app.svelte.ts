@@ -393,11 +393,12 @@ class AppZustand {
     return (this.stand?.projekte ?? []).flatMap((p) => p.planung.aufgaben.map((aufgabe) => ({ projektNr: p.projekt.projektNr, aufgabe })));
   }
 
-  /** Dokumente und Abweichungen aller Projekte (Löschschutz Personen, QA D3 B9). */
+  /** Dokumente, Abweichungen, Punchpunkte und Risiken aller Projekte (Löschschutz Personen, QA D3 B9, QA S3 B1). */
   alleCqVerweise(): { projektNr: string; nr: string; verantwortlich?: string }[] {
     return (this.stand?.projekte ?? []).flatMap((p) => [
       ...p.cq.dokumente.map((d) => ({ projektNr: p.projekt.projektNr, nr: d.nr || d.typ, verantwortlich: d.verantwortlich })),
       ...p.cq.abweichungen.map((a) => ({ projektNr: p.projekt.projektNr, nr: a.nr, verantwortlich: a.verantwortlich })),
+      ...p.cq.punch.map((q) => ({ projektNr: p.projekt.projektNr, nr: q.nr, verantwortlich: q.verantwortlich })), // QA S3 B1
       ...p.risiken.risiken.flatMap((r) => [
         { projektNr: p.projekt.projektNr, nr: r.nr, verantwortlich: r.verantwortlich },
         ...r.massnahmen.map((m) => ({ projektNr: p.projekt.projektNr, nr: `${r.nr} (Massnahme)`, verantwortlich: m.verantwortlich })),

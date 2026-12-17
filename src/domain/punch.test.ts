@@ -65,6 +65,22 @@ describe('Punchliste', () => {
   });
 });
 
+describe('Punchliste – QA S3', () => {
+  it('PL-11 Artwechsel: Antwort wandert in die Notiz; Warnungen kündigen Folgen an', () => {
+    const f = p('f', { art: 'frage', antwort: '12 kg', status: 'erledigt', notiz: 'alt' });
+    const a = bereinigePunch({ ...f, art: 'aktion' }, H);
+    expect([a.antwort, a.notiz]).toEqual([undefined, 'alt\nAntwort: 12 kg']);
+    const w = pruefePunch({ ...f, art: 'aktion' }, cq([f]), H).warnungen;
+    expect(w).toContain('Die Antwort wird in die Notiz übernommen');
+    const x = p('x', { faelligAm: '2027-02-01', status: 'inArbeit' });
+    expect(pruefePunch({ ...x, art: 'information' }, cq([x]), H).warnungen).toContain('Art «Information»: Termin und Status werden entfernt');
+  });
+  it('PL-12 Laden: ungültige Kalenderdaten → Fehler', () => {
+    expect(ladeCqDatei({ schemaVersion: 1, punch: [{ id: 'a', nr: 'PL-1', art: 'aktion', titel: 't', faelligAm: '2026-13-45' }] }).fehler[0]).toContain('faelligAm');
+    expect(ladeCqDatei({ schemaVersion: 1, punch: [{ id: 'a', nr: 'PL-1', art: 'aktion', titel: 't', erfasstAm: 5 }] }).fehler.length).toBeGreaterThan(0);
+  });
+});
+
 describe('Punchliste – Export und Übersicht', () => {
   it('PL-09 Export: Datum CH, Information ohne Status, Namen aufgelöst', async () => {
     const { tabellePunch } = await import('./export');

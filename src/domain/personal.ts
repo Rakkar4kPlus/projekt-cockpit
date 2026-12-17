@@ -133,7 +133,7 @@ export function pruefePersonLoeschen(
   const c = cqVerweise.filter((x) => x.verantwortlich === personId);
   if (c.length) {
     const liste = c.slice(0, 5).map((x) => `${x.projektNr} ${x.nr}`).join(', ') + (c.length > 5 ? ' …' : '');
-    return `Person ist für ${c.length} Dokument(e)/Abweichung(en) verantwortlich (${liste}) – nicht löschbar, stattdessen deaktivieren`;
+    return `Person ist für ${c.length} Dokument(e)/Abweichung(en)/Punchpunkt(e)/Risiken verantwortlich (${liste}) – nicht löschbar, stattdessen deaktivieren`;
   }
   return null;
 }
